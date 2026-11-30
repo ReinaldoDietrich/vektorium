@@ -532,6 +532,7 @@ def atualizar_catalogos_master():
         try:
             _TABELAS_COM_DEFAULT = {
                 "fator_venda", "item_composicao_mestre", "vendedor", "empresa_faturamento",
+                "catalogo_comercial",
             }
             atualizadas = 0
             falhas = []
@@ -543,7 +544,11 @@ def atualizar_catalogos_master():
                     colunas = [col[1] for col in info]
                     nomes = ", ".join(f'"{c}"' for c in colunas)
                     placeholders = ", ".join(["?"] * len(colunas))
-                    rows = master_conn.execute(f'SELECT {nomes} FROM "{tabela}"').fetchall()
+                    master_colunas = {col[1] for col in info}
+                    if tabela in _TABELAS_COM_DEFAULT and "default" in master_colunas:
+                        rows = master_conn.execute(f'SELECT {nomes} FROM "{tabela}" WHERE "default" = 1').fetchall()
+                    else:
+                        rows = master_conn.execute(f'SELECT {nomes} FROM "{tabela}"').fetchall()
                     if tabela in _TABELAS_COM_DEFAULT and "default" in {c[1] for c in user_conn.execute(f'PRAGMA table_info("{tabela}")').fetchall()}:
                         user_conn.execute(f'DELETE FROM "{tabela}" WHERE "default" = 1 OR "default" IS NULL')
                     else:
