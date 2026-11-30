@@ -155,7 +155,13 @@ async function t17_carregarFatoresProjeto() {
   tbody.innerHTML = t17_fatores.map(f => `
     <tr data-fator-proj-id="${f.id}">
       <td><input data-campo="codigo" value="${f.codigo}" style="width:60px;"></td>
-      <td><input data-campo="tipo" value="${f.tipo || ''}" style="width:90px;"></td>
+      <td><select data-campo="tipo" style="width:110px;">
+        <option value="" ${!f.tipo ? 'selected' : ''}>—</option>
+        <option value="Comissão" ${f.tipo === 'Comissão' ? 'selected' : ''}>Comissão</option>
+        <option value="Vendas" ${f.tipo === 'Vendas' ? 'selected' : ''}>Vendas</option>
+        <option value="Serviços" ${f.tipo === 'Serviços' ? 'selected' : ''}>Serviços</option>
+        <option value="Repasse" ${f.tipo === 'Repasse' ? 'selected' : ''}>Repasse</option>
+      </select></td>
       <td><input data-campo="descricao" value="${f.descricao}" style="width:100%;"></td>
       <td><input data-campo="pct_margem" value="${((f.pct_margem || 0) * 100).toFixed(1)}" style="width:60px;"></td>
       <td><span class="btn-text danger" data-del-fator-proj>x</span></td>

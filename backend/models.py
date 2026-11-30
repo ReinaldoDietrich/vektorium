@@ -1266,6 +1266,7 @@ class CatalogoComercial(Base):
     # atual (ver routers/catalogo_comercial.py atualizar — corrige cadastro feito com Id Comercial
     # errado, aprovado 2026-08-06); não é usado como chave de busca em nenhuma outra tabela.
     id_cadastro = Column(String)
+    default = Column(Boolean, default=False)
 
 
 class IdComercial(Base):

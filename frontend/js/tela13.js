@@ -50,31 +50,34 @@ const t13_catalogoComercialPendentes = new Set();
 const t13_categoriasAbertas = new Set();
 
 function t13_htmlCardCatalogoComercial(c, arvoreIds) {
+  const _master = typeof state !== 'undefined' && state.isMaster === true;
+  const _protegido = !_master && !!c.default;
+  const _dis = _protegido ? ' disabled' : '';
   return `<div style="border:1px solid var(--line);border-radius:6px;padding:8px;margin-bottom:8px;">
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;">
       <div style="min-width:150px;">
-        <label class="lbl">Fabricante</label><input type="text" id="cc_fab_${c.id}" value="${c.fabricante ?? ''}">
-        <label class="lbl" style="margin-top:4px;">Modelo</label><input type="text" id="cc_modelo_${c.id}" value="${c.modelo ?? ''}">
-        <label class="lbl" style="margin-top:4px;">Nome</label><input type="text" id="cc_nome_${c.id}" value="${c.nome}">
+        <label class="lbl">Fabricante</label><input type="text" id="cc_fab_${c.id}" value="${c.fabricante ?? ''}"${_dis}>
+        <label class="lbl" style="margin-top:4px;">Modelo</label><input type="text" id="cc_modelo_${c.id}" value="${c.modelo ?? ''}"${_dis}>
+        <label class="lbl" style="margin-top:4px;">Nome</label><input type="text" id="cc_nome_${c.id}" value="${c.nome}"${_dis}>
       </div>
       <div style="flex:1;min-width:220px;align-self:stretch;display:flex;flex-direction:column;">
         <label class="lbl">Descrição Comercial</label>
-        <textarea id="cc_desc_${c.id}" rows="2" style="width:100%;flex:1;min-height:44px;resize:vertical;">${c.descricao_comercial ?? ''}</textarea>
+        <textarea id="cc_desc_${c.id}" rows="2" style="width:100%;flex:1;min-height:44px;resize:vertical;"${_dis}>${c.descricao_comercial ?? ''}</textarea>
       </div>
       <div style="min-width:190px;">
         <label class="lbl">Id Comercial</label>
-        <select id="cc_id_${c.id}" style="width:100%;"><option value="">— nenhum —</option>${t13_htmlOpcoesArvoreId(arvoreIds, c.id_comercial)}</select>
+        <select id="cc_id_${c.id}" style="width:100%;"${_dis}><option value="">— nenhum —</option>${t13_htmlOpcoesArvoreId(arvoreIds, c.id_comercial)}</select>
         <label class="lbl" style="margin-top:4px;">Id Cadastro</label>
         <input type="text" value="${c.id_cadastro ?? '— salve pra gerar —'}" disabled style="width:100%;">
       </div>
       <div>
         <div id="cc_foto_${c.id}">${c.imagem_path ? `<img src="${c.imagem_path}" style="max-width:110px;max-height:70px;border:1px solid var(--line);border-radius:4px;">` : '<span class="small" style="color:#9ca3af;">Sem foto.</span>'}</div>
-        <label class="lbl" style="margin-top:4px;">Foto</label>
-        <input type="file" id="cc_fotoInput_${c.id}" accept="image/*">
+        ${_protegido ? '' : `<label class="lbl" style="margin-top:4px;">Foto</label>
+        <input type="file" id="cc_fotoInput_${c.id}" accept="image/*">`}
       </div>
     </div>
-    <p style="margin-top:6px;margin-bottom:0;"><span class="btn-text" data-cc-salvar="${c.id}">Salvar</span>
-      <span class="btn-text danger" data-cc-excluir="${c.id}" style="margin-left:8px;">Excluir</span></p>
+    ${_protegido ? '' : `<p style="margin-top:6px;margin-bottom:0;"><span class="btn-text" data-cc-salvar="${c.id}">Salvar</span>
+      <span class="btn-text danger" data-cc-excluir="${c.id}" style="margin-left:8px;">Excluir</span></p>`}
   </div>`;
 }
 
@@ -186,20 +189,30 @@ const T13_BLOCOS_COMPOSICAO = ['Equipamentos', 'Materiais Mecânicos', 'Materiai
 
 async function t13_carregarFatores() {
   const fatores = await api.get('/api/composicao-preco/fatores');
+  const _master = typeof state !== 'undefined' && state.isMaster === true;
   const tbody = document.getElementById('t13_fatores');
-  tbody.innerHTML = fatores.map(f => `
-    <tr data-fator-id="${f.id}">
-      <td><input data-campo="codigo" value="${f.codigo}" style="width:70px;"></td>
-      <td><input data-campo="tipo" value="${f.tipo || ''}" style="width:100px;"></td>
-      <td><input data-campo="descricao" value="${f.descricao}" style="width:100%;"></td>
-      <td><select data-campo="tipo_faturamento" style="width:100px;">
+  tbody.innerHTML = fatores.map(f => {
+    const _prot = !_master && !!f.default;
+    const _dis = _prot ? ' disabled' : '';
+    return `<tr data-fator-id="${f.id}">
+      <td><input data-campo="codigo" value="${f.codigo}" style="width:70px;"${_dis}></td>
+      <td><select data-campo="tipo" style="width:110px;"${_dis}>
+        <option value="" ${!f.tipo ? 'selected' : ''}>—</option>
+        <option value="Comissão" ${f.tipo === 'Comissão' ? 'selected' : ''}>Comissão</option>
+        <option value="Vendas" ${f.tipo === 'Vendas' ? 'selected' : ''}>Vendas</option>
+        <option value="Serviços" ${f.tipo === 'Serviços' ? 'selected' : ''}>Serviços</option>
+        <option value="Repasse" ${f.tipo === 'Repasse' ? 'selected' : ''}>Repasse</option>
+      </select></td>
+      <td><input data-campo="descricao" value="${f.descricao}" style="width:100%;"${_dis}></td>
+      <td><select data-campo="tipo_faturamento" style="width:100px;"${_dis}>
         <option value="Próprio" ${(f.tipo_faturamento || 'Próprio') === 'Próprio' ? 'selected' : ''}>Próprio</option>
         <option value="Direto" ${f.tipo_faturamento === 'Direto' ? 'selected' : ''}>Direto</option>
       </select></td>
-      <td><input data-campo="pct_margem" value="${((f.pct_margem || 0) * 100).toFixed(1)}" style="width:70px;"></td>
-      <td style="text-align:center;"><input type="checkbox" data-campo="default" ${f.default ? 'checked' : ''}></td>
-      <td><span class="btn-text danger" data-del-fator>x</span></td>
-    </tr>`).join('');
+      <td><input data-campo="pct_margem" value="${((f.pct_margem || 0) * 100).toFixed(1)}" style="width:70px;"${_dis}></td>
+      <td style="text-align:center;">${_master ? `<input type="checkbox" data-campo="default" ${f.default ? 'checked' : ''}>` : ''}</td>
+      <td>${_prot ? '' : '<span class="btn-text danger" data-del-fator>x</span>'}</td>
+    </tr>`;
+  }).join('');
   tbody.querySelectorAll('[data-campo]').forEach(inp => inp.addEventListener('change', async (e) => {
     const tr = e.target.closest('tr');
     const campo = inp.dataset.campo;
@@ -237,26 +250,30 @@ async function t13_carregarItensDefault() {
     api.get('/api/composicao-preco/fatores'),
     api.get('/api/tela10/centro-custo'),
   ]);
+  const _master = typeof state !== 'undefined' && state.isMaster === true;
   const opcoesBloco = b => T13_BLOCOS_COMPOSICAO.map(x => `<option value="${x}" ${x === b ? 'selected' : ''}>${x}</option>`).join('');
   const opcoesFator = fid => '<option value="">—</option>' + fatores.map(f =>
     `<option value="${f.id}" ${f.id === fid ? 'selected' : ''}>${f.codigo}</option>`).join('');
   const opcoesCC = ccId => '<option value="">—</option>' + centros.map(c =>
     `<option value="${c.id}" ${c.id === ccId ? 'selected' : ''}>${c.codigo} — ${c.descricao || ''}</option>`).join('');
   const tbody = document.getElementById('t13_itensDefault');
-  tbody.innerHTML = itens.map(it => `
-    <tr data-item-id="${it.id}">
-      <td><select data-campo="bloco">${opcoesBloco(it.bloco)}</select></td>
-      <td><input data-campo="descricao" value="${it.descricao}" style="width:100%;"></td>
-      <td><select data-campo="centro_custo_id">${opcoesCC(it.centro_custo_id)}</select></td>
-      <td><select data-campo="fator_id">${opcoesFator(it.fator_id)}</select></td>
-      <td><input data-campo="unidade" value="${it.unidade || ''}" style="width:100%;"></td>
-      <td><input data-campo="quantidade_padrao" type="number" step="0.01" value="${it.quantidade_padrao ?? 1}" style="width:100%;text-align:right;"></td>
-      <td><input data-campo="custo_unitario_padrao" type="number" step="0.01" value="${it.custo_unitario_padrao || 0}" style="width:100%;text-align:right;"></td>
-      <td><input data-campo="formula_quantidade" value="${it.formula_quantidade || ''}" style="width:100%;" placeholder="SUM(cc) * val"></td>
-      <td><input data-campo="formula_custo" value="${it.formula_custo || ''}" style="width:100%;" placeholder="SUM(cc) * val"></td>
-      <td style="text-align:center;"><input type="checkbox" data-campo="default" ${it.default ? 'checked' : ''}></td>
-      <td><span class="btn-text danger" data-del-item>x</span></td>
-    </tr>`).join('');
+  tbody.innerHTML = itens.map(it => {
+    const _prot = !_master && !!it.default;
+    const _dis = _prot ? ' disabled' : '';
+    return `<tr data-item-id="${it.id}">
+      <td><select data-campo="bloco"${_dis}>${opcoesBloco(it.bloco)}</select></td>
+      <td><input data-campo="descricao" value="${it.descricao}" style="width:100%;"${_dis}></td>
+      <td><select data-campo="centro_custo_id"${_dis}>${opcoesCC(it.centro_custo_id)}</select></td>
+      <td><select data-campo="fator_id"${_dis}>${opcoesFator(it.fator_id)}</select></td>
+      <td><input data-campo="unidade" value="${it.unidade || ''}" style="width:100%;"${_dis}></td>
+      <td><input data-campo="quantidade_padrao" type="number" step="0.01" value="${it.quantidade_padrao ?? 1}" style="width:100%;text-align:right;"${_dis}></td>
+      <td><input data-campo="custo_unitario_padrao" type="number" step="0.01" value="${it.custo_unitario_padrao || 0}" style="width:100%;text-align:right;"${_dis}></td>
+      <td><input data-campo="formula_quantidade" value="${it.formula_quantidade || ''}" style="width:100%;"${_dis} placeholder="SUM(cc) * val"></td>
+      <td><input data-campo="formula_custo" value="${it.formula_custo || ''}" style="width:100%;"${_dis} placeholder="SUM(cc) * val"></td>
+      <td style="text-align:center;">${_master ? `<input type="checkbox" data-campo="default" ${it.default ? 'checked' : ''}>` : ''}</td>
+      <td>${_prot ? '' : '<span class="btn-text danger" data-del-item>x</span>'}</td>
+    </tr>`;
+  }).join('');
   tbody.querySelectorAll('[data-campo]').forEach(inp => inp.addEventListener('change', async (e) => {
     const tr = e.target.closest('tr');
     const campo = inp.dataset.campo;
@@ -291,17 +308,21 @@ function t13_addItemDefault() {
 
 async function t13_carregarVendedores() {
   const vendedores = await api.get('/api/composicao-preco/vendedores');
+  const _master = typeof state !== 'undefined' && state.isMaster === true;
   const tbody = document.getElementById('t13_vendedores');
-  tbody.innerHTML = vendedores.map(v => `
-    <tr data-vendedor-id="${v.id}">
-      <td><input data-campo="nome" value="${v.nome}" style="width:100%;"></td>
-      <td><input data-campo="cargo" value="${v.cargo || ''}" style="width:100%;"></td>
-      <td><input data-campo="telefone" value="${v.telefone || ''}" style="width:100%;"></td>
-      <td><input data-campo="email" value="${v.email || ''}" style="width:100%;"></td>
-      <td><input data-campo="pct_comissao_padrao" value="${(v.pct_comissao_padrao * 100).toFixed(1)}" style="width:70px;"></td>
-      <td style="text-align:center;"><input type="checkbox" data-campo="default" ${v.default ? 'checked' : ''}></td>
-      <td><span class="btn-text danger" data-del-vendedor>x</span></td>
-    </tr>`).join('');
+  tbody.innerHTML = vendedores.map(v => {
+    const _prot = !_master && !!v.default;
+    const _dis = _prot ? ' disabled' : '';
+    return `<tr data-vendedor-id="${v.id}">
+      <td><input data-campo="nome" value="${v.nome}" style="width:100%;"${_dis}></td>
+      <td><input data-campo="cargo" value="${v.cargo || ''}" style="width:100%;"${_dis}></td>
+      <td><input data-campo="telefone" value="${v.telefone || ''}" style="width:100%;"${_dis}></td>
+      <td><input data-campo="email" value="${v.email || ''}" style="width:100%;"${_dis}></td>
+      <td><input data-campo="pct_comissao_padrao" value="${(v.pct_comissao_padrao * 100).toFixed(1)}" style="width:70px;"${_dis}></td>
+      <td style="text-align:center;">${_master ? `<input type="checkbox" data-campo="default" ${v.default ? 'checked' : ''}>` : ''}</td>
+      <td>${_prot ? '' : '<span class="btn-text danger" data-del-vendedor>x</span>'}</td>
+    </tr>`;
+  }).join('');
   tbody.querySelectorAll('[data-campo]').forEach(inp => inp.addEventListener('change', async (e) => {
     const tr = e.target.closest('tr');
     const campo = inp.dataset.campo;
@@ -330,24 +351,28 @@ function t13_addVendedorMestre() {
 
 async function t13_carregarEmpresas() {
   const empresas = await api.get('/api/composicao-preco/empresas');
+  const _master = typeof state !== 'undefined' && state.isMaster === true;
   const tbody = document.getElementById('t13_empresas');
-  tbody.innerHTML = empresas.map(e => `
-    <tr data-empresa-id="${e.id}">
-      <td><input data-campo="razao_social" value="${e.razao_social || ''}" style="width:100%;"></td>
-      <td><input data-campo="cnpj" value="${e.cnpj || ''}" style="width:100%;"></td>
-      <td><input data-campo="insc_municipal" value="${e.insc_municipal || ''}" style="width:100%;"></td>
-      <td><input data-campo="insc_estadual" value="${e.insc_estadual || ''}" style="width:100%;"></td>
-      <td><input data-campo="endereco" value="${e.endereco || ''}" style="width:100%;"></td>
-      <td><input data-campo="cidade_uf" value="${e.cidade_uf || ''}" style="width:90px;"></td>
-      <td><input data-campo="banco" value="${e.banco || ''}" style="width:80px;"></td>
-      <td><input data-campo="agencia" value="${e.agencia || ''}" style="width:70px;"></td>
-      <td><input data-campo="conta" value="${e.conta || ''}" style="width:90px;"></td>
-      <td><input data-campo="pix" value="${e.pix || ''}" style="width:100%;"></td>
-      <td><input data-campo="pct_imposto_vendas" value="${((e.pct_imposto_vendas || 0) * 100).toFixed(1)}" style="width:70px;"></td>
-      <td><input data-campo="pct_imposto_servicos" value="${((e.pct_imposto_servicos || 0) * 100).toFixed(1)}" style="width:70px;"></td>
-      <td style="text-align:center;"><input type="checkbox" data-campo="default" ${e.default ? 'checked' : ''}></td>
-      <td><span class="btn-text danger" data-del-empresa>x</span></td>
-    </tr>`).join('');
+  tbody.innerHTML = empresas.map(e => {
+    const _prot = !_master && !!e.default;
+    const _dis = _prot ? ' disabled' : '';
+    return `<tr data-empresa-id="${e.id}">
+      <td><input data-campo="razao_social" value="${e.razao_social || ''}" style="width:100%;"${_dis}></td>
+      <td><input data-campo="cnpj" value="${e.cnpj || ''}" style="width:100%;"${_dis}></td>
+      <td><input data-campo="insc_municipal" value="${e.insc_municipal || ''}" style="width:100%;"${_dis}></td>
+      <td><input data-campo="insc_estadual" value="${e.insc_estadual || ''}" style="width:100%;"${_dis}></td>
+      <td><input data-campo="endereco" value="${e.endereco || ''}" style="width:100%;"${_dis}></td>
+      <td><input data-campo="cidade_uf" value="${e.cidade_uf || ''}" style="width:90px;"${_dis}></td>
+      <td><input data-campo="banco" value="${e.banco || ''}" style="width:80px;"${_dis}></td>
+      <td><input data-campo="agencia" value="${e.agencia || ''}" style="width:70px;"${_dis}></td>
+      <td><input data-campo="conta" value="${e.conta || ''}" style="width:90px;"${_dis}></td>
+      <td><input data-campo="pix" value="${e.pix || ''}" style="width:100%;"${_dis}></td>
+      <td><input data-campo="pct_imposto_vendas" value="${((e.pct_imposto_vendas || 0) * 100).toFixed(1)}" style="width:70px;"${_dis}></td>
+      <td><input data-campo="pct_imposto_servicos" value="${((e.pct_imposto_servicos || 0) * 100).toFixed(1)}" style="width:70px;"${_dis}></td>
+      <td style="text-align:center;">${_master ? `<input type="checkbox" data-campo="default" ${e.default ? 'checked' : ''}>` : ''}</td>
+      <td>${_prot ? '' : '<span class="btn-text danger" data-del-empresa>x</span>'}</td>
+    </tr>`;
+  }).join('');
   tbody.querySelectorAll('[data-campo]').forEach(inp => inp.addEventListener('change', async (ev) => {
     const tr = ev.target.closest('tr');
     const campo = inp.dataset.campo;

@@ -75,6 +75,7 @@
   var _loadingCount = 0;
   window.mostrarLoading = function(msg, noTimeout) {
     _loadingCount++;
+    console.warn('[LOADING] mostrarLoading("' + (msg||'') + '") count=' + _loadingCount + ' noTimeout=' + !!noTimeout + ' stack:', new Error().stack);
     var el = document.getElementById('overlayCarregamento');
     if (!el) return;
     el.classList.remove('fade-out');
@@ -83,12 +84,14 @@
     if (m) m.textContent = msg || 'Carregando...';
     if (_loadingTimer) clearTimeout(_loadingTimer);
     if (!noTimeout) {
-      _loadingTimer = setTimeout(function(){ window.esconderLoading(true); }, 15000);
+      _loadingTimer = setTimeout(function(){ console.warn('[LOADING] TIMEOUT 15s atingido, forçando esconder. count era=' + _loadingCount); window.esconderLoading(true); }, 15000);
     }
   };
   window.esconderLoading = function(force) {
+    var antes = _loadingCount;
     if (!force) _loadingCount = Math.max(0, _loadingCount - 1);
     else _loadingCount = 0;
+    console.warn('[LOADING] esconderLoading(force=' + !!force + ') count ' + antes + ' -> ' + _loadingCount + ' stack:', new Error().stack);
     if (_loadingCount > 0) return;
     if (_loadingTimer) { clearTimeout(_loadingTimer); _loadingTimer = null; }
     var el = document.getElementById('overlayCarregamento');
@@ -1806,9 +1809,9 @@ CP/SP — com / sem supervisão</pre>
         <div style="overflow-x:auto">
         <table class="table list" style="width:100%">
           <thead><tr>
-            <th>Email</th><th>Nome</th><th>Tipo</th><th style="text-align:center">Assinatura</th><th style="text-align:center">Plano</th><th>Vencimento</th><th style="width:180px">Ações</th>
+            <th>Email</th><th>Nome</th><th>Tipo</th><th style="text-align:center">Assinatura</th><th style="text-align:center">Plano</th><th>Vencimento</th><th style="text-align:center">Disp.</th><th style="width:180px">Ações</th>
           </tr></thead>
-          <tbody id="t20_tbUsuarios"><tr><td colspan="7">—</td></tr></tbody>
+          <tbody id="t20_tbUsuarios"><tr><td colspan="8">—</td></tr></tbody>
         </table>
         </div>
         <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">

@@ -7,12 +7,13 @@ por já carregarem dado técnico tabular junto."""
 import base64
 import os
 from pathlib import Path
-from fastapi import APIRouter, Body, Depends, UploadFile, File, HTTPException
+from fastapi import APIRouter, Body, Depends, Header, UploadFile, File, HTTPException
 from sqlalchemy.orm import Session
 from .. import models as m
 from .. import id_comercial
 from ..database import get_db
 from ..utils import model_to_dict, list_to_dict
+from .composicao_preco import _proteger_default
 
 _MIME = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
          ".gif": "image/gif", ".webp": "image/webp"}
@@ -86,10 +87,12 @@ def memorial_teste(projeto_id: int, db: Session = Depends(get_db)):
 
 
 @router.put("/{item_id}")
-def atualizar(item_id: int, payload: dict = Body(...), db: Session = Depends(get_db)):
+def atualizar(item_id: int, payload: dict = Body(...), db: Session = Depends(get_db),
+              authorization: str | None = Header(None)):
     obj = db.get(m.CatalogoComercial, item_id)
     if not obj:
         raise HTTPException(404, "Não encontrado")
+    _proteger_default(obj, authorization)
 
     id_comercial_antes = obj.id_comercial
     modelo_antes = obj.modelo
@@ -135,19 +138,23 @@ def atualizar(item_id: int, payload: dict = Body(...), db: Session = Depends(get
 
 
 @router.delete("/{item_id}")
-def excluir(item_id: int, db: Session = Depends(get_db)):
+def excluir(item_id: int, db: Session = Depends(get_db),
+            authorization: str | None = Header(None)):
     obj = db.get(m.CatalogoComercial, item_id)
     if obj:
+        _proteger_default(obj, authorization)
         db.delete(obj)
         db.commit()
     return {"ok": True}
 
 
 @router.post("/{item_id}/foto")
-async def enviar_foto(item_id: int, arquivo: UploadFile = File(...), db: Session = Depends(get_db)):
+async def enviar_foto(item_id: int, arquivo: UploadFile = File(...), db: Session = Depends(get_db),
+                      authorization: str | None = Header(None)):
     obj = db.get(m.CatalogoComercial, item_id)
     if not obj:
         raise HTTPException(404, "Não encontrado")
+    _proteger_default(obj, authorization)
     conteudo = await arquivo.read()
     ext = (Path(arquivo.filename or "").suffix or ".jpg").lower()
     mime = _MIME.get(ext, "image/jpeg")

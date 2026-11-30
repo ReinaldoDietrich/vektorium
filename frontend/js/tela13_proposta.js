@@ -135,7 +135,7 @@ function t19_popularEmpresas() {
     if (def) sel.value = String(def.id);
   }
   t19_atualizarPreviewEmpresa();
-  sel.addEventListener('change', t19_atualizarPreviewEmpresa);
+  sel.disabled = true;
 }
 
 function t19_atualizarPreviewEmpresa() {

@@ -182,6 +182,7 @@ function _aplicarLicenca(ativa) {
 function iniciarVerificacaoPeriodicaLicenca() {
   if (_licencaTimer) clearInterval(_licencaTimer);
   verificarLicenca();
+  _licencaTimer = setInterval(verificarLicenca, 30 * 60 * 1000);
 }
 
 window.verificarLicenca = verificarLicenca;

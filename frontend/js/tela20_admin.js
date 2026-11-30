@@ -166,14 +166,15 @@
 
   function renderUsuarios() {
     const tbody = document.getElementById('t20_tbUsuarios');
-    if (!_usuarios.length) { tbody.innerHTML = '<tr><td colspan="7">Nenhum usuário.</td></tr>'; return; }
+    if (!_usuarios.length) { tbody.innerHTML = '<tr><td colspan="8">Nenhum usuário.</td></tr>'; return; }
     tbody.innerHTML = _usuarios.map(u => {
       const status = u.assinatura_status || '—';
       const plano = u.assinatura_plano || '—';
       const vence = u.assinatura_vence_em ? fmtDataBR(u.assinatura_vence_em) : '—';
+      const maxDisp = u.max_dispositivos != null ? u.max_dispositivos : 2;
       const isTrial = status.toLowerCase() === 'trial' || status.toLowerCase() === 'teste';
 
-      let acoes = `<button class="btn-text" onclick="window._t20_editarUsuario('${u.id}','${(u.email||'').replace(/'/g,"\\'")}','${(u.nome||'').replace(/'/g,"\\'")}','${u.papel}','${vence !== '—' ? vence : ''}','${plano !== '—' ? plano : ''}')">Editar</button>`;
+      let acoes = `<button class="btn-text" onclick="window._t20_editarUsuario('${u.id}','${(u.email||'').replace(/'/g,"\\'")}','${(u.nome||'').replace(/'/g,"\\'")}','${u.papel}','${vence !== '—' ? vence : ''}','${plano !== '—' ? plano : ''}',${maxDisp})">Editar</button>`;
       if (isTrial) {
         acoes += ` <button class="btn-text ok" onclick="window._t20_concederVitalicia('${u.id}','${(u.email||'').replace(/'/g,"\\'")}')">Vitalícia</button>`;
       }
@@ -186,6 +187,7 @@
         <td style="text-align:center">${_badgeStatus(status)}</td>
         <td style="text-align:center">${plano.toUpperCase()}</td>
         <td>${vence}</td>
+        <td style="text-align:center">${maxDisp}</td>
         <td style="white-space:nowrap">${acoes}</td>
       </tr>`;
     }).join('');
@@ -226,22 +228,25 @@
     });
   };
 
-  window._t20_editarUsuario = function (uid, email, nome, papel, venceEm, planoAtual) {
+  window._t20_editarUsuario = function (uid, email, nome, papel, venceEm, planoAtual, maxDisp) {
     vkPrompt('Editar Usuário — ' + email, [
       {label: 'Nome', name: 'nome', valor: nome},
       {label: 'Tipo', name: 'papel', valor: papel},
       {label: 'Plano (ex: trial, mensal, anual, vitalicio)', name: 'plano', valor: planoAtual || ''},
-      {label: 'Vencimento (vazio = sem vencimento)', name: 'vence_em', tipo: 'date', valor: venceEm || ''}
+      {label: 'Vencimento (vazio = sem vencimento)', name: 'vence_em', tipo: 'date', valor: venceEm || ''},
+      {label: 'Max Dispositivos (padrão: 2)', name: 'max_dispositivos', valor: String(maxDisp != null ? maxDisp : 2)}
     ], async (v) => {
       const novoNome = (v.nome || '').trim();
       const novoPapel = (v.papel || '').trim();
       const novoPlano = (v.plano || '').trim();
       const novoVence = (v.vence_em || '').trim();
+      const novoMaxDisp = (v.max_dispositivos || '').trim();
       const body = {};
       if (novoNome) body.nome = novoNome;
       if (novoPapel) body.papel = novoPapel;
       if (novoPlano) body.plano = novoPlano;
       body.vence_em = novoVence || null;
+      if (novoMaxDisp !== '') body.max_dispositivos = parseInt(novoMaxDisp, 10) || 2;
       try {
         await api.put(`/api/admin/usuarios/${uid}`, body);
         await carregarUsuarios();

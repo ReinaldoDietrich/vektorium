@@ -2,7 +2,7 @@
 """Composição de Preço — API. Itens/comissionamento/margem de negociação são por PROJETO;
 Fatores/Itens-Default/Vendedores são MESTRE (globais, editados na Tela D — ver
 backend/composicao_preco.py pra regras de cálculo)."""
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 from .. import models as m
 from ..database import get_db
@@ -10,6 +10,39 @@ from ..utils import model_to_dict, list_to_dict
 from .. import composicao_preco as cp
 from . import _bloqueio_projeto as bp
 from . import _bloqueio_fechada as bf
+
+
+def _papel_from_jwt(authorization: str | None = None) -> str | None:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        return None
+    try:
+        import jwt as _jwt
+        payload = _jwt.decode(authorization[7:], options={"verify_signature": False},
+                              algorithms=["ES256", "RS256"])
+        uid = payload.get("sub")
+        if not uid:
+            return None
+        from ..database_admin import admin_session
+        db = admin_session()
+        if not db:
+            return None
+        try:
+            from sqlalchemy import text
+            row = db.execute(text(
+                "SELECT papel FROM usuarios WHERE id = :uid LIMIT 1"
+            ), {"uid": uid}).fetchone()
+            return row[0] if row else None
+        finally:
+            db.close()
+    except Exception:
+        return None
+
+
+def _proteger_default(obj, authorization: str | None):
+    if getattr(obj, "default", False):
+        papel = _papel_from_jwt(authorization)
+        if papel != "master":
+            raise HTTPException(403, "Item padrão protegido — somente master pode editar/excluir.")
 
 router = APIRouter(prefix="/api/composicao-preco", tags=["composicao-preco"])
 
@@ -427,10 +460,12 @@ def criar_fator(payload: dict = Body(...), db: Session = Depends(get_db)):
 
 
 @router.put("/fatores/{fator_id}")
-def atualizar_fator(fator_id: int, payload: dict = Body(...), db: Session = Depends(get_db)):
+def atualizar_fator(fator_id: int, payload: dict = Body(...), db: Session = Depends(get_db),
+                    authorization: str | None = Header(None)):
     obj = db.get(m.FatorVenda, fator_id)
     if not obj:
         raise HTTPException(404)
+    _proteger_default(obj, authorization)
     for k, v in payload.items():
         if hasattr(obj, k) and k != "id":
             setattr(obj, k, v)
@@ -439,12 +474,14 @@ def atualizar_fator(fator_id: int, payload: dict = Body(...), db: Session = Depe
 
 
 @router.delete("/fatores/{fator_id}")
-def excluir_fator(fator_id: int, db: Session = Depends(get_db)):
+def excluir_fator(fator_id: int, db: Session = Depends(get_db),
+                  authorization: str | None = Header(None)):
     em_uso = db.query(m.ComposicaoPrecoItem).filter_by(fator_id=fator_id).count()
     if em_uso:
         raise HTTPException(400, f"Fator em uso em {em_uso} item(ns) de composição — não pode ser excluído.")
     obj = db.get(m.FatorVenda, fator_id)
     if obj:
+        _proteger_default(obj, authorization)
         db.delete(obj)
         db.commit()
     return {"ok": True}
@@ -470,10 +507,12 @@ def criar_item_mestre(payload: dict = Body(...), db: Session = Depends(get_db)):
 
 
 @router.put("/itens-mestre/{item_id}")
-def atualizar_item_mestre(item_id: int, payload: dict = Body(...), db: Session = Depends(get_db)):
+def atualizar_item_mestre(item_id: int, payload: dict = Body(...), db: Session = Depends(get_db),
+                          authorization: str | None = Header(None)):
     obj = db.get(m.ItemComposicaoMestre, item_id)
     if not obj:
         raise HTTPException(404)
+    _proteger_default(obj, authorization)
     for k, v in payload.items():
         if hasattr(obj, k) and k != "id":
             setattr(obj, k, v)
@@ -482,9 +521,11 @@ def atualizar_item_mestre(item_id: int, payload: dict = Body(...), db: Session =
 
 
 @router.delete("/itens-mestre/{item_id}")
-def excluir_item_mestre(item_id: int, db: Session = Depends(get_db)):
+def excluir_item_mestre(item_id: int, db: Session = Depends(get_db),
+                        authorization: str | None = Header(None)):
     obj = db.get(m.ItemComposicaoMestre, item_id)
     if obj:
+        _proteger_default(obj, authorization)
         db.delete(obj)
         db.commit()
     return {"ok": True}
@@ -508,10 +549,12 @@ def criar_vendedor(payload: dict = Body(...), db: Session = Depends(get_db)):
 
 
 @router.put("/vendedores/{vendedor_id}")
-def atualizar_vendedor(vendedor_id: int, payload: dict = Body(...), db: Session = Depends(get_db)):
+def atualizar_vendedor(vendedor_id: int, payload: dict = Body(...), db: Session = Depends(get_db),
+                       authorization: str | None = Header(None)):
     obj = db.get(m.Vendedor, vendedor_id)
     if not obj:
         raise HTTPException(404)
+    _proteger_default(obj, authorization)
     for k, v in payload.items():
         if hasattr(obj, k) and k != "id":
             setattr(obj, k, v)
@@ -520,12 +563,14 @@ def atualizar_vendedor(vendedor_id: int, payload: dict = Body(...), db: Session 
 
 
 @router.delete("/vendedores/{vendedor_id}")
-def excluir_vendedor(vendedor_id: int, db: Session = Depends(get_db)):
+def excluir_vendedor(vendedor_id: int, db: Session = Depends(get_db),
+                     authorization: str | None = Header(None)):
     em_uso = db.query(m.ComissaoVendedorProjeto).filter_by(vendedor_id=vendedor_id).count()
     if em_uso:
         raise HTTPException(400, f"Vendedor vinculado a {em_uso} projeto(s) — não pode ser excluído.")
     obj = db.get(m.Vendedor, vendedor_id)
     if obj:
+        _proteger_default(obj, authorization)
         db.delete(obj)
         db.commit()
     return {"ok": True}
@@ -549,10 +594,12 @@ def criar_empresa(payload: dict = Body(...), db: Session = Depends(get_db)):
 
 
 @router.put("/empresas/{empresa_id}")
-def atualizar_empresa(empresa_id: int, payload: dict = Body(...), db: Session = Depends(get_db)):
+def atualizar_empresa(empresa_id: int, payload: dict = Body(...), db: Session = Depends(get_db),
+                      authorization: str | None = Header(None)):
     obj = db.get(m.EmpresaFaturamento, empresa_id)
     if not obj:
         raise HTTPException(404)
+    _proteger_default(obj, authorization)
     for k, v in payload.items():
         if hasattr(obj, k) and k != "id":
             setattr(obj, k, v)
@@ -561,9 +608,11 @@ def atualizar_empresa(empresa_id: int, payload: dict = Body(...), db: Session = 
 
 
 @router.delete("/empresas/{empresa_id}")
-def excluir_empresa(empresa_id: int, db: Session = Depends(get_db)):
+def excluir_empresa(empresa_id: int, db: Session = Depends(get_db),
+                    authorization: str | None = Header(None)):
     obj = db.get(m.EmpresaFaturamento, empresa_id)
     if obj:
+        _proteger_default(obj, authorization)
         db.delete(obj)
         db.commit()
     return {"ok": True}

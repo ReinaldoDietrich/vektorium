@@ -79,6 +79,10 @@
       {
         "from": "../iniciar_app.py",
         "to": "iniciar_app.py"
+      },
+      {
+        "from": "../.env",
+        "to": ".env"
       }
     ],
     "publish": {

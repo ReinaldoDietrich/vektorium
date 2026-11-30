@@ -139,14 +139,15 @@ def minhas_permissoes(payload: dict = Depends(exigir_jwt), db: Session = Depends
 def listar_usuarios(payload: dict = Depends(_exigir_master), db: Session = Depends(get_admin_db)):
     rows = db.execute(text(
         "SELECT u.id, u.email, u.nome, u.papel, u.criado_em, "
-        "a.status, a.plano, a.vence_em "
+        "a.status, a.plano, a.vence_em, a.max_dispositivos "
         "FROM usuarios u LEFT JOIN assinaturas a ON a.usuario_id = u.id "
         "ORDER BY u.criado_em DESC"
     )).fetchall()
     return [{"id": str(r[0]), "email": r[1], "nome": r[2], "papel": r[3],
              "criado_em": str(r[4]) if r[4] else None,
              "assinatura_status": r[5], "assinatura_plano": r[6],
-             "assinatura_vence_em": str(r[7]) if r[7] else None} for r in rows]
+             "assinatura_vence_em": str(r[7]) if r[7] else None,
+             "max_dispositivos": r[8] if r[8] is not None else 2} for r in rows]
 
 
 @router.post("/usuarios")
@@ -191,6 +192,8 @@ def editar_usuario(uid: str, payload_body: dict = Body(...),
     nome = payload_body.get("nome")
     papel = payload_body.get("papel")
     plano = payload_body.get("plano")
+    max_disp_raw = payload_body.get("max_dispositivos", "__ausente__")
+    tem_max_disp = max_disp_raw != "__ausente__"
     updates = []
     params = {"uid": uid}
     if nome is not None:
@@ -206,7 +209,7 @@ def editar_usuario(uid: str, payload_body: dict = Body(...),
     vence_em_raw = payload_body.get("vence_em", "__ausente__")
     tem_vence = vence_em_raw != "__ausente__"
     tem_plano = plano is not None
-    if not updates and not tem_vence and not tem_plano:
+    if not updates and not tem_vence and not tem_plano and not tem_max_disp:
         raise HTTPException(400, "Nenhum campo para atualizar")
     if updates:
         result = db.execute(text(f"UPDATE usuarios SET {', '.join(updates)} WHERE id = :uid"), params)
@@ -221,13 +224,16 @@ def editar_usuario(uid: str, payload_body: dict = Body(...),
     if tem_plano:
         ass_updates.append("plano = :plano")
         ass_params["plano"] = plano.strip()
+    if tem_max_disp:
+        ass_updates.append("max_dispositivos = :max_disp")
+        ass_params["max_disp"] = int(max_disp_raw) if max_disp_raw else 2
     if ass_updates:
         ass_updates.append("atualizado_em = NOW()")
         db.execute(text(
             f"UPDATE assinaturas SET {', '.join(ass_updates)} WHERE usuario_id = :uid"
         ), ass_params)
     db.commit()
-    _log_admin(db, _uid(payload), "editar_usuario", f"uid={uid} {', '.join(updates)}{' vence_em=' + str(vence_em_raw) if tem_vence else ''}{' plano=' + str(plano) if tem_plano else ''}")
+    _log_admin(db, _uid(payload), "editar_usuario", f"uid={uid} {', '.join(updates)}{' vence_em=' + str(vence_em_raw) if tem_vence else ''}{' plano=' + str(plano) if tem_plano else ''}{' max_dispositivos=' + str(max_disp_raw) if tem_max_disp else ''}")
     return {"ok": True, "uid": uid}
 
 
