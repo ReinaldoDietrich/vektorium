@@ -266,6 +266,35 @@ function mostrarPopupDescarregar(nomeArquivo) {
   });
 }
 
+function mostrarPopupTrocarProjeto() {
+  return new Promise(resolve => {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;';
+    const box = document.createElement('div');
+    box.style.cssText = 'background:#fff;border-radius:8px;padding:24px;min-width:360px;max-width:480px;box-shadow:0 8px 32px rgba(0,0,0,.25);';
+    box.innerHTML = `
+      <h3 style="margin:0 0 16px;font-size:15px;">Trocar de projeto</h3>
+      <p style="margin:0 0 20px;font-size:13px;color:#555;">Deseja salvar as alterações do projeto atual antes de trocar?</p>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="vk-troca-cancelar" style="padding:8px 16px;border:1px solid #d1d5db;border-radius:4px;background:#fff;cursor:pointer;">Cancelar</button>
+        <button class="vk-troca-sem" style="padding:8px 16px;border:1px solid #d1d5db;border-radius:4px;background:#fff;cursor:pointer;color:#b91c1c;">Trocar sem Salvar</button>
+        <button class="vk-troca-salvar" style="padding:8px 16px;border:none;border-radius:4px;background:#1668c7;color:#fff;cursor:pointer;font-weight:bold;">Salvar e Trocar</button>
+      </div>`;
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    function fechar(r) { overlay.remove(); resolve(r); }
+    box.querySelector('.vk-troca-cancelar').onclick = () => fechar('cancelar');
+    box.querySelector('.vk-troca-sem').onclick = () => fechar('sem-salvar');
+    box.querySelector('.vk-troca-salvar').onclick = () => fechar('salvar');
+    overlay.addEventListener('click', e => { if (e.target === overlay) fechar('cancelar'); });
+    box.addEventListener('keydown', e => {
+      if (e.key === 'Escape') fechar('cancelar');
+      if (e.key === 'Enter') { e.preventDefault(); fechar('salvar'); }
+    });
+    box.querySelector('.vk-troca-salvar').focus();
+  });
+}
+
 async function sairDoApp() {
   let querSalvar = true;
   try {

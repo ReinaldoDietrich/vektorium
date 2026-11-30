@@ -153,9 +153,9 @@ async function loadSistemas(proj, kids) {
 }
 
 async function ativarProjetoNaTela(proj) {
-  if (!window.t1_abrirProjeto) return;
-  if (_carregandoProjetoId === proj.id) return;
-  if (_aguardandoTroca) return;
+  if (!window.t1_abrirProjeto) return false;
+  if (_carregandoProjetoId === proj.id) return false;
+  if (_aguardandoTroca) return false;
   const idMudou = state.projetoId !== proj.id;
   const jaCachado = _revisoesCachadas.has(proj.id);
   const meuGen = ++_ativarGen;
@@ -164,7 +164,12 @@ async function ativarProjetoNaTela(proj) {
     _aguardandoTroca = true;
     const formWrap = document.getElementById('formProjetoWrap');
     if (formWrap && formWrap.style.display === 'block') {
-      if (confirm('Deseja salvar as alterações do projeto atual antes de trocar?')) {
+      const escolha = await mostrarPopupTrocarProjeto();
+      if (escolha === 'cancelar') {
+        _aguardandoTroca = false;
+        return false;
+      }
+      if (escolha === 'salvar') {
         try {
           window._skipRefreshArvore = true;
           if (typeof window.t1_salvarProjeto === 'function') await window.t1_salvarProjeto();
@@ -205,6 +210,7 @@ async function ativarProjetoNaTela(proj) {
   }
 
   if (idMudou) _colapsarOutrosProjetos(proj.id);
+  return true;
 }
 
 function _colapsarOutrosProjetos(projetoIdAtivo) {
@@ -254,11 +260,12 @@ function mkRevisaoBox(proj, isMaisRecente) {
       rkids.appendChild(d.firstElementChild);
     });
   };
-  rrow.addEventListener('click', ev => {
+  rrow.addEventListener('click', async ev => {
     ev.stopPropagation();
     selectRow(rrow);
     setCrumbs([proj.codigo_projeto || ('Projeto ' + proj.id), rev]);
-    ativarProjetoNaTela(proj);   // roda em paralelo — não trava a árvore esperando a Tela 1 carregar
+    const trocou = await ativarProjetoNaTela(proj);
+    if (trocou === false) return;
     clickTab('1', true);
     if (box.classList.contains('open')) { box.classList.remove('open'); return; }
     box._abrir();
@@ -388,11 +395,12 @@ async function loadProjetosArvore() {
           if (pkids.dataset.loaded) return; pkids.dataset.loaded = '1';
           revs.forEach((p, i) => pkids.appendChild(mkRevisaoBox(p, i === 0)));
         };
-        prow.addEventListener('click', ev => {
+        prow.addEventListener('click', async ev => {
           ev.stopPropagation();
           selectRow(prow);
           setCrumbs([nomeArquivo, pai.codigo_projeto || ('Projeto ' + pai.id)]);
-          ativarProjetoNaTela(pai);
+          const trocou = await ativarProjetoNaTela(pai);
+          if (trocou === false) return;
           clickTab('1', true);
           if (box.classList.contains('open')) { box.classList.remove('open'); return; }
           box._abrir();
