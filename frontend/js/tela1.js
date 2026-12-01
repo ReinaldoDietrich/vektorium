@@ -754,7 +754,7 @@ function t1_mostrarFormSistema(mostrar) {
 }
 
 function t1_limparFormSistema() {
-  T1_CAMPOS_SISTEMA.forEach(id => document.getElementById(id).value = '');
+  T1_CAMPOS_SISTEMA.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   t1_carregarFabricantesValvula('', '', false);   // sem tipo → lista de fabricante-válvula vazia
   t1_popularCamposArvoreFixos(null);
   t1_editandoSistemaId = null;
