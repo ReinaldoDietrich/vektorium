@@ -11,6 +11,10 @@ let t17_fatores = [];
 let t17_centrosCusto = [];
 let t17_vendedores = [];
 let t17_composicaoAtual = null;
+let t17_activeSavePromises = [];
+async function t17_waitForSaves() {
+  if (t17_activeSavePromises.length) await Promise.all(t17_activeSavePromises);
+}
 
 function t17_brl(v) {
   return (v ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -59,6 +63,7 @@ function initTela17() {
     if (!state.projetoId) return;
     mostrarLoading('Sincronizando e recalculando valores...');
     try {
+      await t17_waitForSaves();
       const tudo = await t17_carregarTudo(true);
       t17_renderBlocos(tudo.composicao);
       t17_renderResumo(tudo.resumo);
@@ -521,6 +526,9 @@ function t17_renderBlocos(composicao) {
           <span class="btn-text" data-import-bloco="${bloco}">Importar arquivo</span>` : ''}
           <span class="btn-text" data-add-bloco="${bloco}">+ Item</span>
           <span style="border-left:1px solid var(--line);height:16px;margin:0 2px;"></span>
+          <span class="btn-text" data-selecionar-bloco="${bloco}">✓ Todos</span>
+          <span class="btn-text" data-desselecionar-bloco="${bloco}">✗ Todos</span>
+          <span style="border-left:1px solid var(--line);height:16px;margin:0 2px;"></span>
           <select data-bloco-cc-sel="${bloco}" style="font-size:10px;max-width:160px;padding:1px 3px;">${t17_htmlOpcoesCC(null, bloco)}</select>
           <span class="btn-text" data-aplicar-cc-bloco="${bloco}">Aplicar CC ao Bloco</span>
           <select data-bloco-fv-sel="${bloco}" style="font-size:10px;max-width:160px;padding:1px 3px;">${t17_htmlOpcoesFatores(null)}</select>
@@ -586,6 +594,10 @@ function t17_renderBlocos(composicao) {
     const btnDel = tr.querySelector('[data-del-item]');
     if (btnDel) btnDel.addEventListener('click', () => t17_excluirItem(tr.dataset.itemId));
   });
+  el.querySelectorAll('[data-selecionar-bloco]').forEach(b =>
+    b.addEventListener('click', () => t17_selecionarTodosBloco(b.dataset.selecionarBloco, true)));
+  el.querySelectorAll('[data-desselecionar-bloco]').forEach(b =>
+    b.addEventListener('click', () => t17_selecionarTodosBloco(b.dataset.desselecionarBloco, false)));
   t17_renderBlocosFiltrado();
 }
 
@@ -664,32 +676,56 @@ async function t17_addItem(bloco) {
 }
 
 async function t17_salvarItem(itemId, inp) {
-  const campo = inp.dataset.campo;
-  let valor = campo === 'incluir_orcamento' ? inp.checked : inp.value;
-  if (campo === 'custo_unitario') valor = parseNumBRMilhar(valor);
-  else if (campo === 'quantidade') valor = parseNumBR(valor);
-  if (campo === 'centro_custo_id' || campo === 'fator_id') valor = valor ? Number(valor) : null;
-  await api.put(`/api/composicao-preco/item/${itemId}`, { [campo]: valor });
-  if (campo === 'custo_unitario' && valor != null) {
-    inp.value = valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const p = (async () => {
+    const campo = inp.dataset.campo;
+    let valor = campo === 'incluir_orcamento' ? inp.checked : inp.value;
+    if (campo === 'custo_unitario') valor = parseNumBRMilhar(valor);
+    else if (campo === 'quantidade') valor = parseNumBR(valor);
+    if (campo === 'centro_custo_id' || campo === 'fator_id') valor = valor ? Number(valor) : null;
+    await api.put(`/api/composicao-preco/item/${itemId}`, { [campo]: valor });
+    if (campo === 'custo_unitario' && valor != null) {
+      inp.value = valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    // Sem sincronizar: editar custo/quantidade/fator/cc de um item não altera equipamentos nem
+    // comissões automáticas — as 4 sincronizações pesadas são desnecessárias aqui.
+    const tudo = await t17_carregarTudo(false);
+    t17_atualizarLinhaCalculada(Number(itemId), tudo.composicao);
+    // "Comissões por Indicação de Negócio" é 100% derivado (agregado por fabricante) — editar
+    // custo/quantidade/fator de QUALQUER item com Fator tipo Comissão recalcula esse bloco inteiro,
+    // não só a linha que foi editada (ficava estático até recarregar a página, bug real reportado
+    // 2026-08-05).
+    t17_atualizarBlocoDerivado(T17_BLOCO_COMISSOES, tudo.composicao);
+    t17_renderResumo(tudo.resumo);
+    t17_renderTabelaOrcamento(tudo.composicao);
+    // Comissionamento (comissão REAL do vendedor) também ficava com o valor antigo até recarregar
+    // a página inteira — esquecido nessa refatoração, bug real reportado 2026-08-05 ("como pode a
+    // comissão estar errada" — Reinaldo mostrando 1% de um total de 5 dígitos atrás enquanto o
+    // Total Geral já tinha mudado 30x).
+    t17_renderComissionamento(tudo.comissionamento);
+    t17_renderDre(tudo.dre);
+  })();
+  t17_activeSavePromises.push(p);
+  try { await p; } finally {
+    t17_activeSavePromises = t17_activeSavePromises.filter(x => x !== p);
   }
-  // Sem sincronizar: editar custo/quantidade/fator/cc de um item não altera equipamentos nem
-  // comissões automáticas — as 4 sincronizações pesadas são desnecessárias aqui.
-  const tudo = await t17_carregarTudo(false);
-  t17_atualizarLinhaCalculada(Number(itemId), tudo.composicao);
-  // "Comissões por Indicação de Negócio" é 100% derivado (agregado por fabricante) — editar
-  // custo/quantidade/fator de QUALQUER item com Fator tipo Comissão recalcula esse bloco inteiro,
-  // não só a linha que foi editada (ficava estático até recarregar a página, bug real reportado
-  // 2026-08-05).
-  t17_atualizarBlocoDerivado(T17_BLOCO_COMISSOES, tudo.composicao);
-  t17_renderResumo(tudo.resumo);
-  t17_renderTabelaOrcamento(tudo.composicao);
-  // Comissionamento (comissão REAL do vendedor) também ficava com o valor antigo até recarregar
-  // a página inteira — esquecido nessa refatoração, bug real reportado 2026-08-05 ("como pode a
-  // comissão estar errada" — Reinaldo mostrando 1% de um total de 5 dígitos atrás enquanto o
-  // Total Geral já tinha mudado 30x).
-  t17_renderComissionamento(tudo.comissionamento);
-  t17_renderDre(tudo.dre);
+}
+
+async function t17_selecionarTodosBloco(bloco, marcar) {
+  const itens = (t17_composicaoAtual?.blocos[bloco] || []);
+  if (!itens.length) return;
+  mostrarLoading(marcar ? 'Selecionando todos...' : 'Desselecionando todos...');
+  try {
+    for (const it of itens) {
+      await api.put(`/api/composicao-preco/item/${it.id}`, { incluir_orcamento: marcar });
+    }
+    const tudo = await t17_carregarTudo(false);
+    t17_renderBlocos(tudo.composicao);
+    t17_renderResumo(tudo.resumo);
+    t17_renderTabelaOrcamento(tudo.composicao);
+    t17_renderComissionamento(tudo.comissionamento);
+    t17_renderDre(tudo.dre);
+  } catch (e) { alert('Erro: ' + (e.message || e)); }
+  finally { esconderLoading(); }
 }
 
 // Atualiza só as células calculadas (custo total/margem/impostos/comissão/vlr. venda) da linha
@@ -1086,6 +1122,7 @@ async function t17_salvarParcelaPagamento(parcelaId, inp) {
 // composição), apaga a agenda existente — não faz sentido manter parcelas sobre um valor que não
 // existe mais. Se tiver valor, gera/regera a agenda normalmente (aprovado 2026-08-06).
 async function t17_atualizarAgendaPagamento() {
+  await t17_waitForSaves();
   const dadosOrc = t17_calcularTabelaOrcamento(t17_composicaoAtual);
   const totalProposta = dadosOrc.ordem.reduce((s, bloco) => s + dadosOrc.blocos[bloco].total + (dadosOrc.blocos[bloco].totalComissao || 0), 0);
   const existente = document.querySelectorAll('#t17_condicaoPagamento [data-parcela-id]').length;
