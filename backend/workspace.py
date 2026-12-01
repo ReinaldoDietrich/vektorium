@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import socket
 import tempfile
 from datetime import datetime, timezone
@@ -318,11 +319,14 @@ class WorkspaceManager:
             return {"ok": False, "erro": "Arquivo não está aberto no workspace."}
 
         projetos_serializados = []
+        pastas_salvamento = set()
         with Session(engine) as db:
             for pid in entry.projeto_ids:
                 projeto = db.get(m.Projeto, pid)
                 if projeto:
                     projetos_serializados.append(_serializar_para_vek(db, projeto))
+                    if projeto.pasta_salvamento:
+                        pastas_salvamento.add(projeto.pasta_salvamento)
 
         criado_em = None
         try:
@@ -363,6 +367,19 @@ class WorkspaceManager:
             except OSError:
                 pass
             raise
+
+        dir_principal = os.path.dirname(os.path.abspath(path_vek))
+        nome_bak = os.path.basename(path_vek) + ".bak"
+        for pasta in pastas_salvamento:
+            if not os.path.isdir(pasta):
+                continue
+            pasta_abs = os.path.abspath(pasta)
+            if os.path.normcase(pasta_abs) == os.path.normcase(dir_principal):
+                continue
+            try:
+                shutil.copy2(path_vek, os.path.join(pasta_abs, nome_bak))
+            except OSError:
+                pass
 
         entry.modificado = False
         return {"ok": True, "salvo_em": path_vek, "projetos": len(projetos_serializados)}
