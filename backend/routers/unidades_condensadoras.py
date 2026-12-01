@@ -296,6 +296,20 @@ def _eletrica_da_tensao(u: m.UnidadeCondensadora, tensao_projeto: str):
     return candidatas[0] if candidatas else None
 
 
+def _fmt_tensao_uc(eletrica, ventilacao=False):
+    """Formata tensão da EletricaUC no padrão completo 'XXXV/XF/60Hz'."""
+    if not eletrica:
+        return None
+    if ventilacao:
+        t, f, hz = eletrica.vent_tensao, eletrica.vent_fases, eletrica.vent_frequencia
+    else:
+        t, f, hz = eletrica.tensao, eletrica.fases, eletrica.frequencia
+    if not t:
+        return None
+    fases = f"{f}F" if f else ""
+    return "/".join(p for p in [t, fases, hz] if p)
+
+
 def _contexto_automatico_uc(u: m.UnidadeCondensadora, eletrica: m.EletricaUC = None, projeto: m.Projeto = None) -> dict:
     """Valores já conhecidos da unidade/sistema, usados pelos Campos em modo Automático (ver
     campo_catalogo.py). tensao_comando/tensao_equipamentos vêm do Projeto (Tela 1) — são fontes

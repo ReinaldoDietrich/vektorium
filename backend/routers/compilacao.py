@@ -288,7 +288,7 @@ def _potencia_sistema(db, sistema, itens_sistema, fator_potencia, tensao_equip_s
         "potencia_demandada_w": round(potencia_demandada, 1),
         "potencia_total_kva": round(potencia_total / (fp * 1000), 2) if fp else None,
         "potencia_demandada_kva": round(potencia_demandada / (fp * 1000), 2) if fp else None,
-        "tensao": volts or "—", "cabos": _cabos_str(fases, hz),
+        "tensao": tensao_equip_str or "—", "cabos": _cabos_str(fases, hz),
         "horas_iluminacao_dia": sistema.horas_iluminacao_dia if sistema.horas_iluminacao_dia is not None else 10,
         "corrente_total_a": round(corrente_total_a, 1),
         "disjuntor": _disjuntor_comercial(db, corrente_total_a, tensao_equip_str, "termomagnetico"),
@@ -378,7 +378,7 @@ def _potencia_compressao_sistema(db, sistema, tensao_equip_str, fator_potencia, 
             "potencia_demandada_w": round(p_demand_sys, 1) if p_demand_sys else None,
             "potencia_maxima_kva": round(p_max_sys / (fp * 1000), 2) if p_max_sys else None,
             "potencia_demandada_kva": round(p_demand_sys / (fp * 1000), 2) if p_demand_sys else None,
-            "tensao": rack.tensao or v_equip and f"{v_equip:g}V" or "—",
+            "tensao": tensao_equip_str or "—",
             "cabos": _cabos_str("3F", hz_projeto),
             "disjuntor": _disjuntor_de_potencia(db, p_max, tensao_equip_str, fp),
         }
@@ -387,7 +387,7 @@ def _potencia_compressao_sistema(db, sistema, tensao_equip_str, fator_potencia, 
     # itens já computados (em vez de deixar obter_selecao recalcular do zero) para não cair em
     # recursão infinita — obter_selecao chama de volta _montar_itens_compilacao quando não recebe
     # itens prontos.
-    from .unidades_condensadoras import obter_selecao, _eletrica_da_tensao
+    from .unidades_condensadoras import obter_selecao, _eletrica_da_tensao, _fmt_tensao_uc
     resp = obter_selecao(sistema.id, db, itens_precomputados=itens)
     escolhida = next((s for s in resp["selecoes"] if s.get("considerado") and s.get("unidade_id")), None)
     if not escolhida:
@@ -427,7 +427,7 @@ def _potencia_compressao_sistema(db, sistema, tensao_equip_str, fator_potencia, 
         "potencia_demandada_w": round(p_demand_sys, 1) if p_demand_sys else None,
         "potencia_maxima_kva": round(p_max_sys / (fp * 1000), 2) if p_max_sys else None,
         "potencia_demandada_kva": round(p_demand_sys / (fp * 1000), 2) if p_demand_sys else None,
-        "tensao": eletrica.tensao if eletrica else "—",
+        "tensao": _fmt_tensao_uc(eletrica) if eletrica else "—",
         "cabos": _cabos_str(fases_str, hz),
         "disjuntor": _disjuntor_de_potencia(db, p_max, tensao_equip_str, fp),
     }

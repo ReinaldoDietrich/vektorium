@@ -43,6 +43,7 @@ const T12_BLOCO_FORCADORES = [
   ['corrente_resist_degelo_a', 'Corrente Resist. Degelo (A)'], ['flecha_ar_m', 'Flecha de Ar (m)'],
   ['trocas_de_ar', 'Trocas de Ar (h/24)'], ['quantidade_gas_kg', 'Quantidade de Gás (kg)'],
   ['folga_tecnica_pct', 'Folga Técnica (%)'],
+  ['ilum_w', 'Potência Iluminação (W)', 0], ['ilum_a', 'Corrente Iluminação (A)'],
 ];
 const T12_BLOCO_RACK = [
   ['tipo_equipamento', 'Tipo de Equipamento'], ['quantidade_paralelo', 'Quantidade Rack', 0],

@@ -15,7 +15,7 @@ from ..calc_service import calcular_camara_completo_seguro as calcular_camara_co
 from ..calculos.comum import folga_percentual, carga_gas_estimada, W_PARA_KCAL_H
 from ..exportacao.compilacao_geral_export import gerar_excel_compilacao_geral
 from .compilacao import _eletrica_forcador
-from .unidades_condensadoras import _eletrica_da_tensao
+from .unidades_condensadoras import _eletrica_da_tensao, _fmt_tensao_uc
 from .. import campo_catalogo as cc
 from .. import id_comercial as idc
 from ..proposta.config import carregar_defaults as _carregar_defaults_proposta
@@ -347,7 +347,7 @@ def _bloco_rack_uc(db, sistema, carga_requerida, camaras_out, fator_qtd_gas=1.0)
         "modelo_pesquisa": uc.modelo,
         "modelo_exibicao": f"{n_paralelo}x {uc.modelo}" if uc.modelo else None,
         "modelo_comercial": None,
-        "tensao": eletrica.tensao if eletrica else None, "linha_compressor": uc.tipo_compressor,
+        "tensao": _fmt_tensao_uc(eletrica) if eletrica else None, "linha_compressor": uc.tipo_compressor,
         "fabricante_compressor": uc.fabricante_compressor,
         "modelo_compressor": (eletrica.modelo_compressor if eletrica and eletrica.modelo_compressor else uc.modelo),
         "cop_compressor": None, "capacidade_compressor_kcal_h": None,
@@ -436,7 +436,7 @@ def _bloco_condensador(db, sistema):
         "delta_condensacao": sistema.delta_condensacao if sistema.delta_condensacao is not None else 10,
         "temp_condensacao": round(projeto.temp_ambiente + (sistema.delta_condensacao if sistema.delta_condensacao is not None else 10), 1)
             if projeto and projeto.temp_ambiente is not None else None,
-        "qtd_ventiladores": uc.vent_qtd, "tensao": eletrica.vent_tensao if eletrica else None,
+        "qtd_ventiladores": uc.vent_qtd, "tensao": _fmt_tensao_uc(eletrica, ventilacao=True) if eletrica else None,
         "corrente_nominal_ventiladores_a": eletrica.vent_corrente_a if eletrica else None,
         "capacidade_condensador_kcal_h": None,  # não captado separadamente do restante da UC ainda
         "folga_tecnica_pct": None,
@@ -457,6 +457,9 @@ def _montar_compilacao_geral(db: Session, projeto_id: int):
                                selectinload(m.SistemaRefrigeracao.racks))
                       .all(), key=lambda s: chave_ordem_camara(s.nome, "", ""))
     tensao_comando = projeto.tensao_comando
+    considerar_ilum = projeto.considerar_iluminacao_ambiente if (projeto and projeto.considerar_iluminacao_ambiente is not None) else True
+    tensao_equip = projeto.tensao_equipamentos if projeto else None
+    v_equip = float(tensao_equip.upper().split("V")[0].strip()) if tensao_equip else None
 
     _defaults_prop = _carregar_defaults_proposta()
     _fator_gas = float(_defaults_prop.get("fator_qtd_gas") or 1.0)
@@ -471,12 +474,16 @@ def _montar_compilacao_geral(db: Session, projeto_id: int):
         camaras_out = []
         for c, tipo in camaras:
             calc = calcular_camara_completo(db, c) if tipo == "completo" else calcular_camara_simples(db, c)
+            forc = _bloco_forcadores(db, c, calc, tensao_comando)
+            ilum_w = (calc.get("potencia_total_iluminacao_w") or calc.get("potencia_ilum_w")) if considerar_ilum else None
+            forc["ilum_w"] = ilum_w
+            forc["ilum_a"] = round(ilum_w / v_equip, 1) if (ilum_w is not None and v_equip) else None
             camaras_out.append({
                 "camara_id": c.id, "tipo": tipo, "codigo": None, "nome": c.nome,
                 "dados_entrada": _bloco_dados_entrada(c, tipo, projeto),
                 "bloco_carga": _bloco_carga(projeto, sistema, c, calc, tipo),
                 "memorial": _bloco_memorial(calc, tipo),
-                "forcador": _bloco_forcadores(db, c, calc, tensao_comando),
+                "forcador": forc,
             })
         carga_requerida_sistema = _carga_requerida_sistema(camaras_out)
         # Carga térmica é totalizada POR SISTEMA, nunca somada entre sistemas — cada sistema opera
