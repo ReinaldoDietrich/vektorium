@@ -77,7 +77,8 @@ function t13_htmlCardCatalogoComercial(c, arvoreIds) {
       </div>
     </div>
     ${_protegido ? '' : `<p style="margin-top:6px;margin-bottom:0;"><span class="btn-text" data-cc-salvar="${c.id}">Salvar</span>
-      <span class="btn-text danger" data-cc-excluir="${c.id}" style="margin-left:8px;">Excluir</span></p>`}
+      <span class="btn-text danger" data-cc-excluir="${c.id}" style="margin-left:8px;">Excluir</span>
+      ${_master ? `<label style="margin-left:16px;font-size:12px;"><input type="checkbox" id="cc_default_${c.id}" ${c.default ? 'checked' : ''}> Default</label>` : ''}</p>`}
   </div>`;
 }
 
@@ -156,13 +157,16 @@ async function t13_carregarCatalogoComercial() {
   }));
   itensRenderizados.forEach(c => {
     document.querySelector(`[data-cc-salvar="${c.id}"]`).addEventListener('click', async () => {
-      await api.put(`/api/catalogo-comercial/${c.id}`, {
+      const _payload = {
         fabricante: document.getElementById(`cc_fab_${c.id}`).value || null,
         modelo: document.getElementById(`cc_modelo_${c.id}`).value || null,
         nome: document.getElementById(`cc_nome_${c.id}`).value,
         descricao_comercial: document.getElementById(`cc_desc_${c.id}`).value || null,
         id_comercial: document.getElementById(`cc_id_${c.id}`).value || null,
-      });
+      };
+      const _chkDef = document.getElementById(`cc_default_${c.id}`);
+      if (_chkDef) _payload.default = _chkDef.checked;
+      await api.put(`/api/catalogo-comercial/${c.id}`, _payload);
       t13_catalogoComercialPendentes.delete(c.id);
       alert('Cadastro salvo.');
       await t13_carregarCatalogoComercial();
