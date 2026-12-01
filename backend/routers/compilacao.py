@@ -748,7 +748,7 @@ def status_fechada(projeto_id: int, db: Session = Depends(get_db)):
             if not getattr(ent, "fechada", True):
                 nome = getattr(ent, "nome", None) or getattr(ent, "descricao", None) or str(ent.id)
                 abertas.append({"tipo": rotulo, "nome": nome, "id": ent.id})
-    uc_model = m.UnidadeCondensadoraSelecao
+    uc_model = m.UnidadeSelecaoSistema
     for uc in db.query(uc_model).join(m.SistemaRefrigeracao).filter(m.SistemaRefrigeracao.projeto_id == projeto_id).all():
         if not getattr(uc, "fechada", True):
             abertas.append({"tipo": "UC Seleção", "nome": str(uc.id), "id": uc.id})
