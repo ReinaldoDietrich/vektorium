@@ -481,8 +481,10 @@ function initSidebar() {
       if (r.ok || r.ja_aberto) {
         await loadProjetosArvore();
         if (r.projeto_ids && r.projeto_ids.length) {
-          const pid = r.projeto_ids[0];
-          const proj = (window.__projetosCache || []).find(p => p.id === pid) || { id: pid };
+          const projs = (window.__projetosCache || []).filter(p => r.projeto_ids.includes(p.id));
+          const proj = projs.length
+            ? projs.reduce((a, b) => ((b.revisao || 0) > (a.revisao || 0) ? b : a))
+            : { id: r.projeto_ids[0] };
           await ativarProjetoNaTela(proj);
           clickTab('1', true);
         }
