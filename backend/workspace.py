@@ -392,35 +392,49 @@ class WorkspaceManager:
 
         erro_save = None
         if salvar:
-            result = self.salvar_arquivo(path_vek)
-            if not result.get("ok"):
-                erro_save = result.get("erro", "Erro ao salvar")
+            try:
+                result = self.salvar_arquivo(path_vek)
+                if not result.get("ok"):
+                    erro_save = result.get("erro", "Erro ao salvar")
+            except Exception as exc:
+                _log.exception("fechar_arquivo: erro ao salvar %s", path_vek)
+                erro_save = str(exc)
 
-        _TABELAS_FK_DIRETA = [
-            "margem_negociacao_projeto", "comissao_vendedor_projeto",
-            "condicao_pagamento_parcela", "condicao_pagamento_projeto",
-            "composicao_preco_item", "portas_frigorificas", "paineis_termicos",
-            "equipamento_valor_tela10", "material_tela10",
-        ]
-        with Session(engine) as db:
-            for pid in entry.projeto_ids:
-                for tabela in _TABELAS_FK_DIRETA:
-                    db.execute(text(
-                        f"DELETE FROM {tabela} WHERE projeto_id = :pid"
-                    ), {"pid": pid})
-                db.execute(text(
-                    "DELETE FROM uc_selecao_sistema WHERE sistema_id IN "
-                    "(SELECT id FROM sistemas_refrigeracao WHERE projeto_id = :pid)"
-                ), {"pid": pid})
-                projeto = db.get(m.Projeto, pid)
-                if projeto:
-                    db.delete(projeto)
-            db.commit()
+        erro_delete = None
+        try:
+            with Session(engine) as db:
+                for pid in entry.projeto_ids:
+                    for tabela in _FK_DIRETA_PROJETO:
+                        try:
+                            db.execute(text(
+                                f"DELETE FROM {tabela} WHERE projeto_id = :pid"
+                            ), {"pid": pid})
+                        except Exception:
+                            pass
+                    try:
+                        db.execute(text(
+                            "DELETE FROM uc_selecao_sistema WHERE sistema_id IN "
+                            "(SELECT id FROM sistemas_refrigeracao WHERE projeto_id = :pid)"
+                        ), {"pid": pid})
+                    except Exception:
+                        pass
+                    projeto = db.get(m.Projeto, pid)
+                    if projeto:
+                        db.delete(projeto)
+                db.commit()
+        except Exception as exc:
+            _log.exception("fechar_arquivo: erro ao limpar banco para %s", path_vek)
+            erro_delete = str(exc)
 
         self._remover_lock(path_vek)
         del self._abertos[norm]
+        avisos = []
         if erro_save:
-            return {"ok": True, "aviso": f"Arquivo fechado, mas houve erro ao salvar: {erro_save}"}
+            avisos.append(f"Erro ao salvar: {erro_save}")
+        if erro_delete:
+            avisos.append(f"Erro ao limpar banco: {erro_delete}")
+        if avisos:
+            return {"ok": True, "aviso": "Arquivo fechado. " + "; ".join(avisos)}
         return {"ok": True}
 
     def salvar_todos(self) -> dict:
