@@ -77,8 +77,8 @@ function t13_htmlCardCatalogoComercial(c, arvoreIds) {
       </div>
     </div>
     ${_protegido ? '' : `<p style="margin-top:6px;margin-bottom:0;"><span class="btn-text" data-cc-salvar="${c.id}">Salvar</span>
-      <span class="btn-text danger" data-cc-excluir="${c.id}" style="margin-left:8px;">Excluir</span>
-      ${_master ? `<label style="margin-left:16px;font-size:12px;"><input type="checkbox" id="cc_default_${c.id}" ${c.default ? 'checked' : ''}> Default</label>` : ''}</p>`}
+      <span class="btn-text danger" data-cc-excluir="${c.id}" style="margin-left:8px;">Excluir</span></p>`}
+    ${_master ? `<label style="margin-top:4px;font-size:12px;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" data-cc-default="${c.id}" ${c.default ? 'checked' : ''}> Default</label>` : ''}
   </div>`;
 }
 
@@ -157,16 +157,13 @@ async function t13_carregarCatalogoComercial() {
   }));
   itensRenderizados.forEach(c => {
     document.querySelector(`[data-cc-salvar="${c.id}"]`).addEventListener('click', async () => {
-      const _payload = {
+      await api.put(`/api/catalogo-comercial/${c.id}`, {
         fabricante: document.getElementById(`cc_fab_${c.id}`).value || null,
         modelo: document.getElementById(`cc_modelo_${c.id}`).value || null,
         nome: document.getElementById(`cc_nome_${c.id}`).value,
         descricao_comercial: document.getElementById(`cc_desc_${c.id}`).value || null,
         id_comercial: document.getElementById(`cc_id_${c.id}`).value || null,
-      };
-      const _chkDef = document.getElementById(`cc_default_${c.id}`);
-      if (_chkDef) _payload.default = _chkDef.checked;
-      await api.put(`/api/catalogo-comercial/${c.id}`, _payload);
+      });
       t13_catalogoComercialPendentes.delete(c.id);
       alert('Cadastro salvo.');
       await t13_carregarCatalogoComercial();
@@ -181,6 +178,11 @@ async function t13_carregarCatalogoComercial() {
       if (!file) return;
       const r = await api.upload(`/api/catalogo-comercial/${c.id}/foto`, file);
       document.getElementById(`cc_foto_${c.id}`).innerHTML = `<img src="${r.imagem_path}" style="max-width:140px;max-height:100px;border:1px solid var(--line);border-radius:4px;">`;
+    });
+    const _chkDef = document.querySelector(`[data-cc-default="${c.id}"]`);
+    if (_chkDef) _chkDef.addEventListener('change', async () => {
+      try { await api.put(`/api/catalogo-comercial/${c.id}`, { default: _chkDef.checked }); }
+      catch (e) { alert('Erro ao salvar default: ' + e.message); _chkDef.checked = !_chkDef.checked; }
     });
   });
 }
