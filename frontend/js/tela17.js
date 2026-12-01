@@ -90,6 +90,19 @@ function initTela17() {
     try { await api.baixarOuSalvar(`/api/composicao-preco/lista-materiais/exportar/excel?${t17_queryFiltrosAtivos()}`); }
     catch (e) { alert(`Erro ao exportar Excel:\n${e.message}`); }
   });
+  document.getElementById('t17_btnExportarComposicao').addEventListener('click', async () => {
+    if (!state.projetoId) return;
+    try { await api.baixarOuSalvar(`/api/composicao-preco/exportar-completo/excel?projeto_id=${state.projetoId}`); }
+    catch (e) { alert(`Erro ao exportar composição:\n${e.message}`); }
+  });
+  document.getElementById('t17_btnExportarFormulas').addEventListener('click', async () => {
+    if (!state.projetoId) return;
+    try { await api.baixarOuSalvar(`/api/composicao-preco/exportar-completo/excel?projeto_id=${state.projetoId}&com_formulas=true`); }
+    catch (e) { alert(`Erro ao exportar com fórmulas:\n${e.message}`); }
+  });
+  if (state.isMaster) {
+    document.getElementById('t17_btnExportarFormulas').style.display = '';
+  }
   document.getElementById('t17_filtroFab').addEventListener('change', () => {
     t17_renderBlocosFiltrado();
     if (t17_composicaoAtual) t17_renderTabelaOrcamento(t17_composicaoAtual);

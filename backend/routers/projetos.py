@@ -628,16 +628,16 @@ def exportar_tudo(projeto_id: int, db: Session = Depends(get_db)):
     conteudo = gerar_excel_luminotecnico(projeto, dados_lumino)
     adicionar_workbook(wb, conteudo, "Estudo Luminotécnico")
 
-    # Tela 10 — Resumo por Bloco + Tabela de Orçamento + DRE
+    # Tela 10 — Composição Completa (Composição + Resumo + Orçamento + Comissionamento + DRE + Pagamento)
     from .. import composicao_preco as cp
-    from ..exportacao.composicao_preco_export import gerar_excel_resumo_orcamento
-    dados_cp = cp.montar_composicao(db, projeto_id)
-    resumo_cp = cp.resumo_por_bloco(db, projeto_id, dados=dados_cp)
-    orcamento_cp = cp.tabela_orcamento(dados_cp)
-    com_cp = cp.comissionamento(db, projeto_id, dados=dados_cp, resumo=resumo_cp)
-    dre_cp = cp.dre_projeto(db, projeto_id, dados=dados_cp, resumo=resumo_cp, com=com_cp)
-    conteudo = gerar_excel_resumo_orcamento(projeto, resumo_cp, orcamento_cp, dre_cp)
-    adicionar_workbook(wb, conteudo, "Resumo de Equipamentos")
+    from ..exportacao.composicao_completa_export import gerar_excel_composicao_completa
+    tudo_cp = cp.obter_tudo(db, projeto_id)
+    orcamento_cp = cp.tabela_orcamento(tudo_cp["composicao"])
+    agenda_cp = cp.listar_agenda_pagamento(db, projeto_id)
+    conteudo = gerar_excel_composicao_completa(
+        projeto, tudo_cp["composicao"], tudo_cp["resumo"], orcamento_cp,
+        tudo_cp["comissionamento"], tudo_cp["dre"], agenda_cp)
+    adicionar_workbook(wb, conteudo, "Composição de Preço")
 
     from ..utils import nome_arquivo_projeto
     nome_arquivo = nome_arquivo_projeto(projeto, "Memorial", "xlsx")

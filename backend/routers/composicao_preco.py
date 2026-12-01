@@ -175,6 +175,41 @@ def exportar_excel(projeto_id: int, db: Session = Depends(get_db)):
     return resposta_excel_projeto(conteudo, nome_arquivo_projeto(projeto, "Composição de Preço", "xlsx"), projeto)
 
 
+@router.get("/exportar-completo/excel")
+def exportar_completo_excel(projeto_id: int, com_formulas: bool = False,
+                            db: Session = Depends(get_db),
+                            authorization: str | None = Header(None)):
+    from ..exportacao.composicao_completa_export import (gerar_excel_composicao_completa,
+                                                          gerar_excel_composicao_completa_formulas)
+    from ..utils import resposta_excel_projeto, nome_arquivo_projeto
+    projeto = db.get(m.Projeto, projeto_id)
+    if not projeto:
+        raise HTTPException(404, "Projeto não encontrado")
+    dados = cp.obter_tudo(db, projeto_id)
+    orcamento = cp.tabela_orcamento(dados["composicao"])
+    agenda = cp.listar_agenda_pagamento(db, projeto_id)
+    if com_formulas:
+        papel = _papel_from_jwt(authorization)
+        if papel != "master":
+            raise HTTPException(403, "Exportação com fórmulas disponível apenas para master.")
+        fatores = (db.query(m.FatorVendaProjeto).filter_by(projeto_id=projeto_id)
+                   .order_by(m.FatorVendaProjeto.ordem, m.FatorVendaProjeto.id).all())
+        empresa = projeto.empresa if projeto.empresa_id else None
+        soma_comissao = sum(v.get("percentual", 0) for v in (dados["comissionamento"].get("vendedores") or []))
+        margem_reg = db.get(m.MargemNegociacaoProjeto, projeto_id)
+        margem_neg = margem_reg.percentual if margem_reg else 0.05
+        conteudo = gerar_excel_composicao_completa_formulas(
+            projeto, dados["composicao"], dados["resumo"], orcamento, dados["comissionamento"],
+            dados["dre"], agenda, fatores, empresa, soma_comissao, margem_neg)
+        sufixo = "Composição Completa (Fórmulas)"
+    else:
+        conteudo = gerar_excel_composicao_completa(
+            projeto, dados["composicao"], dados["resumo"], orcamento, dados["comissionamento"],
+            dados["dre"], agenda)
+        sufixo = "Composição Completa"
+    return resposta_excel_projeto(conteudo, nome_arquivo_projeto(projeto, sufixo, "xlsx"), projeto)
+
+
 @router.get("/lista-materiais")
 def lista_materiais(projeto_id: int, bloco: str | None = None, centro_custo_id: int | None = None,
                      fabricante: str | None = None, db: Session = Depends(get_db)):
