@@ -555,7 +555,7 @@ def atualizar_catalogos_master():
                         user_conn.execute(f'DELETE FROM "{tabela}"')
                     if rows:
                         user_conn.executemany(
-                            f'INSERT OR IGNORE INTO "{tabela}" ({nomes}) VALUES ({placeholders})', rows
+                            f'INSERT OR REPLACE INTO "{tabela}" ({nomes}) VALUES ({placeholders})', rows
                         )
                     atualizadas += 1
                 except Exception as e:
