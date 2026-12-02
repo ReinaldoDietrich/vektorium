@@ -208,7 +208,7 @@ async function t17_carregarFatoresProjeto() {
 async function t17_copiarFatoresGlobais() {
   try {
     const r = await api.post(`/api/composicao-preco/copiar-fatores-globais?projeto_id=${state.projetoId}`, {});
-    alert(`${r.criados} fator(es) copiado(s) do catálogo.`);
+    alert(`Catálogo: ${r.criados} fator(es) criado(s), ${r.atualizados} atualizado(s).`);
     await t17_carregarFatoresProjeto();
   } catch (err) { alert('Erro: ' + err.message); }
 }

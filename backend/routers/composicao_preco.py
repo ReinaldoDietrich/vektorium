@@ -401,31 +401,35 @@ def excluir_fator_projeto(fator_id: int, db: Session = Depends(get_db)):
     if not obj:
         return {"ok": True}
     bp.verificar_projeto_aberto(db, obj.projeto_id)
-    em_uso = db.query(m.ComposicaoPrecoItem).filter_by(fator_id=fator_id).count()
-    if em_uso:
-        raise HTTPException(400, f"Fator em uso em {em_uso} item(ns) — não pode ser excluído.")
+    desvinculados = (db.query(m.ComposicaoPrecoItem).filter_by(fator_id=fator_id)
+                     .update({"fator_id": None}))
     db.delete(obj)
     db.commit()
-    return {"ok": True}
+    return {"ok": True, "itens_desvinculados": desvinculados}
 
 
 @router.post("/copiar-fatores-globais")
 def copiar_fatores_globais(projeto_id: int, db: Session = Depends(get_db)):
-    """Copia todos os FatorVenda globais como FatorVendaProjeto (se o projeto ainda não tem)."""
+    """Completa fatores faltantes do catálogo global e atualiza ordem dos existentes."""
     bp.verificar_projeto_aberto(db, projeto_id)
-    existentes = db.query(m.FatorVendaProjeto).filter_by(projeto_id=projeto_id).count()
-    if existentes:
-        raise HTTPException(400, "Projeto já possui fatores — use os endpoints individuais.")
+    existentes = {fp.codigo: fp for fp in
+                  db.query(m.FatorVendaProjeto).filter_by(projeto_id=projeto_id).all()}
     globais = db.query(m.FatorVenda).order_by(m.FatorVenda.ordem, m.FatorVenda.id).all()
-    criados = 0
+    criados = atualizados = 0
     for fg in globais:
-        db.add(m.FatorVendaProjeto(
-            projeto_id=projeto_id, codigo=fg.codigo, tipo=fg.tipo,
-            descricao=fg.descricao, pct_margem=fg.pct_margem,
-            tipo_faturamento=fg.tipo_faturamento, ordem=fg.ordem))
-        criados += 1
+        fp = existentes.get(fg.codigo)
+        if fp:
+            if fp.ordem != fg.ordem:
+                fp.ordem = fg.ordem
+                atualizados += 1
+        else:
+            db.add(m.FatorVendaProjeto(
+                projeto_id=projeto_id, codigo=fg.codigo, tipo=fg.tipo,
+                descricao=fg.descricao, pct_margem=fg.pct_margem,
+                tipo_faturamento=fg.tipo_faturamento, ordem=fg.ordem))
+            criados += 1
     db.commit()
-    return {"criados": criados}
+    return {"criados": criados, "atualizados": atualizados}
 
 
 # ---------------- Empresa do Projeto (SE-202) ----------------
