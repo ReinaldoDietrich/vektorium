@@ -191,11 +191,13 @@ def exportar_completo_excel(projeto_id: int, com_formulas: bool = False,
     if com_formulas:
         papel = _papel_from_jwt(authorization)
         if papel != "master":
-            raise HTTPException(403, "Exportação com fórmulas disponível apenas para master.")
+            from ..perfil import is_master
+            if not is_master():
+                raise HTTPException(403, "Exportação com fórmulas disponível apenas para master.")
         fatores = (db.query(m.FatorVendaProjeto).filter_by(projeto_id=projeto_id)
                    .order_by(m.FatorVendaProjeto.ordem, m.FatorVendaProjeto.id).all())
         empresa = projeto.empresa if projeto.empresa_id else None
-        soma_comissao = sum(v.get("percentual", 0) for v in (dados["comissionamento"].get("vendedores") or []))
+        soma_comissao = sum(v.get("percentual", 0) for v in (dados["comissionamento"].get("itens") or []))
         margem_reg = db.get(m.MargemNegociacaoProjeto, projeto_id)
         margem_neg = margem_reg.percentual if margem_reg else 0.05
         conteudo = gerar_excel_composicao_completa_formulas(

@@ -10,9 +10,12 @@ from ._estilo import (celula, barra, cabecalho_tabela, autosize, fmt_br,
                       COR_TITULO, COR_CABECALHO)
 
 # ---------- Colunas da aba Composição (mesmo layout de composicao_preco_export.py) ----------
-COLUNAS = ["Item", "Descrição", "Fabricante", "Centro de Custo", "Fator", "Qtd.",
-           "Custo Unit.", "Custo Total", "Margem", "Impostos", "Comissão",
-           "Vlr. Venda", "C/ Negociação", "Observação"]
+COLUNAS = ["Item", "Descrição", "Fabricante", "Centro de Custo", "Fator de Venda",
+           "Quantidade", "Custo Unit. (R$)", "Custo Total (R$)",
+           "Margem Contribuição (R$)", "Impostos (R$)", "Comissões (R$)",
+           "Valor Unit. Venda S/ Contribuição (R$)",
+           "Valor Total Venda S/ Contribuição (R$)",
+           "Valor Venda C/ Margem Contribuição e Negociação (R$)"]
 _NCOLS = len(COLUNAS)
 
 _COLUNAS_RESUMO_BLOCO = ["Centro de Custo", "Custo Total", "Impostos", "Comissões",
@@ -164,20 +167,21 @@ def _aba_comissionamento(wb, projeto, com):
     linha += 2
     cabecalho_tabela(ws, linha, colunas)
     linha += 1
-    vendedores = com.get("vendedores") or []
+    vendedores = com.get("itens") or []
     if not vendedores:
         celula(ws, linha, 1, "Nenhum vendedor vinculado.", alinhamento=ESQUERDA_LONGO, borda=False, cor_fonte=COR_MUTED)
         ws.merge_cells(start_row=linha, start_column=1, end_row=linha, end_column=ncols)
         linha += 1
     for v in vendedores:
-        celula(ws, linha, 1, v.get("nome") or "—", alinhamento=ESQUERDA)
+        celula(ws, linha, 1, v.get("vendedor_nome") or "—", alinhamento=ESQUERDA)
         celula(ws, linha, 2, f"{(v.get('percentual') or 0) * 100:.1f}%".replace(".", ","))
-        celula(ws, linha, 3, fmt_br(v.get("comissao"), 2))
+        celula(ws, linha, 3, fmt_br(v.get("comissao_r"), 2))
         linha += 1
+    soma_pct = sum((v.get("percentual") or 0) for v in vendedores)
     celula(ws, linha, 1, "TOTAL", negrito=True, cor_fundo=COR_TOTAL, alinhamento=ESQUERDA)
-    celula(ws, linha, 2, f"{(com.get('soma_percentual') or 0) * 100:.1f}%".replace(".", ","),
+    celula(ws, linha, 2, f"{soma_pct * 100:.1f}%".replace(".", ","),
            negrito=True, cor_fundo=COR_TOTAL)
-    celula(ws, linha, 3, fmt_br(com.get("total_comissao"), 2), negrito=True, cor_fundo=COR_TOTAL)
+    celula(ws, linha, 3, fmt_br(com.get("total_comissoes"), 2), negrito=True, cor_fundo=COR_TOTAL)
     ws.freeze_panes = "A1"
     autosize(ws, ncols)
 
