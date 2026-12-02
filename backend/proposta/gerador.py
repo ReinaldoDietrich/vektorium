@@ -162,25 +162,28 @@ def _expandir_ids_filhos(db, ids_selecionados):
 
 def _conteudo_comercial(db, ids):
     from .. import models as m
+    from ..id_comercial import chave_codigo
     ids = set(str(x) for x in (ids or []))
     equipamentos, paineis_portas, detalhes = [], [], []
 
-    def add(lista, nome, texto, imagem, ordem):
-        lista.append({"titulo": nome, "texto": texto or "", "imagem": imagem, "ordem": ordem})
+    def add(lista, nome, texto, imagem, id_comercial):
+        lista.append({"titulo": nome, "texto": texto or "", "imagem": imagem, "id_comercial": id_comercial})
 
     if ids:
-        for classe, ordem in ((m.LinhaForcador, 1), (m.CatalogoUC, 2), (m.LinhaCondensadorRemoto, 3)):
+        for classe in (m.LinhaForcador, m.CatalogoUC, m.LinhaCondensadorRemoto):
             for obj in db.query(classe).filter(classe.id_comercial.in_(ids)).all():
-                add(equipamentos, obj.nome, obj.descricao_comercial, obj.imagem_path, ordem)
+                add(equipamentos, obj.nome, obj.descricao_comercial, obj.imagem_path, obj.id_comercial)
         for obj in db.query(m.CatalogoComercial).filter(m.CatalogoComercial.id_comercial.in_(ids)).all():
             cat = (obj.categoria or "").lower()
             if any(k in cat for k in CATEGORIAS_EQUIP):
-                add(equipamentos, obj.nome, obj.descricao_comercial, obj.imagem_path, 4)
+                add(equipamentos, obj.nome, obj.descricao_comercial, obj.imagem_path, obj.id_comercial)
             elif any(k in cat for k in CATEGORIAS_PAINEL_PORTA):
-                add(paineis_portas, obj.nome, obj.descricao_comercial, obj.imagem_path, 5)
+                add(paineis_portas, obj.nome, obj.descricao_comercial, obj.imagem_path, obj.id_comercial)
             else:
-                add(detalhes, obj.nome, obj.descricao_comercial, obj.imagem_path, 6)
-    equipamentos.sort(key=lambda x: x["ordem"])
+                add(detalhes, obj.nome, obj.descricao_comercial, obj.imagem_path, obj.id_comercial)
+    equipamentos.sort(key=lambda x: chave_codigo(x["id_comercial"]))
+    paineis_portas.sort(key=lambda x: chave_codigo(x["id_comercial"]))
+    detalhes.sort(key=lambda x: chave_codigo(x["id_comercial"]))
     return {"equipamentos": equipamentos, "paineis_portas": paineis_portas, "detalhes": detalhes}
 
 
