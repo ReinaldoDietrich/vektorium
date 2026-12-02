@@ -16,7 +16,7 @@ const T12_BLOCO_DADOS_ENTRADA = [
   ['tempo_processo', 'Tempo de Processo (h)'], ['embalagem_tipo', 'Embalagem'],
   ['massa_embalagem', 'Massa Embalagem (kg/dia)'], ['num_pessoas', 'Nº de Pessoas', 0],
   ['tempo_pessoas', 'Tempo Pessoas (h/24h)'], ['qtd_luminarias', 'Qtd. Luminárias', 0],
-  ['potencia_luminaria', 'Potência/Luminária (W)'],
+  ['potencia_luminaria_texto', 'Potência/Luminária'],
   ['horas_iluminacao_carga', 'Horas Iluminação/Dia (carga)'], ['equipamentos', 'Equipamentos'],
   ['num_portas', 'Nº de Portas (total)', 0], ['portas', 'Portas (detalhe por porta)'],
   ['fonte_ar_paredes', 'Fonte do Ar das Paredes'], ['temp_adjacente', 'Temp. Adjacente Paredes (°C)'],
