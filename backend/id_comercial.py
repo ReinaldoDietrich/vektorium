@@ -480,32 +480,26 @@ def montar_memorial_projeto(db: Session, projeto_id: int) -> dict:
                     linha = db.get(m.LinhaForcador, f.linha_id)
                     if linha and linha.id_comercial:
                         ids.add(linha.id_comercial)
-            if camara.potencia_luminaria_texto:
-                pot_no = db.query(m.IdComercial).filter(
+            if camara.modelo_luminaria_texto:
+                prod_no = db.query(m.IdComercial).filter(
                     m.IdComercial.codigo.like("1.4.%"),
-                    m.IdComercial.nome == camara.potencia_luminaria_texto
+                    m.IdComercial.nome == camara.modelo_luminaria_texto
                 ).first()
-                if pot_no:
-                    ids.add(pot_no.codigo)
-                    for d in db.query(m.IdComercial).filter(
-                            m.IdComercial.codigo.like(pot_no.codigo + ".%")).all():
-                        ids.add(d.codigo)
+                if prod_no:
+                    ids.add(prod_no.codigo)
         for camara in s.camaras_simples:
             for f in camara.forcadores:
                 if f.considerado:
                     linha = db.get(m.LinhaForcador, f.linha_id)
                     if linha and linha.id_comercial:
                         ids.add(linha.id_comercial)
-            if camara.potencia_luminaria_texto:
-                pot_no = db.query(m.IdComercial).filter(
+            if camara.modelo_luminaria_texto:
+                prod_no = db.query(m.IdComercial).filter(
                     m.IdComercial.codigo.like("1.4.%"),
-                    m.IdComercial.nome == camara.potencia_luminaria_texto
+                    m.IdComercial.nome == camara.modelo_luminaria_texto
                 ).first()
-                if pot_no:
-                    ids.add(pot_no.codigo)
-                    for d in db.query(m.IdComercial).filter(
-                            m.IdComercial.codigo.like(pot_no.codigo + ".%")).all():
-                        ids.add(d.codigo)
+                if prod_no:
+                    ids.add(prod_no.codigo)
 
     lamps_proj = (db.query(m.ComposicaoPrecoItem)
                   .filter_by(projeto_id=projeto_id, bloco="Outros Serviços/ Materiais", origem="sistema")
