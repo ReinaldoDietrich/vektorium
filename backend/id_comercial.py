@@ -487,6 +487,9 @@ def montar_memorial_projeto(db: Session, projeto_id: int) -> dict:
                 ).first()
                 if pot_no:
                     ids.add(pot_no.codigo)
+                    for d in db.query(m.IdComercial).filter(
+                            m.IdComercial.codigo.like(pot_no.codigo + ".%")).all():
+                        ids.add(d.codigo)
         for camara in s.camaras_simples:
             for f in camara.forcadores:
                 if f.considerado:
@@ -500,6 +503,9 @@ def montar_memorial_projeto(db: Session, projeto_id: int) -> dict:
                 ).first()
                 if pot_no:
                     ids.add(pot_no.codigo)
+                    for d in db.query(m.IdComercial).filter(
+                            m.IdComercial.codigo.like(pot_no.codigo + ".%")).all():
+                        ids.add(d.codigo)
 
     lamps_proj = (db.query(m.ComposicaoPrecoItem)
                   .filter_by(projeto_id=projeto_id, bloco="Outros Serviços/ Materiais", origem="sistema")
