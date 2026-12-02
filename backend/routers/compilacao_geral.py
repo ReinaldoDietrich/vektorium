@@ -320,7 +320,12 @@ def _bloco_rack_uc(db, sistema, carga_requerida, camaras_out, fator_qtd_gas=1.0)
             "temp_linha_liquido": sistema.temp_apos_subresfriamento or sistema.temp_apos_condensador,
             "tanque_liquido_l": rack.tanque_liquido_l,
             "carga_gas_estimada_kg": _carga_gas_estimada_sistema(camaras_out, rack.tanque_liquido_l, fator_qtd_gas),
-            "tipo_partida": idc.nome_por_codigo(db, sistema.partida), "folga_tecnica_pct": folga,
+            "tipo_partida": idc.nome_por_codigo(db, sistema.partida),
+            "modo_operacao": idc.nome_por_codigo(db, sistema.modo_operacao),
+            "modelo_softstarter": idc.nome_por_codigo(db, sistema.modelo_softstarter),
+            "modelo_inversor_frequencia": idc.nome_por_codigo(db, sistema.modelo_inversor_frequencia),
+            "linha_valvula_expansao": idc.nome_por_codigo(db, sistema.linha_valvula_expansao),
+            "folga_tecnica_pct": folga,
         }
 
     # Unidade Condensadora Comercial — reaproveita a seleção já feita na Tela 1
@@ -361,7 +366,12 @@ def _bloco_rack_uc(db, sistema, carga_requerida, camaras_out, fator_qtd_gas=1.0)
         "gas_refrigerante": idc.gas_nome(db, sistema.gas_refrigerante),
         "temp_linha_liquido": sistema.temp_apos_subresfriamento or sistema.temp_apos_condensador,
         "tanque_liquido_l": None, "carga_gas_estimada_kg": _carga_gas_estimada_sistema(camaras_out, None, fator_qtd_gas),
-        "tipo_partida": idc.nome_por_codigo(db, sistema.partida), "folga_tecnica_pct": folga,
+        "tipo_partida": idc.nome_por_codigo(db, sistema.partida),
+        "modo_operacao": idc.nome_por_codigo(db, sistema.modo_operacao),
+        "modelo_softstarter": idc.nome_por_codigo(db, sistema.modelo_softstarter),
+        "modelo_inversor_frequencia": idc.nome_por_codigo(db, sistema.modelo_inversor_frequencia),
+        "linha_valvula_expansao": idc.nome_por_codigo(db, sistema.linha_valvula_expansao),
+        "folga_tecnica_pct": folga,
         "delta_condensacao": sistema.delta_condensacao if sistema.delta_condensacao is not None else 10,
         "temp_condensacao": round(projeto.temp_ambiente + (sistema.delta_condensacao if sistema.delta_condensacao is not None else 10), 1)
             if projeto and projeto.temp_ambiente is not None else None,

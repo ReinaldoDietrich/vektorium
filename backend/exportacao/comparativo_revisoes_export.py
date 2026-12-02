@@ -112,8 +112,13 @@ def gerar_excel_comparativo(db, revisoes: list) -> bytes:
         w.linha_dado("Classificação", [s.get("classificacao") for s in ss])
         w.linha_dado("Gás refrigerante", [_gas_nome(db, s.get("gas_refrigerante")) for s in ss])
         w.linha_dado("Tipo de expansão", [_nome(db, s.get("tipo_expansao")) for s in ss])
+        w.linha_dado("Linha Válvula Expansão", [_nome(db, s.get("linha_valvula_expansao")) for s in ss])
         w.linha_dado("Temp. evaporação", [s.get("temp_evaporacao") for s in ss], lambda v: "—" if v is None else _fmt(v, " °C"))
         w.linha_dado("Compressão", [_nome(db, s.get("tipo_compressao")) for s in ss])
+        w.linha_dado("Tipo de Partida", [_nome(db, s.get("partida")) for s in ss])
+        w.linha_dado("Modo de Operação", [_nome(db, s.get("modo_operacao")) for s in ss])
+        w.linha_dado("Modelo SoftStarter", [_nome(db, s.get("modelo_softstarter")) for s in ss])
+        w.linha_dado("Modelo Inversor de Frequência", [_nome(db, s.get("modelo_inversor_frequencia")) for s in ss])
         w.linha_dado("Condensação", [_nome(db, s.get("selecao_condensador_ar")) for s in ss])
         conds = [(r["compilacao_geral"]["sistemas"] if isinstance(r["compilacao_geral"].get("sistemas"), list) else []) for r in revisoes]
         cond_items = [next((x for x in cl if x.get("sistema_nome") == p["nome"]), {}) for cl in conds]

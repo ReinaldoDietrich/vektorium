@@ -64,7 +64,9 @@ BLOCO_RACK = [
     ("hp_total", "HP Total (hp)"), ("estrutura_equipamento", "Estrutura Equipamento"),
     ("gas_refrigerante", "Gás Refrigerante"), ("temp_linha_liquido", "Temp. Linha de Líquido (°C)"),
     ("tanque_liquido_l", "Tanque de Líquido (L)"), ("carga_gas_estimada_kg", "Carga de Gás Estimada Sistema (kg)"),
-    ("tipo_partida", "Tipo de Partida"), ("folga_tecnica_pct", "Folga Técnica (%)"),
+    ("tipo_partida", "Tipo de Partida"), ("modo_operacao", "Modo de Operação"),
+    ("modelo_softstarter", "Modelo SoftStarter"), ("modelo_inversor_frequencia", "Modelo Inversor de Frequência"),
+    ("linha_valvula_expansao", "Linha Válvula Expansão"), ("folga_tecnica_pct", "Folga Técnica (%)"),
 ]
 BLOCO_CONDENSADOR = [
     ("tipo_equipamento", "Tipo de Equipamento"), ("modelo_condensador", "Modelo Condensador"),

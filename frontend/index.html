@@ -189,6 +189,9 @@
         <summary class="sec-title">1. Dados do Cliente</summary>
         <div id="acoesProjetoAtivo" class="acoes-projeto-ativo" style="display:none;"></div>
         <div class="grid g3">
+          <div style="grid-column:span 2;"><label class="lbl">Observações da Revisão</label>
+            <textarea id="p_observacoes_revisao" rows="4" style="width:100%;resize:vertical;"></textarea></div>
+          <div></div>
           <div><label class="lbl">Código Projeto</label><input type="text" id="p_codigo_projeto" data-id-campo="T11"></div>
           <div><label class="lbl">Data</label><input type="date" id="p_data" data-id-campo="T12"></div>
           <div><label class="lbl">Cliente</label><input type="text" id="p_cliente" data-id-campo="T13"></div>
@@ -261,46 +264,58 @@
             <div><label class="lbl">&nbsp;</label><button class="btn" id="btnAddSistema">+</button></div>
           </div>
 
+          <!-- Linha 1: Tipo Compressão | Tipo Automação Equip. | Nº Degelos | Tempo Degelo -->
           <div class="grid g4" style="margin-top:8px;">
+            <div><label class="lbl">Tipo de Equipamento Compressão</label>
+              <select id="sTipoCompressao" data-id-campo="T130"><option value="">—</option></select></div>
+            <div id="sCampoAutomacaoWrap"><label class="lbl">Tipo Automação Equipamentos</label>
+              <select id="sAutomacao" data-id-campo="T136"><option value="">—</option></select></div>
             <div><label class="lbl">Nº de Degelos/Dia <span class="sub">— só degelo elétrico</span></label><input type="text" id="sQuantidadeDegeloDia" data-id-campo="T126" placeholder="4"></div>
             <div><label class="lbl">Tempo de Degelo por Ciclo (min) <span class="sub">— só degelo elétrico</span></label><input type="text" id="sTempoDegeloMin" data-id-campo="T127" placeholder="60"></div>
           </div>
 
+          <!-- Linha 2: Estrutura | Fornecedor Automação Equip. | Tipo Automação Linhas | Tipo Condensador -->
           <div class="grid g4" style="margin-top:8px;">
-            <div><label class="lbl">Tipo de Equipamento Compressão</label>
-              <select id="sTipoCompressao" data-id-campo="T130"><option value="">—</option></select></div>
             <div><label class="lbl">Estrutura</label>
               <select id="sEstruturaCompressao" data-id-campo="T131"><option value="">—</option></select></div>
+            <div id="sCampoFabricanteWrap" style="display:none;"><label class="lbl">Fornecedor Automação Equipamentos</label>
+              <select id="sAutomacaoFabricante" data-id-campo="T137"><option value="">—</option></select></div>
             <div><label class="lbl">Tipo Automação Linhas</label>
               <select id="sTipoAutomacaoLinhas" data-id-campo="T128"><option value="">—</option></select></div>
-            <div><label class="lbl">Fornecedor Automação Linhas</label>
-              <select id="sAutomacaoLinhasFabricante" data-id-campo="T129"><option value="">—</option></select></div>
+            <div><label class="lbl">Tipo de Condensador <span class="readonly-tag">editável na Tela 6</span></label>
+              <input type="text" id="sSelecaoCondensadorAr_display" disabled></div>
           </div>
 
+          <!-- Linha 3: Tipo Partida | Modelo Controlador Equip. | Fornecedor Automação Linhas | Delta Condensação -->
           <div class="grid g4" style="margin-top:8px;">
             <div id="sCampoPartidaWrap"><label class="lbl">Tipo de Partida - Compressores</label>
               <select id="sPartida" data-id-campo="T134"><option value="">—</option></select></div>
-            <div><label class="lbl">Modo Operação - Compressores</label>
-              <select id="sModoOperacao" data-id-campo="T135"></select></div>
-            <div><label class="lbl">Modelo Controlador Linhas</label>
-              <select id="sModeloControladorLinhas" data-id-campo="T142"><option value="">—</option></select></div>
-          </div>
-
-          <div class="grid g4" style="margin-top:8px;">
-            <div><label class="lbl">Temp. Linha de Líq. — Após Condensador (°C)</label><input type="text" id="sTempAposCondensador" disabled></div>
-            <div><label class="lbl">Temp. Condensação (°C)</label><input type="text" id="sTempCondensacao" disabled></div>
-            <div id="sCampoAutomacaoWrap"><label class="lbl">Tipo Automação Equipamentos</label>
-              <select id="sAutomacao" data-id-campo="T136"><option value="">—</option></select></div>
-            <div id="sCampoFabricanteWrap" style="display:none;"><label class="lbl">Fornecedor Automação Equipamentos</label>
-              <select id="sAutomacaoFabricante" data-id-campo="T137"><option value="">—</option></select></div>
-          </div>
-
-          <div class="grid g4" style="margin-top:8px;">
-            <div><label class="lbl">Tipo de Condensador <span class="readonly-tag">editável na Tela 6</span></label>
-              <input type="text" id="sSelecaoCondensadorAr_display" disabled></div>
-            <div><label class="lbl">Delta de Condensação (°C) <span class="readonly-tag">editável na Tela 6</span></label><input type="text" id="sDeltaCondensacao" disabled></div>
             <div id="sCampoModeloControladorEquipWrap" style="display:none;"><label class="lbl">Modelo Controlador Equipamentos</label>
               <select id="sModeloControladorEquipamentos" data-id-campo="T143"><option value="">—</option></select></div>
+            <div><label class="lbl">Fornecedor Automação Linhas</label>
+              <select id="sAutomacaoLinhasFabricante" data-id-campo="T129"><option value="">—</option></select></div>
+            <div><label class="lbl">Delta de Condensação (°C) <span class="readonly-tag">editável na Tela 6</span></label><input type="text" id="sDeltaCondensacao" disabled></div>
+          </div>
+
+          <!-- Linha 4: Modelo SoftStarter | Modo Operação | Modelo Controlador Linhas | Temp. Condensação -->
+          <div class="grid g4" style="margin-top:8px;">
+            <div id="sCampoModeloSoftstarterWrap" style="display:none;"><label class="lbl">Modelo SoftStarter</label>
+              <select id="sModeloSoftstarter" data-id-campo="T145"><option value="">—</option></select></div>
+            <div><label class="lbl">Modo Operação - Compressores</label>
+              <select id="sModoOperacao" data-id-campo="T135"><option value="">—</option></select></div>
+            <div><label class="lbl">Modelo Controlador Linhas</label>
+              <select id="sModeloControladorLinhas" data-id-campo="T142"><option value="">—</option></select></div>
+            <div><label class="lbl">Temp. Condensação (°C)</label><input type="text" id="sTempCondensacao" disabled></div>
+          </div>
+
+          <!-- Linha 5: (vazio) | Modelo Inversor Frequência | Linha Válvula Expansão | Temp. Linha Líq. -->
+          <div class="grid g4" style="margin-top:8px;">
+            <div></div>
+            <div id="sCampoModeloInversorWrap" style="display:none;"><label class="lbl">Modelo Inversor de Frequência</label>
+              <select id="sModeloInversorFrequencia" data-id-campo="T146"><option value="">—</option></select></div>
+            <div><label class="lbl">Linha Válvula Expansão</label>
+              <select id="sLinhaValvulaExpansao" data-id-campo="T144"><option value="">—</option></select></div>
+            <div><label class="lbl">Temp. Linha de Líq. — Após Condensador (°C)</label><input type="text" id="sTempAposCondensador" disabled></div>
           </div>
 
           <div style="display:none;"><label class="lbl">Linha de Líquido — Temp. após Sub-resfriamento (°C)</label><input type="text" id="sTempAposSubresfriamento" data-id-campo="T138"></div>

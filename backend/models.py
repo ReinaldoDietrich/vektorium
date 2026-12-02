@@ -92,6 +92,9 @@ class Projeto(Base):
     # persiste na máquina destino após o pull. Permite detectar duplicatas entre terminais.
     cloud_id = Column(String, nullable=True)
 
+    # SE-214: observações livres sobre a revisão — exibida como tooltip na sidebar
+    observacoes_revisao = Column(Text)
+
     # SE-202: empresa de faturamento vinculada ao projeto (1 por projeto)
     empresa_id = Column(Integer, ForeignKey("empresa_faturamento.id"), nullable=True)
 
@@ -139,6 +142,9 @@ class SistemaRefrigeracao(Base):
     # via campo Modelo do Catálogo Comercial (Tela D). Opcional (aprovado 2026-08-08).
     modelo_controlador_linhas = Column(String)
     modelo_controlador_equipamentos = Column(String)  # idem, ramo 1.3.n.m (Automação Equipamentos)
+    linha_valvula_expansao = Column(String)  # SE-214: nó da árvore — linha/família da válvula
+    modelo_softstarter = Column(String)  # SE-214: nó da árvore — só quando partida = SoftStarter (4.1.3.3)
+    modelo_inversor_frequencia = Column(String)  # SE-214: nó da árvore — só quando modo_operacao = Inversor (4.1.4.2)
     temp_apos_condensador = Column(Float)  # linha de líquido
     temp_apos_subresfriamento = Column(Float)  # linha de líquido
 

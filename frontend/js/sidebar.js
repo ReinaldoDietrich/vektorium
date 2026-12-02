@@ -228,6 +228,7 @@ function mkRevisaoBox(proj, isMaisRecente) {
   box.innerHTML = mkRow(isMaisRecente ? 'sidebar-revrow sidebar-atual' : 'sidebar-revrow',
     isMaisRecente ? 'Revisão atual' : 'Revisão anterior', rev, true) + '<div class="sidebar-kids"></div>';
   const rrow = box.querySelector('.sidebar-row'), rkids = box.querySelector('.sidebar-kids');
+  if (proj.observacoes_revisao) rrow.title = proj.observacoes_revisao;
   box._abrir = () => {
     box.classList.add('open');
     if (rkids.dataset.loaded) return; rkids.dataset.loaded = '1';

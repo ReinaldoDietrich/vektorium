@@ -266,7 +266,9 @@ def resolver_ids_avulsos_sistema(db, sistema, tipo_comando: str) -> set:
                    sistema.partida, sistema.modo_operacao, sistema.automacao, sistema.automacao_fabricante,
                    sistema.modelo_controlador_equipamentos, sistema.tipo_automacao_linhas,
                    sistema.automacao_linhas_fabricante, sistema.modelo_controlador_linhas,
-                   sistema.gas_refrigerante):
+                   sistema.gas_refrigerante,
+                   sistema.linha_valvula_expansao, sistema.modelo_softstarter,
+                   sistema.modelo_inversor_frequencia):
         if codigo:
             ids.add(codigo)
     fab_valv = (sistema.fabricante_valvula or "").strip()

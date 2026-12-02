@@ -120,6 +120,8 @@ async function initTela1() {
   T1_FAB_TIPOS.forEach(t => document.getElementById(t.btn).addEventListener('click', () => t1_aplicarFabGlobal(t)));
   document.getElementById('sTipoCompressao').addEventListener('change', t1_atualizarVisibilidadeCamposSistema);
   document.getElementById('sAutomacao').addEventListener('change', t1_atualizarVisibilidadeCamposSistema);
+  document.getElementById('sPartida').addEventListener('change', t1_atualizarVisibilidadeCamposSistema);
+  document.getElementById('sModoOperacao').addEventListener('change', t1_atualizarVisibilidadeCamposSistema);
   document.getElementById('sTipoAutomacaoLinhas').addEventListener('change', () => {
     t1_popularFornecedorAutomacaoLinhas(document.getElementById('sTipoAutomacaoLinhas').value, '');
     t1_popularModeloControladorLinhas(document.getElementById('sTipoAutomacaoLinhas').value, '', '');
@@ -556,6 +558,7 @@ async function t1_abrirProjeto(id, projetosCache) {
   document.getElementById('p_tensao_comando').value = p.tensao_comando || '';
   document.getElementById('p_custo_energia').value = p.custo_energia ?? '';
   document.getElementById('p_pasta_salvamento').value = p.pasta_salvamento || '';
+  document.getElementById('p_observacoes_revisao').value = p.observacoes_revisao || '';
   document.getElementById('p_condicao_salao').value = p.condicao_salao;
   document.getElementById('p_considerar_iluminacao_ambiente').value = p.considerar_iluminacao_ambiente === false ? '0' : '1';
   document.getElementById('formProjetoWrap').style.display = 'block';
@@ -659,6 +662,7 @@ async function t1_salvarProjeto() {
     pasta_salvamento: document.getElementById('p_pasta_salvamento').value || null,
     condicao_salao: document.getElementById('p_condicao_salao').value,
     considerar_iluminacao_ambiente: document.getElementById('p_considerar_iluminacao_ambiente').value === '1',
+    observacoes_revisao: document.getElementById('p_observacoes_revisao').value || null,
   };
   if (!payload.pasta_salvamento) {
     alert('A Pasta de Salvamento é obrigatória. Defina a pasta antes de salvar.');
@@ -684,7 +688,8 @@ const T1_CAMPOS_SISTEMA = ['sNome', 'sNivel', 'sGas', 'sExp', 'sFabricanteValvul
   'sPartida', 'sAutomacao', 'sAutomacaoFabricante', 'sTipoAutomacaoLinhas', 'sAutomacaoLinhasFabricante',
   'sModeloControladorLinhas', 'sModeloControladorEquipamentos',
   'sTempAposCondensador', 'sTempAposSubresfriamento', 'sModoOperacao',
-  'sQuantidadeDegeloDia', 'sTempoDegeloMin', 'sCustoSistemaSimples', 'sCustoSistemaProjeto'];
+  'sQuantidadeDegeloDia', 'sTempoDegeloMin', 'sCustoSistemaSimples', 'sCustoSistemaProjeto',
+  'sLinhaValvulaExpansao', 'sModeloSoftstarter', 'sModeloInversorFrequencia'];
 
 function t1_atualizarVisibilidadeCamposSistema() {
   // Partida/Automação valem pros dois tipos de compressão (Rack Paralelo e Unidade Condensadora
@@ -703,6 +708,14 @@ function t1_atualizarVisibilidadeCamposSistema() {
     document.getElementById('sAutomacaoFabricante').value = '';
     document.getElementById('sModeloControladorEquipamentos').value = '';
   }
+
+  const softStarter = temTipo && document.getElementById('sPartida').value === '4.1.3.3';
+  document.getElementById('sCampoModeloSoftstarterWrap').style.display = softStarter ? 'block' : 'none';
+  if (!softStarter) document.getElementById('sModeloSoftstarter').value = '';
+
+  const inversor = temTipo && document.getElementById('sModoOperacao').value === '4.1.4.2';
+  document.getElementById('sCampoModeloInversorWrap').style.display = inversor ? 'block' : 'none';
+  if (!inversor) document.getElementById('sModeloInversorFrequencia').value = '';
 
   t1_atualizarTempAposCondensador();
 }
@@ -860,6 +873,9 @@ async function t1_editarSistema(id) {
   t1_atualizarTempAposCondensador();
   document.getElementById('sQuantidadeDegeloDia').value = s.quantidade_degelo_dia ?? '';
   document.getElementById('sTempoDegeloMin').value = s.tempo_degelo_min ?? '';
+  document.getElementById('sLinhaValvulaExpansao').value = s.linha_valvula_expansao || '';
+  document.getElementById('sModeloSoftstarter').value = s.modelo_softstarter || '';
+  document.getElementById('sModeloInversorFrequencia').value = s.modelo_inversor_frequencia || '';
   t1_editandoSistemaId = id;
   document.getElementById('btnAddSistema').textContent = '✓';
   const btnFechar = document.getElementById('btnCancelarEdicaoSistema');
@@ -893,6 +909,9 @@ async function t1_salvarSistema() {
     modo_operacao: document.getElementById('sModoOperacao').value || null,
     quantidade_degelo_dia: parseNumBR(document.getElementById('sQuantidadeDegeloDia').value),
     tempo_degelo_min: parseNumBR(document.getElementById('sTempoDegeloMin').value),
+    linha_valvula_expansao: document.getElementById('sLinhaValvulaExpansao').value || null,
+    modelo_softstarter: document.getElementById('sModeloSoftstarter').value || null,
+    modelo_inversor_frequencia: document.getElementById('sModeloInversorFrequencia').value || null,
   };
   if (payload.tipo_compressao === '4.1.1') {
     payload.delta_condensacao = 10;
