@@ -480,12 +480,20 @@ def montar_memorial_projeto(db: Session, projeto_id: int) -> dict:
                     linha = db.get(m.LinhaForcador, f.linha_id)
                     if linha and linha.id_comercial:
                         ids.add(linha.id_comercial)
+            if camara.modelo_luminaria_texto:
+                lamp = db.query(m.LookupLampada).filter_by(modelo=camara.modelo_luminaria_texto).first()
+                if lamp and lamp.id_comercial:
+                    ids.add(lamp.id_comercial)
         for camara in s.camaras_simples:
             for f in camara.forcadores:
                 if f.considerado:
                     linha = db.get(m.LinhaForcador, f.linha_id)
                     if linha and linha.id_comercial:
                         ids.add(linha.id_comercial)
+            if camara.modelo_luminaria_texto:
+                lamp = db.query(m.LookupLampada).filter_by(modelo=camara.modelo_luminaria_texto).first()
+                if lamp and lamp.id_comercial:
+                    ids.add(lamp.id_comercial)
 
     lamps_proj = (db.query(m.ComposicaoPrecoItem)
                   .filter_by(projeto_id=projeto_id, bloco="Outros Serviços/ Materiais", origem="sistema")
