@@ -695,26 +695,26 @@ function t1_atualizarVisibilidadeCamposSistema() {
   // Partida/Automação valem pros dois tipos de compressão (Rack Paralelo e Unidade Condensadora
   // Comercial) — só ficam ocultos se nenhum tipo de compressão foi escolhido ainda.
   const temTipo = !!document.getElementById('sTipoCompressao').value;
-  document.getElementById('sCampoPartidaWrap').style.display = temTipo ? 'block' : 'none';
-  document.getElementById('sCampoAutomacaoWrap').style.display = temTipo ? 'block' : 'none';
+  document.getElementById('sCampoPartidaWrap').style.visibility = temTipo ? 'visible' : 'hidden';
+  document.getElementById('sCampoAutomacaoWrap').style.visibility = temTipo ? 'visible' : 'hidden';
   if (!temTipo) {
     document.getElementById('sPartida').value = '';
     document.getElementById('sAutomacao').value = '';
   }
   const gerenciamento = temTipo && document.getElementById('sAutomacao').value === '1.3.2';  // Gerenciamento Eletrônico
-  document.getElementById('sCampoFabricanteWrap').style.display = gerenciamento ? 'block' : 'none';
-  document.getElementById('sCampoModeloControladorEquipWrap').style.display = gerenciamento ? 'block' : 'none';
+  document.getElementById('sCampoFabricanteWrap').style.visibility = gerenciamento ? 'visible' : 'hidden';
+  document.getElementById('sCampoModeloControladorEquipWrap').style.visibility = gerenciamento ? 'visible' : 'hidden';
   if (!gerenciamento) {
     document.getElementById('sAutomacaoFabricante').value = '';
     document.getElementById('sModeloControladorEquipamentos').value = '';
   }
 
   const softStarter = temTipo && document.getElementById('sPartida').value === '4.1.3.3';
-  document.getElementById('sCampoModeloSoftstarterWrap').style.display = softStarter ? 'block' : 'none';
+  document.getElementById('sCampoModeloSoftstarterWrap').style.visibility = softStarter ? 'visible' : 'hidden';
   if (!softStarter) document.getElementById('sModeloSoftstarter').value = '';
 
   const inversor = temTipo && document.getElementById('sModoOperacao').value === '4.1.4.2';
-  document.getElementById('sCampoModeloInversorWrap').style.display = inversor ? 'block' : 'none';
+  document.getElementById('sCampoModeloInversorWrap').style.visibility = inversor ? 'visible' : 'hidden';
   if (!inversor) document.getElementById('sModeloInversorFrequencia').value = '';
 
   t1_atualizarTempAposCondensador();
