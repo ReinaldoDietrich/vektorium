@@ -496,10 +496,12 @@ def montar_memorial_projeto(db: Session, projeto_id: int) -> dict:
             ids.add(lamp.id_comercial)
 
     itens = []
+    ids_expandidos = set()
     if ids:
-        # Expandir ids com descendentes para CatalogoComercial — itens avulsos (Válvula, Automação,
-        # etc.) armazenam o código-pai (ex: "3.1.1") mas CatalogoComercial criado via
-        # resolver_no_modelo recebe código-filho (ex: "3.1.1.1").
+        # Expandir ids com descendentes APENAS para a query de CatalogoComercial — itens avulsos
+        # (Válvula, Automação, etc.) armazenam o código-pai (ex: "3.1.1") mas CatalogoComercial
+        # criado via resolver_no_modelo recebe código-filho (ex: "3.1.1.1"). A expansão NÃO
+        # deve vazar para ids_resolvidos (que alimenta a marcação "Projeto" na árvore da proposta).
         todos_codigos = {str(n.codigo) for n in db.query(m.IdComercial).all()}
         ids_expandidos = set(ids)
         for codigo in ids:
@@ -528,4 +530,6 @@ def montar_memorial_projeto(db: Session, projeto_id: int) -> dict:
                           "fabricante": linha.fabricante.nome if linha.fabricante else None, "nome": linha.nome,
                           "descricao_comercial": linha.descricao_comercial, "imagem_path": linha.imagem_path})
 
-    return {"ids_resolvidos": sorted(ids_expandidos, key=chave_codigo), "itens": itens}
+    return {"ids_resolvidos": sorted(ids, key=chave_codigo),
+            "ids_expandidos": sorted(ids_expandidos, key=chave_codigo),
+            "itens": itens}

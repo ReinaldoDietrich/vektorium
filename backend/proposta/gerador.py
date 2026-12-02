@@ -834,7 +834,7 @@ def gerar(db, projeto_id, opcoes=None):
 
     ids_sel = opcoes.get("ids_selecionados")
     if ids_sel is None:
-        ids_sel = (d.get("memorial") or {}).get("ids_resolvidos") or []
+        ids_sel = (d.get("memorial") or {}).get("ids_expandidos") or []
     conteudo = _conteudo_comercial(db, ids_sel)
 
     tabelas_on = opcoes.get("tabelas")
