@@ -154,7 +154,7 @@ def _bloco_dados_entrada(camara, tipo, projeto):
         "embalagem_tipo": camara.tipo_embalagem.nome if camara.tipo_embalagem else None,
         "massa_embalagem": camara.massa_embalagem,
         "num_pessoas": camara.num_pessoas, "tempo_pessoas": camara.tempo_pessoas,
-        "qtd_luminarias": camara.qtd_luminarias, "potencia_luminaria": camara.potencia_luminaria,
+        "qtd_luminarias": camara.qtd_luminarias, "potencia_luminaria_texto": camara.potencia_luminaria_texto,
         "horas_iluminacao_carga": camara.horas_iluminacao_carga,
         "equipamentos": equipamentos,
         "num_portas": num_portas_total, "portas": portas_detalhe,
