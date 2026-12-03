@@ -1,3 +1,16 @@
+function avisoToast(msg, duracaoMs) {
+  const container = document.getElementById('toastContainer');
+  if (!container) return;
+  const el = document.createElement('div');
+  el.className = 'toast-item';
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.classList.add('toast-out');
+    el.addEventListener('animationend', () => el.remove());
+  }, duracaoMs || 5000);
+}
+
 const state = {
   projetoId: null,
   projetoGen: 0,

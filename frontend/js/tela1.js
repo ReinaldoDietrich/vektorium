@@ -920,7 +920,7 @@ async function t1_salvarSistema() {
   if (t1_editandoSistemaId) {
     const r = await api.put(`/api/sistemas/${t1_editandoSistemaId}`, payload);
     if (r.vinculos > 0 && r.precisa_revisar) {
-      alert(`Este sistema tem ${r.vinculos} lançamento(s) vinculado(s). Os parâmetros foram alterados — eles ficarão marcados como "revisar" até serem confirmados manualmente.`);
+      avisoToast(`Este sistema tem ${r.vinculos} lançamento(s) vinculado(s). Os parâmetros foram alterados — eles ficarão marcados como "revisar" até serem confirmados manualmente.`, 8000);
     }
   } else {
     await api.post(`/api/projetos/${state.projetoId}/sistemas`, payload);
