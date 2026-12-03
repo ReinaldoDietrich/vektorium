@@ -5,8 +5,15 @@ let t10_modoResumo = 'total';
 
 function fmt2(v) { return v == null || v === '' ? '—' : Number(v).toFixed(2); }
 
+let _t10_salvandoPlacas = false;
+
 function initTela10() {
   document.getElementById('t10_btnSalvarPlacas').addEventListener('click', t10_salvarPlacas);
+  ['t10_largPlaca', 't10_pisoLarg', 't10_pisoComp', 't10_larguraMinAprov'].forEach(id => {
+    document.getElementById(id).addEventListener('blur', () => {
+      if (state.projetoId && !_t10_salvandoPlacas) t10_salvarPlacas();
+    });
+  });
   document.getElementById('t10_btnAddPainel').addEventListener('click', t10_addPainel);
   document.getElementById('t10_btnAddPorta').addEventListener('click', t10_addPorta);
   document.querySelectorAll('[data-t10-modo]').forEach(b => b.addEventListener('click', () => {
@@ -105,10 +112,13 @@ async function t10_carregar() {
   ]);
   if (gen !== state.projetoGen) return;
   t10_lookup = lookup;
-  document.getElementById('t10_largPlaca').value = projeto.largura_placa_painel_m ?? '';
-  document.getElementById('t10_pisoLarg').value = projeto.piso_placa_largura_m ?? '';
-  document.getElementById('t10_pisoComp').value = projeto.piso_placa_comprimento_m ?? '';
-  document.getElementById('t10_larguraMinAprov').value = projeto.largura_min_aproveitamento_placa_m ?? '';
+  const _defaults = { largura_placa_painel_m: 1.15, piso_placa_largura_m: 1.225, piso_placa_comprimento_m: 2, largura_min_aproveitamento_placa_m: 0.2 };
+  let _precisaDefault = false;
+  document.getElementById('t10_largPlaca').value = projeto.largura_placa_painel_m ?? (_precisaDefault = true, _defaults.largura_placa_painel_m);
+  document.getElementById('t10_pisoLarg').value = projeto.piso_placa_largura_m ?? (_precisaDefault = true, _defaults.piso_placa_largura_m);
+  document.getElementById('t10_pisoComp').value = projeto.piso_placa_comprimento_m ?? (_precisaDefault = true, _defaults.piso_placa_comprimento_m);
+  document.getElementById('t10_larguraMinAprov').value = projeto.largura_min_aproveitamento_placa_m ?? (_precisaDefault = true, _defaults.largura_min_aproveitamento_placa_m);
+  if (_precisaDefault) await t10_salvarPlacas();
 
   await t10_carregarCamaras();
   await t10_carregarPaineis();
@@ -117,6 +127,8 @@ async function t10_carregar() {
 }
 
 async function t10_salvarPlacas() {
+  if (_t10_salvandoPlacas || !state.projetoId) return;
+  _t10_salvandoPlacas = true;
   try {
     await api.put(`/api/projetos/${state.projetoId}`, {
       largura_placa_painel_m: parseNumBR(document.getElementById('t10_largPlaca').value),
@@ -127,6 +139,7 @@ async function t10_salvarPlacas() {
     await t10_carregarPaineis();
     await t10_carregarResumo();
   } catch (err) { alert('Erro ao salvar placas: ' + err.message); }
+  finally { _t10_salvandoPlacas = false; }
 }
 
 // ---------------- Painéis ----------------

@@ -37,9 +37,9 @@ class Projeto(Base):
 
     # ---- Tela E — Painéis e Portas: medidas de placa não variam dentro do mesmo projeto ----
     largura_placa_painel_m = Column(Float, default=1.15)  # parede/teto — padrão do fabricante escolhido
-    piso_placa_largura_m = Column(Float)
-    piso_placa_comprimento_m = Column(Float)
-    largura_min_aproveitamento_placa_m = Column(Float)  # sobra de placa (Parede/Teto) abaixo desse
+    piso_placa_largura_m = Column(Float, default=1.225)
+    piso_placa_comprimento_m = Column(Float, default=2.0)
+    largura_min_aproveitamento_placa_m = Column(Float, default=0.2)  # sobra de placa (Parede/Teto) abaixo desse
     # valor é descartada do reaproveitamento entre painéis do mesmo Id — ver calc_paineis_portas.py
 
     # ---- Tela 5 — Compilação: observação técnica sobre as cargas elétricas (potência total/
