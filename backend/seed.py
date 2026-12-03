@@ -539,14 +539,16 @@ def atualizar_catalogos_master():
         _log.info("[SEED] master.db sem user_version definido, pulando atualização")
         return
 
-    user_conn = sqlite3.connect(str(DB_PATH))
+    user_conn = engine.raw_connection()
     try:
         user_version = user_conn.execute("PRAGMA user_version").fetchone()[0]
-    finally:
+    except Exception:
         user_conn.close()
+        raise
 
     if user_version >= master_version:
         _log.debug("[SEED] Catálogos já atualizados (user=%d, master=%d)", user_version, master_version)
+        user_conn.close()
         return
 
     _log.info("[SEED] Atualizando catálogos: versão %d → %d", user_version, master_version)
@@ -556,7 +558,6 @@ def atualizar_catalogos_master():
         master_tables = {r[0] for r in master_conn.execute(
             "SELECT name FROM sqlite_master WHERE type='table'"
         )}
-        user_conn = sqlite3.connect(str(DB_PATH))
         try:
             _TABELAS_COM_DEFAULT = {
                 "fator_venda", "item_composicao_mestre", "vendedor", "empresa_faturamento",
