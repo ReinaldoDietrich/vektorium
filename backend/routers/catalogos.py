@@ -1,5 +1,6 @@
 """CRUD genérico para os catálogos simples (tabelas de apoio). Catálogos com estrutura mais
 rica (forçadores, expositores aninhados) têm router próprio."""
+import unicodedata
 from datetime import datetime
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -11,13 +12,20 @@ from ..calculos.clima import resolver_clima_estacao
 router = APIRouter(prefix="/api/catalogos", tags=["catalogos"])
 
 
-def _crud(path: str, model, permitir_exclusao: bool = True, order_by_col=None):
+def _strip_accents(s):
+    return unicodedata.normalize('NFD', (s or '')).encode('ascii', 'ignore').decode().lower()
+
+
+def _crud(path: str, model, permitir_exclusao: bool = True, order_by_col=None, sort_key=None):
     sub = APIRouter()
     _order = order_by_col if order_by_col is not None else model.id
 
     @sub.get(f"/{path}")
     def listar(db: Session = Depends(get_db)):
-        return list_to_dict(db.query(model).order_by(_order).all())
+        items = db.query(model).order_by(_order).all()
+        if sort_key:
+            items = sorted(items, key=sort_key)
+        return list_to_dict(items)
 
     @sub.post(f"/{path}")
     def criar(payload: dict = Body(...), db: Session = Depends(get_db)):
@@ -52,7 +60,8 @@ def _crud(path: str, model, permitir_exclusao: bool = True, order_by_col=None):
     router.include_router(sub)
 
 
-_crud("produtos", m.Produto, order_by_col=m.Produto.nome)
+_crud("produtos", m.Produto, order_by_col=m.Produto.nome,
+      sort_key=lambda p: _strip_accents(p.nome))
 _crud("tipos-embalagem", m.TipoEmbalagem)
 _crud("tipos-protecao-porta", m.TipoProtecaoPorta)
 _crud("isolamento-parede-teto", m.IsolamentoParedeTeto)
