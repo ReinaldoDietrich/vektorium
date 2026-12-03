@@ -234,6 +234,34 @@ def run():
             for p in produtos:
                 db.add(m.Produto(**p))
 
+        # Produtos farmacêuticos/hemoderivados — adicionados mesmo em banco existente (por nome).
+        # Fontes: ASHRAE Cap.9 (eq. Choi & Okos), IJHT vol.42 no.6 (2024), ASEE/ResearchGate,
+        # WHO PQS E003, AABB Standards. Classe 3 = "produtos farmacêuticos" (já cadastrada).
+        _farmaceuticos = [
+            dict(nome="Medicamentos e Vacinas (solução aquosa)", temp_conservacao="2 a 8",
+                 umidade_relativa=None, tempo_conservacao="conforme fabricante",
+                 pct_agua=95, ponto_congelamento=-0.2,
+                 calor_esp_antes=0.96, calor_esp_depois=0.49, calor_latente=75.8,
+                 calor_respiracao=0, classe=3,
+                 fonte_status="ASHRAE Cap.9 (Choi & Okos, xw=0.95) + WHO PQS E003"),
+            dict(nome="Plasma Sanguíneo", temp_conservacao="≤ -18",
+                 umidade_relativa=None, tempo_conservacao="12 meses",
+                 pct_agua=92, ponto_congelamento=-0.59,
+                 calor_esp_antes=0.94, calor_esp_depois=0.48, calor_latente=73.3,
+                 calor_respiracao=0, classe=3,
+                 fonte_status="IJHT vol.42 no.6 (2024) DOI 10.18280/ijht.420621"),
+            dict(nome="Sangue Humano (Total)", temp_conservacao="1 a 6",
+                 umidade_relativa=None, tempo_conservacao="21-42 dias",
+                 pct_agua=80, ponto_congelamento=-0.53,
+                 calor_esp_antes=0.88, calor_esp_depois=0.44, calor_latente=63.8,
+                 calor_respiracao=0, classe=3,
+                 fonte_status="ASEE/ResearchGate (Cp 3.62-3.89 kJ/kg·K) + AABB Standards"),
+        ]
+        _nomes_produto_existentes = {p.nome for p in db.query(m.Produto).all()}
+        for p in _farmaceuticos:
+            if p["nome"] not in _nomes_produto_existentes:
+                db.add(m.Produto(**p))
+
         # ---------- Painéis Isolantes (Kingspan, fornecedor padrão único — ver Escopo_Tela1_Tela2.docx) ----------
         if db.query(m.IsolamentoParedeTeto).count() == 0:
             for mat, esp, u in [("PIR 50mm", 50, 0.38), ("PIR 70mm", 70, 0.27), ("PIR 100mm", 100, 0.19),
