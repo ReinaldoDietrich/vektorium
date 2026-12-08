@@ -70,6 +70,16 @@ function initTela17() {
       t17_renderTabelaOrcamento(tudo.composicao);
       t17_renderComissionamento(tudo.comissionamento);
       t17_renderDre(tudo.dre);
+      const agenda = await api.get(`/api/composicao-preco/condicao-pagamento?projeto_id=${state.projetoId}`);
+      if (agenda.config) {
+        const novaAgenda = await api.post(`/api/composicao-preco/condicao-pagamento/gerar-agenda?projeto_id=${state.projetoId}`, {
+          percentual_sinal: agenda.config.percentual_sinal,
+          data_sinal: agenda.config.data_sinal,
+          quantidade_parcelas: agenda.config.quantidade_parcelas,
+          periodicidade_dias: agenda.config.periodicidade_dias,
+        });
+        t17_renderCondicaoPagamento(novaAgenda);
+      }
     } catch (e) { alert('Erro ao atualizar valores: ' + (e.message || e)); }
     finally { esconderLoading(); }
   });
@@ -411,9 +421,18 @@ function t17_htmlOpcoesCCAgrupar(selecionado) {
 // largura persiste em localStorage, caindo nos valores padrão abaixo se nada foi salvo ainda.
 // A coluna Descrição (índice 1) recebe largura fixa (260) — com table-layout:fixed + width:auto uma
 // coluna sem largura colapsaria (aprovado 2026-08-13).
-const T17_LARGURAS_COL_PADRAO = [30, 260, 100, 200, 200, 80, 100, 100, 130, 90, 110, 150, 150, 170, 30];
+const T17_LARGURAS_COL_PADRAO = [30, 260, 100, 200, 200, 60, 80, 100, 100, 130, 90, 110, 150, 150, 170, 30];
 function t17_larguraColAtual() {
-  const salvo = JSON.parse(localStorage.getItem('ct_t17_larguras') || '{}');
+  let salvo = JSON.parse(localStorage.getItem('ct_t17_larguras') || '{}');
+  if (salvo && Object.keys(salvo).length && !salvo['5']) {
+    const migrado = {};
+    for (const [k, v] of Object.entries(salvo)) {
+      const idx = Number(k);
+      migrado[idx < 5 ? idx : idx + 1] = v;
+    }
+    salvo = migrado;
+    localStorage.setItem('ct_t17_larguras', JSON.stringify(salvo));
+  }
   return T17_LARGURAS_COL_PADRAO.map((w, i) => salvo[i] || w);
 }
 function t17_colgroup() {
@@ -554,7 +573,7 @@ function t17_renderBlocos(composicao) {
         <thead><tr style="text-align:center;">
           <th style="text-align:center;" title="Considerar no orçamento">✓</th>
           ${t17_thSort(bloco,'descricao','Descrição')}${t17_thSort(bloco,'fabricante','Fabricante')}${t17_thSort(bloco,'centro_custo_codigo',bloco === T17_BLOCO_COMISSOES ? 'Agrupar valor em' : 'Centro de Custo')}${t17_thSort(bloco,'fator_nome','Fator de venda')}
-          ${t17_thSort(bloco,'quantidade','Quantidade')}${t17_thSort(bloco,'custo_unit','Custo Unit. (R$)')}${t17_thSort(bloco,'custo_total','Custo Total (R$)')}
+          ${t17_thSort(bloco,'unidade','Unidade')}${t17_thSort(bloco,'quantidade','Quantidade')}${t17_thSort(bloco,'custo_unit','Custo Unit. (R$)')}${t17_thSort(bloco,'custo_total','Custo Total (R$)')}
           ${t17_thSort(bloco,'margem_r','Margem Contribuição (R$)')}${t17_thSort(bloco,'impostos_r','Impostos (R$)')}${t17_thSort(bloco,'comissao_r','Comissões (R$)')}
           ${t17_thSort(bloco,'valor_unit_venda','Valor unit. venda S/ Contribuição (R$)')}
           ${t17_thSort(bloco,'valor_total_venda','Valor total venda S/ Contribuição (R$)')}
@@ -652,7 +671,7 @@ function t17_linhaItem(it, bloco) {
   const readOnly = it.origem === 'sistema' || it.origem === 'default';
   // Quantidade: só "sistema" (auto-calculada, ex. nº de forçadores/portas) é travada — itens
   // "manual" e "default" (padrão) precisam ter a quantidade editável (aprovado 2026-08-10).
-  const qtdReadOnly = it.origem === 'sistema';
+  const qtdReadOnly = false;
   // Bloco Comissões por Indicação de Negócio: Custo Unit. é 100% resultado de um percentual
   // sobre o custo de outro item (ver backend sincronizar_comissoes_indicacao) — nunca digitável,
   // senão o usuário edita um valor que a próxima sincronização sobrescreve na hora (bug real
@@ -669,6 +688,7 @@ function t17_linhaItem(it, bloco) {
     <td><input data-campo="fabricante" value="${(it.fabricante || '').replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box;" ${it.origem === 'sistema' ? 'disabled' : ''}></td>
     <td><select data-campo="centro_custo_id" style="width:100%;box-sizing:border-box;">${bloco === T17_BLOCO_COMISSOES ? t17_htmlOpcoesCCAgrupar(it.centro_custo_id) : t17_htmlOpcoesCC(it.centro_custo_id, bloco)}</select></td>
     <td><select data-campo="fator_id" style="width:100%;box-sizing:border-box;">${t17_htmlOpcoesFatores(it.fator_id)}</select></td>
+    <td><input data-campo="unidade" value="${(it.unidade || '').replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box;"></td>
     <td>${qtdReadOnly ? it.quantidade : `<input data-campo="quantidade" value="${it.quantidade}" style="width:100%;box-sizing:border-box;">`}</td>
     <td>${custoTravado ? t17_brl(it.custo_unitario) : `<input data-campo="custo_unitario" value="${custoUnitFmt}" style="width:100%;box-sizing:border-box;">`}</td>
     <td data-calc="custo_total" style="text-align:right;">${t17_brl(it.custo_total)}</td>
@@ -695,6 +715,15 @@ async function t17_salvarItem(itemId, inp) {
     if (campo === 'custo_unitario') valor = parseNumBRMilhar(valor);
     else if (campo === 'quantidade') valor = parseNumBR(valor);
     if (campo === 'centro_custo_id' || campo === 'fator_id') valor = valor ? Number(valor) : null;
+    if (campo === 'quantidade') {
+      const it = t17_itemPorId.get(Number(itemId));
+      if (it && it.origem === 'sistema' && valor !== it.quantidade) {
+        if (!confirm('Atenção: você está alterando uma quantidade calculada automaticamente pelo sistema.\n\nAo clicar em "Atualizar Valores", o sistema recalculará este valor.\n\nDeseja manter o valor digitado?')) {
+          inp.value = it.quantidade;
+          return;
+        }
+      }
+    }
     await api.put(`/api/composicao-preco/item/${itemId}`, { [campo]: valor });
     if (campo === 'custo_unitario' && valor != null) {
       inp.value = valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

@@ -255,7 +255,7 @@ def sincronizar_equipamentos(db: Session, projeto_id: int):
             ordem_max += 1
     for chave, item in existentes.items():
         if chave not in chaves_atuais:
-            if not item.custo_unitario:
+            if not item.custo_unitario and item.incluir_orcamento is not False:
                 db.delete(item)
             else:
                 item.incluir_orcamento = False
@@ -355,7 +355,7 @@ def sincronizar_gas(db: Session, projeto_id: int):
             ordem_max += 1
     for chave, item in existentes.items():
         if chave not in chaves_atuais:
-            if not item.custo_unitario:
+            if not item.custo_unitario and item.incluir_orcamento is not False:
                 db.delete(item)
             else:
                 item.quantidade = 0
@@ -456,7 +456,7 @@ def sincronizar_paineis_portas(db: Session, projeto_id: int):
                 centro_custo_id=cc_id, fator_id=fid))
     for chave, item in existentes.items():
         if chave not in chaves_atuais:
-            if not item.custo_unitario:
+            if not item.custo_unitario and item.incluir_orcamento is not False:
                 db.delete(item)
             else:
                 item.incluir_orcamento = False
@@ -517,7 +517,7 @@ def sincronizar_luminarias(db: Session, projeto_id: int):
                 centro_custo_id=cc_id, fator_id=fid))
     for chave, item in existentes.items():
         if chave not in chaves_atuais:
-            if not item.custo_unitario:
+            if not item.custo_unitario and item.incluir_orcamento is not False:
                 db.delete(item)
             else:
                 item.incluir_orcamento = False

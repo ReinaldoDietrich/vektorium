@@ -84,11 +84,16 @@ def _orcamento_filtrado(db, projeto_id, filtro=None):
     from .. import composicao_preco as cp
     from .. import models as m
     margem = cp._margem_negociacao(db, projeto_id)
+    projeto = db.get(m.Projeto, projeto_id)
+    empresa = db.get(m.EmpresaFaturamento, projeto.empresa_id) if projeto and projeto.empresa_id else None
+    soma_comissao = sum(
+        (v.percentual or 0) for v in
+        db.query(m.ComissaoVendedorProjeto).filter_by(projeto_id=projeto_id).all())
     itens = (db.query(m.ComposicaoPrecoItem).filter_by(projeto_id=projeto_id)
              .order_by(m.ComposicaoPrecoItem.bloco, m.ComposicaoPrecoItem.ordem, m.ComposicaoPrecoItem.id).all())
     blocos = {b: [] for b in cp.BLOCOS_COMPOSICAO}
     for i in itens:
-        c = cp.calcular_item(i, margem)
+        c = cp.calcular_item(i, margem, empresa=empresa, soma_comissao=soma_comissao)
         blocos.setdefault(c["bloco"], []).append(c)
     return cp.tabela_orcamento({"blocos": blocos, "margem_negociacao_pct": margem}, filtro=filtro)
 

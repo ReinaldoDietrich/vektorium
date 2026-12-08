@@ -50,7 +50,7 @@ router = APIRouter(prefix="/api/composicao-preco", tags=["composicao-preco"])
 # ---------------- Item (por projeto) ----------------
 
 CAMPOS_ITEM = {"bloco", "descricao", "fabricante", "observacao", "quantidade", "custo_unitario",
-                "fator_id", "centro_custo_id", "ordem", "incluir_orcamento"}
+                "fator_id", "centro_custo_id", "ordem", "incluir_orcamento", "unidade"}
 
 
 @router.get("")
@@ -98,7 +98,6 @@ def atualizar_item(item_id: int, payload: dict = Body(...), db: Session = Depend
     # mão — só custo_unitario/fator/centro_custo, senão a próxima sincronização re-cria a linha.
     if item.origem == "sistema":
         dados.pop("descricao", None)
-        dados.pop("quantidade", None)
         dados.pop("bloco", None)
     for k, v in dados.items():
         setattr(item, k, v)
