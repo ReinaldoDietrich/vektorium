@@ -273,7 +273,10 @@ def _bloco_rack_uc(db, sistema, carga_requerida, camaras_out, fator_qtd_gas=1.0)
         from .rack_paralelo import _modelo_comercial_rack, resumo_compressores, _extrair_numero
         dados_resumo = resumo_compressores(rack.id, db)
         resumo = dados_resumo["resumo"]
-        completo = bool(dados_resumo["posicoes"]) and all(p["resultado"] is not None for p in dados_resumo["posicoes"])
+        if dados_resumo.get("manual"):
+            completo = bool(resumo["capacidade_total_kcal_h"] and resumo["potencia_total_w"])
+        else:
+            completo = bool(dados_resumo["posicoes"]) and all(p["resultado"] is not None for p in dados_resumo["posicoes"])
         grupos = resumo["grupos_modelo"]
         modelo_compressor = " + ".join(f"{g['quantidade']}x {g['modelo']}" for g in grupos) if grupos else None
         carga_total_fornecida = resumo["capacidade_total_kcal_h"] if completo else None

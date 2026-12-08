@@ -136,6 +136,20 @@ async function t11_carregarRackNoForm(r) {
   document.getElementById('t11_tensao').value = r.tensao ?? '—';
   document.getElementById('t11_modelo_comercial').value = r.modelo_comercial ?? '—';
   document.getElementById('t11_cargaRequerida').value = fmtNum(r.carga_sistema_total_kcal_h ?? r.carga_requerida_kcal_h);
+  if (r.fabricante_compressor === 'Outros') {
+    document.getElementById('t11_outros_linha_compressor').value = r.linha_compressor ?? '';
+    document.getElementById('t11_outros_modelo_compressor').value = r.modelo_compressor ?? '';
+    document.getElementById('t11_outros_capacidade').value = r.capacidade_compressor_kcal_h ?? '';
+    document.getElementById('t11_outros_cop').value = r.cop_compressor ?? '';
+    document.getElementById('t11_outros_potencia').value = r.potencia_total_w ?? '';
+    document.getElementById('t11_outros_corrente_nominal').value = r.corrente_nominal_a ?? '';
+    document.getElementById('t11_outros_corrente_maxima').value = r.corrente_maxima_trabalho_a ?? '';
+    document.getElementById('t11_outros_vazao').value = r.vazao_massica_kg_h ?? '';
+    document.getElementById('t11_outros_peso').value = r.peso_compressor_kg ?? '';
+    document.getElementById('t11_outros_conexao_succao').value = r.conexao_succao ?? '';
+    document.getElementById('t11_outros_conexao_descarga').value = r.conexao_descarga ?? '';
+    document.getElementById('t11_outros_carga_oleo').value = r.carga_oleo_l ?? '';
+  }
   t11_renderMateriais(r.materiais);
   await t11_carregarOpcoesCondensador();
   await t11_carregarCondensador();
@@ -195,10 +209,16 @@ async function t11_popularFabricantesLinhas(fabricanteAtual, linhaAtual) {
   const linha = document.getElementById('t11_linha_compressor');
   if (!t11_fabricantesCache) t11_fabricantesCache = await api.get('/api/polinomios/fabricantes');
   populateSelect(fab, t11_fabricantesCache.map(f => ({ v: f, l: f })), 'v', 'l', '—');
+  fab.appendChild(Object.assign(document.createElement('option'), { value: 'Outros', textContent: 'Outros' }));
   fab.value = fabricanteAtual || '';
-  fab.onchange = async () => { await t11_recarregarLinhasCabecalho(); await t11_salvarCabecalhoCompressor(); };
+  fab.onchange = async () => {
+    t11_atualizarModoOutros();
+    if (fab.value !== 'Outros') await t11_recarregarLinhasCabecalho();
+    await t11_salvarCabecalhoCompressor();
+  };
   linha.onchange = () => t11_salvarCabecalhoCompressor();
-  await t11_recarregarLinhasCabecalho(linhaAtual);
+  if (fabricanteAtual !== 'Outros') await t11_recarregarLinhasCabecalho(linhaAtual);
+  t11_atualizarModoOutros();
 }
 
 async function t11_recarregarLinhasCabecalho(linhaAtual) {
@@ -209,6 +229,20 @@ async function t11_recarregarLinhasCabecalho(linhaAtual) {
   linha.innerHTML = '<option value="">—</option>' + linhas.map(l => `<option ${l === linhaAtual ? 'selected' : ''}>${l}</option>`).join('');
 }
 
+function t11_atualizarModoOutros() {
+  const isOutros = document.getElementById('t11_fabricante_compressor').value === 'Outros';
+  document.getElementById('t11_campos_outros').style.display = isOutros ? '' : 'none';
+  document.getElementById('t11_linha_compressor').parentElement.style.display = isOutros ? 'none' : '';
+  document.getElementById('t11_linha_compressor_manual_wrap').style.display = isOutros ? '' : 'none';
+  document.getElementById('t11_secao_titulo_polinomial').style.display = isOutros ? 'none' : '';
+  document.getElementById('t11_secao_grid_polinomial').style.display = isOutros ? 'none' : '';
+  document.getElementById('t11_comp_semDados').style.display = isOutros ? 'none' : '';
+  const posWrap = document.getElementById('t11_comp_posicoes_wrap');
+  if (posWrap) posWrap.style.display = isOutros ? 'none' : '';
+  const infoP = document.getElementById('t11_comp_info_polinomial');
+  if (infoP) infoP.style.display = isOutros ? 'none' : '';
+}
+
 // Fabricante/Linha Compressor recalculam a Seleção de Compressores inteira — salva e atualiza na
 // hora, sem esperar "Salvar Informações Rack" (mesmo padrão de Quantidade/Folga, ver
 // t11_atualizarImediato). Bug real corrigido 2026-07-18: trocar a Linha Compressor não fazia nada
@@ -216,10 +250,24 @@ async function t11_recarregarLinhasCabecalho(linhaAtual) {
 async function t11_salvarCabecalhoCompressor() {
   if (!t11_rackAtual) return;
   if (t11_fechada) return;
-  const payload = {
-    fabricante_compressor: document.getElementById('t11_fabricante_compressor').value || null,
-    linha_compressor: document.getElementById('t11_linha_compressor').value || null,
-  };
+  const fab = document.getElementById('t11_fabricante_compressor').value || null;
+  const payload = { fabricante_compressor: fab };
+  if (fab === 'Outros') {
+    payload.linha_compressor = document.getElementById('t11_outros_linha_compressor').value || null;
+    payload.modelo_compressor = document.getElementById('t11_outros_modelo_compressor').value || null;
+    payload.capacidade_compressor_kcal_h = parseNumBR(document.getElementById('t11_outros_capacidade').value);
+    payload.cop_compressor = parseNumBR(document.getElementById('t11_outros_cop').value);
+    payload.potencia_total_w = parseNumBR(document.getElementById('t11_outros_potencia').value);
+    payload.corrente_nominal_a = parseNumBR(document.getElementById('t11_outros_corrente_nominal').value);
+    payload.corrente_maxima_trabalho_a = parseNumBR(document.getElementById('t11_outros_corrente_maxima').value);
+    payload.vazao_massica_kg_h = parseNumBR(document.getElementById('t11_outros_vazao').value);
+    payload.peso_compressor_kg = parseNumBR(document.getElementById('t11_outros_peso').value);
+    payload.conexao_succao = document.getElementById('t11_outros_conexao_succao').value || null;
+    payload.conexao_descarga = document.getElementById('t11_outros_conexao_descarga').value || null;
+    payload.carga_oleo_l = parseNumBR(document.getElementById('t11_outros_carga_oleo').value);
+  } else {
+    payload.linha_compressor = document.getElementById('t11_linha_compressor').value || null;
+  }
   t11_rackAtual = await api.put(`/api/rack-paralelo/${t11_rackAtual.id}`, payload);
   document.getElementById('t11_modelo_comercial').value = t11_rackAtual.modelo_comercial ?? '—';
   await t11_carregarCompressores();
@@ -232,6 +280,20 @@ async function t11_salvar() {
   T11_CAMPOS_NUM.forEach(c => { payload[c] = parseNumBR(document.getElementById('t11_' + c).value); });
   const filtroMotorSalvar = document.getElementById('t11_filtro_motor_compressor').value;
   payload.filtro_motor_compressor = filtroMotorSalvar ? Number(filtroMotorSalvar) : null;
+  if (payload.fabricante_compressor === 'Outros') {
+    payload.linha_compressor = document.getElementById('t11_outros_linha_compressor').value || null;
+    payload.modelo_compressor = document.getElementById('t11_outros_modelo_compressor').value || null;
+    payload.capacidade_compressor_kcal_h = parseNumBR(document.getElementById('t11_outros_capacidade').value);
+    payload.cop_compressor = parseNumBR(document.getElementById('t11_outros_cop').value);
+    payload.potencia_total_w = parseNumBR(document.getElementById('t11_outros_potencia').value);
+    payload.corrente_nominal_a = parseNumBR(document.getElementById('t11_outros_corrente_nominal').value);
+    payload.corrente_maxima_trabalho_a = parseNumBR(document.getElementById('t11_outros_corrente_maxima').value);
+    payload.vazao_massica_kg_h = parseNumBR(document.getElementById('t11_outros_vazao').value);
+    payload.peso_compressor_kg = parseNumBR(document.getElementById('t11_outros_peso').value);
+    payload.conexao_succao = document.getElementById('t11_outros_conexao_succao').value || null;
+    payload.conexao_descarga = document.getElementById('t11_outros_conexao_descarga').value || null;
+    payload.carga_oleo_l = parseNumBR(document.getElementById('t11_outros_carga_oleo').value);
+  }
   await api.put(`/api/rack-paralelo/${t11_rackAtual.id}`, payload);
   await t11_recarregarRacks(true);
   alert('Informações do Rack salvas.');
@@ -305,6 +367,21 @@ async function t11_confirmarImportacao() {
 async function t11_carregarCompressores() {
   const semDados = document.getElementById('t11_comp_semDados');
   const conteudo = document.getElementById('t11_comp_conteudo');
+  const isOutros = t11_rackAtual && t11_rackAtual.fabricante_compressor === 'Outros';
+  if (isOutros) {
+    const dados = await api.get(`/api/rack-paralelo/${t11_rackAtual.id}/resumo-compressores`);
+    t11_renderResumoCampos(dados.resumo);
+    conteudo.style.display = 'block';
+    semDados.style.display = 'none';
+    document.getElementById('t11_comp_posicoes').innerHTML = '';
+    document.getElementById('t11_comp_nota').textContent = dados.nota;
+    document.getElementById('t11_comp_cargaRequerida').textContent = fmtNum(dados.carga_requerida_kcal_h) + ' kcal/h';
+    document.getElementById('t11_comp_demandaTotal').textContent = fmtNum(dados.demanda_total_kcal_h) + ' kcal/h';
+    document.getElementById('t11_comp_te').textContent = '—';
+    document.getElementById('t11_comp_tc').textContent = '—';
+    await t11_carregarCondensador();
+    return;
+  }
   if (!t11_rackAtual || !t11_rackAtual.quantidade_compressores) {
     semDados.style.display = 'block';
     conteudo.style.display = 'none';

@@ -353,7 +353,10 @@ def _potencia_compressao_sistema(db, sistema, tensao_equip_str, fator_potencia, 
         from ..consumo.calculo_consumo import _dados_ventiladores_condensador
         dados_resumo = resumo_compressores(rack.id, db)
         posicoes = dados_resumo["posicoes"]
-        completo = bool(posicoes) and all(p["resultado"] is not None for p in posicoes)
+        if dados_resumo.get("manual"):
+            completo = bool(dados_resumo["resumo"]["capacidade_total_kcal_h"] and dados_resumo["resumo"]["potencia_total_w"])
+        else:
+            completo = bool(posicoes) and all(p["resultado"] is not None for p in posicoes)
         p_comp_w = dados_resumo["resumo"]["potencia_total_w"] if completo else None
         p_vent_kw, _tipo_motor_vent, _fator_carga_vent = _dados_ventiladores_condensador(db, rack, v_equip)
         p_demand = None

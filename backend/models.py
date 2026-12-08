@@ -1472,6 +1472,7 @@ class RackParalelo(Base):
     carga_oleo_l = Column(Float)
     conexao_descarga = Column(String)
     conexao_succao = Column(String)
+    peso_compressor_kg = Column(Float)
     hp_total = Column(Float)                            # sempre preenchimento manual
     tanque_liquido_l = Column(Float)
     carga_gas_estimada_kg = Column(Float)

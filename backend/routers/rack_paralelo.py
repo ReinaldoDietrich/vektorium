@@ -86,6 +86,8 @@ MATERIAIS_PADRAO = [
 
 CAMPOS_RACK = {
     "quantidade_compressores", "quantidade_paralelo", "folga_tecnica_pct", "filtro_motor_compressor", "linha_compressor", "fabricante_compressor",
+    "modelo_compressor", "cop_compressor", "capacidade_compressor_kcal_h", "potencia_total_w",
+    "corrente_nominal_a", "vazao_massica_kg_h", "peso_compressor_kg",
     "corrente_maxima_trabalho_a", "carga_oleo_l", "conexao_descarga", "conexao_succao", "hp_total",
     "tanque_liquido_l", "carga_gas_estimada_kg",
     "fabricante_condensador", "linha_condensador", "fabricante_id_condensador", "linha_id_condensador",
@@ -225,7 +227,11 @@ def _serializar(db: Session, rack: m.RackParalelo) -> dict:
     carga_sistema_total = _carga_requerida_sistema(db, rack.sistema)
     carga_requerida = carga_sistema_total / n_paralelo
     capacidade_total = None
-    if rack.quantidade_compressores:
+    if rack.fabricante_compressor == "Outros":
+        cap_unit = rack.capacidade_compressor_kcal_h or 0
+        qtd = rack.quantidade_compressores or 0
+        capacidade_total = (cap_unit * qtd) or None
+    elif rack.quantidade_compressores:
         dados_comp = listar_compressores(rack.id, db)
         capacidade_total = sum((p["resultado"]["capacidade_kcal_h"] if p["resultado"] else 0)
                                 for p in dados_comp["posicoes"]) or None
@@ -773,8 +779,69 @@ def selecao_condensador(rack_id: int, db: Session = Depends(get_db)):
     return base
 
 
+def _resumo_compressores_outros(rack: m.RackParalelo, db: Session) -> dict:
+    """Resumo do rack no modo 'Outros' (fabricante sem polinômio): todos os dados vêm das colunas
+    manuais do próprio rack, sem cálculo polinomial. Retorna a MESMA estrutura JSON que
+    resumo_compressores retorna no modo normal, garantindo compatibilidade com compilacao_geral,
+    calculo_consumo e tela11.js."""
+    from ..calculos.comum import W_PARA_KCAL_H
+    n_paralelo = _n_paralelo(rack)
+    carga_sistema_total = _carga_requerida_sistema(db, rack.sistema)
+    carga_requerida = carga_sistema_total / n_paralelo
+    qtd = rack.quantidade_compressores or 0
+    cap_unit = rack.capacidade_compressor_kcal_h or 0
+    cap_total = cap_unit * qtd
+    pot_total = rack.potencia_total_w or 0
+    corrente_nom = rack.corrente_nominal_a or 0
+    vazao = rack.vazao_massica_kg_h or 0
+    cop = rack.cop_compressor
+    corrente_max = rack.corrente_maxima_trabalho_a
+    calor_rejeitado = (cap_total + pot_total * W_PARA_KCAL_H) if (cap_total and pot_total) else None
+    completo = bool(cap_total and pot_total)
+    folga_real = (round(folga_percentual(cap_total, carga_requerida), 1)
+                  if completo and carga_requerida else None)
+    carga_gas_estimada_kg = _carga_gas_estimada_sistema(db, rack.sistema, rack.tanque_liquido_l)
+    demanda_total = carga_requerida * (1 + (rack.folga_tecnica_pct or 0) / 100)
+    grupo = {
+        "modelo": rack.modelo_compressor or "Outros",
+        "quantidade": qtd,
+        "capacidade_unitaria_kcal_h": round(cap_unit, 1) if cap_unit else None,
+        "peso": rack.peso_compressor_kg,
+        "conexao_succao": rack.conexao_succao,
+        "conexao_descarga": rack.conexao_descarga,
+        "carga_oleo": rack.carga_oleo_l,
+        "corrente_maxima_operacao_a": corrente_max,
+    }
+    return {
+        "manual": True,
+        "posicoes": [],
+        "quantidade_paralelo": n_paralelo,
+        "carga_sistema_total_kcal_h": round(carga_sistema_total, 1),
+        "carga_requerida_kcal_h": round(carga_requerida, 1),
+        "demanda_total_kcal_h": round(demanda_total, 1),
+        "resumo": {
+            "quantidade_paralelo": n_paralelo,
+            "capacidade_total_kcal_h": round(cap_total, 1),
+            "potencia_total_w": round(pot_total, 1),
+            "corrente_total_a": round(corrente_nom, 2),
+            "vazao_total_kg_h": round(vazao, 1),
+            "calor_rejeitado_total_kcal_h": round(calor_rejeitado, 1) if calor_rejeitado is not None else None,
+            "cop": cop,
+            "grupos_modelo": [grupo],
+            "carga_gas_estimada_kg": carga_gas_estimada_kg,
+            "folga_real_pct": folga_real,
+            "atende_demanda": completo and cap_total >= demanda_total,
+            "corrente_maxima_total_a": corrente_max,
+        },
+        "nota": "Dados inseridos manualmente (fabricante 'Outros') — sem cálculo polinomial.",
+    }
+
+
 @router.get("/{rack_id}/resumo-compressores")
 def resumo_compressores(rack_id: int, db: Session = Depends(get_db)):
+    rack_obj = db.get(m.RackParalelo, rack_id)
+    if rack_obj and rack_obj.fabricante_compressor == "Outros":
+        return _resumo_compressores_outros(rack_obj, db)
     from ..calculos.comum import W_PARA_KCAL_H
     dados = listar_compressores(rack_id, db)
     total_kcal_h = sum((p["resultado"]["capacidade_kcal_h"] if p["resultado"] else 0) for p in dados["posicoes"])

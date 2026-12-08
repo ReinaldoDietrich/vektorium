@@ -1312,15 +1312,29 @@ CP/SP — com / sem supervisão</pre>
           <div><label class="lbl">Tensão <span class="readonly-tag">Projeto — Tela 1</span></label><input type="text" id="t11_tensao" disabled></div>
           <div><label class="lbl">Fabricante Compressor</label><select id="t11_fabricante_compressor" data-id-campo="T62"></select></div>
           <div><label class="lbl">Linha Compressor</label><select id="t11_linha_compressor" data-id-campo="T63"><option value="">—</option></select></div>
+          <div id="t11_linha_compressor_manual_wrap" style="display:none;"><label class="lbl">Linha Compressor</label><input type="text" id="t11_outros_linha_compressor"></div>
           <div></div>
+        </div>
+        <div id="t11_campos_outros" class="grid g3" style="display:none;margin-top:10px;row-gap:10px;">
+          <div><label class="lbl">Modelo Compressor</label><input type="text" id="t11_outros_modelo_compressor" data-id-campo="T618"></div>
+          <div><label class="lbl">Capacidade Compressor (kcal/h) <span class="sub">— unitária, por compressor</span></label><input type="text" id="t11_outros_capacidade" data-id-campo="T619"></div>
+          <div><label class="lbl">COP Compressor</label><input type="text" id="t11_outros_cop" data-id-campo="T620"></div>
+          <div><label class="lbl">Potência Total Rack (W) <span class="sub">— soma de todos os compressores</span></label><input type="text" id="t11_outros_potencia" data-id-campo="T621"></div>
+          <div><label class="lbl">Corrente Nominal Total (A) <span class="sub">— soma de todos os compressores</span></label><input type="text" id="t11_outros_corrente_nominal" data-id-campo="T622"></div>
+          <div><label class="lbl">Corrente Máxima (A)</label><input type="text" id="t11_outros_corrente_maxima" data-id-campo="T623"></div>
+          <div><label class="lbl">Vazão Mássica Total (kg/h) <span class="sub">— soma de todos os compressores</span></label><input type="text" id="t11_outros_vazao" data-id-campo="T624"></div>
+          <div><label class="lbl">Peso Compressor (kg)</label><input type="text" id="t11_outros_peso" data-id-campo="T625"></div>
+          <div><label class="lbl">Conexão Sucção</label><input type="text" id="t11_outros_conexao_succao" data-id-campo="T626"></div>
+          <div><label class="lbl">Conexão Descarga</label><input type="text" id="t11_outros_conexao_descarga" data-id-campo="T627"></div>
+          <div><label class="lbl">Carga de Óleo (L)</label><input type="text" id="t11_outros_carga_oleo" data-id-campo="T628"></div>
         </div>
         <p style="text-align:right;margin-top:8px;">
           <button class="btn-wide c-btn-editar" id="t11_btnEditar" style="display:none;">Editar</button>
           <button class="btn-wide" id="t11_btnSalvar">Salvar Informações Rack</button>
         </p>
 
-        <div class="sec-title" style="margin-top:20px;">Seleção de Compressores <span class="sub">— cálculo em tempo real pelo polinômio EN12900 (padrão Bitzer)</span></div>
-        <div class="grid g3" style="margin-top:6px;">
+        <div id="t11_secao_titulo_polinomial" class="sec-title" style="margin-top:20px;">Seleção de Compressores <span class="sub">— cálculo em tempo real pelo polinômio EN12900 (padrão Bitzer)</span></div>
+        <div id="t11_secao_grid_polinomial" class="grid g3" style="margin-top:6px;">
           <div><label class="lbl">Quantidade de Compressores/Rack</label><input type="text" id="t11_quantidade_compressores" data-id-campo="T64"></div>
           <div><label class="lbl">Folga Técnica (%) <span class="sub">— mesmo conceito de Forçadores/UC</span></label><input type="text" id="t11_folga_tecnica_pct" data-id-campo="T65"></div>
           <div><label class="lbl">Qtd. de Racks em Paralelo <span class="sub">— divide a demanda do sistema por N racks idênticos</span></label><input type="text" id="t11_quantidade_paralelo" placeholder="1"></div>
@@ -1335,11 +1349,11 @@ CP/SP — com / sem supervisão</pre>
         </div>
         <div id="t11_comp_semDados" class="small" style="padding:12px;text-align:center;color:#9ca3af;">Defina Quantidade de Compressores acima e salve pra habilitar a seleção.</div>
         <div id="t11_comp_conteudo" style="display:none;">
-          <p class="small">Carga requerida do sistema (câmaras + expositores): <strong id="t11_comp_cargaRequerida"></strong> ·
+          <p id="t11_comp_info_polinomial" class="small">Carga requerida do sistema (câmaras + expositores): <strong id="t11_comp_cargaRequerida"></strong> ·
             Demanda total (com folga técnica): <strong id="t11_comp_demandaTotal"></strong> ·
             Te = <strong id="t11_comp_te"></strong>°C · Tc = <strong id="t11_comp_tc"></strong>°C</p>
           <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;">
-            <div style="flex:2;min-width:460px;">
+            <div id="t11_comp_posicoes_wrap" style="flex:2;min-width:460px;">
               <div id="t11_comp_posicoes"></div>
               <p class="small" style="margin-top:10px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:8px;" id="t11_comp_nota"></p>
             </div>

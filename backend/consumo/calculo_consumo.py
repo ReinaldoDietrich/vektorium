@@ -160,7 +160,10 @@ def _selecao_rack_do_sistema(db, sistema, v_equip):
     # carga do sistema INTEIRO (exibição/fator); capacidade/potência do resumo já são POR RACK
     # (dimensionadas sobre carga ÷ N). O fator de carga e o kWh multiplicam por N no chamador.
     carga_sistema = dados.get("carga_sistema_total_kcal_h", dados["carga_requerida_kcal_h"])
-    completo = bool(dados["posicoes"]) and all(p["resultado"] is not None for p in dados["posicoes"])
+    if dados.get("manual"):
+        completo = bool(resumo["capacidade_total_kcal_h"] and resumo["potencia_total_w"])
+    else:
+        completo = bool(dados["posicoes"]) and all(p["resultado"] is not None for p in dados["posicoes"])
     if not completo or not resumo["capacidade_total_kcal_h"]:
         return None, carga_sistema
     p_comp_kw = (resumo["potencia_total_w"] or 0) / 1000
