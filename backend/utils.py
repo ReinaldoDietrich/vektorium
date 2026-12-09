@@ -24,8 +24,9 @@ def nome_arquivo_projeto(projeto, sufixo: str, ext: str) -> str:
 
 def nome_vek_projeto(projeto) -> str:
     codigo = getattr(projeto, "codigo_projeto", None) or f"proj_{projeto.id}"
+    rev = int(getattr(projeto, "revisao", 0) or 0)
     cliente = (getattr(projeto, "cliente", None) or "").strip()[:60]
-    partes = [codigo]
+    partes = [f"{codigo}.R{rev:02d}"]
     if cliente:
         partes.append(cliente)
     partes.append("Memorial")

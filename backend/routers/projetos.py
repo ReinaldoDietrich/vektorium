@@ -774,10 +774,13 @@ def gerar_revisao(projeto_id: int, db: Session = Depends(get_db)):
 
     db.commit()
     db.refresh(novo)
-    workspace.registrar_revisao(novo.id, orig.id)
-    path_vek = workspace.projeto_pertence_a(novo.id)
-    if path_vek:
-        workspace.salvar_arquivo(path_vek)
+    from pathlib import Path as _Path
+    from ..utils import nome_vek_projeto
+    pasta = novo.pasta_salvamento or orig.pasta_salvamento
+    if pasta:
+        novo_path_vek = str(_Path(pasta) / nome_vek_projeto(novo))
+        workspace.registrar_projeto_novo(novo.id, novo_path_vek, novo.codigo_base)
+        workspace.salvar_arquivo(novo_path_vek)
     return model_to_dict(novo)
 
 
