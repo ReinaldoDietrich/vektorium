@@ -188,10 +188,10 @@ def _ac(conteudo, valores):
             conteudo[i].append(v)
 
 
-def _cabecalho(t, rotulos, esq_ate=1):
+def _cabecalho(t, rotulos, esq_ate=1, size=FONTE):
     row = t.add_row().cells
     for i, h in enumerate(rotulos):
-        _set(row[i], h, bold=True, white=True, align="l" if i < esq_ate else "c")
+        _set(row[i], h, bold=True, white=True, align="l" if i < esq_ate else "c", size=size)
         _shd(row[i], COR_DARK)
 
 
@@ -891,6 +891,7 @@ def faturamento(sd, pares):
     t = _tabela(sd, 2); cont = _novo_conteudo(["Campo", "Dado"])
     for rot, val in pares:
         row = t.add_row().cells
-        _set(row[0], rot, bold=True, align="l"); _set(row[1], _txt(val), align="l")
+        _set(row[0], rot, bold=True, align="l", size=10)
+        _set(row[1], _txt(val), align="c", size=12)
         _ac(cont, [rot, _txt(val)])
     aplicar_autofit(t, cont)

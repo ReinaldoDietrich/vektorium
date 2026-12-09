@@ -84,6 +84,8 @@ def novo_projeto(payload: dict = Body(...), db: Session = Depends(get_db)):
 
     projeto_data = {k: v for k, v in payload.items() if hasattr(m.Projeto, k)}
     projeto_data["pasta_salvamento"] = pasta
+    if not projeto_data.get("observacoes_revisao"):
+        projeto_data["observacoes_revisao"] = "Proposta inicial."
     obj = m.Projeto(**projeto_data)
     if not obj.codigo_base:
         obj.codigo_base = obj.codigo_projeto

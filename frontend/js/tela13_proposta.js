@@ -5,7 +5,7 @@
 // Obs.: tipo_painel NÃO é campo manual — é puxado da Tela 7 (só leitura), preenchido em t19_carregar.
 // Campos de vendedor/faturamento NÃO são manuais — vêm do cadastro selecionado (Tela D).
 const T19_CAMPOS = {
-  t19_titulo: 'titulo_fornecimento', t19_empresa: 'empresa_contratada',
+  t19_titulo: 'titulo_fornecimento',
   t19_dias: 'dias_proposta', t19_garantia: 'meses_garantia',
   t19_embEquip: 'embarque_equipamentos', t19_embIso: 'embarque_isopainel',
 };
@@ -81,7 +81,9 @@ async function t19_carregar() {
   t19_plantaPath = projCfg.planta_path || null;
   document.getElementById('t19_plantaAtual').textContent = t19_plantaPath ? `Atual: ${t19_plantaPath}` : 'Nenhuma imagem de planta enviada.';
 
-  document.getElementById('t19_exEmpresaHdr').textContent = d.empresa_contratada || 'Empresa contratada';
+  const empSel = (t19_ctx.empresas || []).find(x => String(x.id) === String((t19_ctx.projeto_config || {}).empresa_id));
+  document.getElementById('t19_exEmpresaHdr').textContent =
+    (empSel && empSel.razao_social) || d.fat_razao_social || 'Empresa contratada';
 
   t19_popularVendedores();
   t19_popularEmpresas();
@@ -305,8 +307,9 @@ async function t19_salvarDefaults() {
       };
       await api.put(`/api/proposta/projeto-config?projeto_id=${state.projetoId}`, projCfg);
     }
+    const empAtual = (t19_ctx.empresas || []).find(x => String(x.id) === document.getElementById('t19_selEmpresa').value);
     document.getElementById('t19_exEmpresaHdr').textContent =
-      document.getElementById('t19_empresa').value.trim() || 'Empresa contratada';
+      (empAtual && empAtual.razao_social) || 'Empresa contratada';
     msg.textContent = 'Opções salvas (global + projeto).';
   } catch (e) { msg.textContent = 'Erro ao salvar: ' + e.message; }
 }

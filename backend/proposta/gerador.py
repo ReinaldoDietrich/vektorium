@@ -230,11 +230,11 @@ def _blocos_lista(tpl, itens):
         for linha in str(it.get("texto") or "").split("\n"):
             if linha.strip():
                 out.append(linha.strip())
-        # FOTO — TODAS com 5 cm de largura, altura pela proporção (decisão do usuário).
+        # FOTO — TODAS com 3 cm de largura, altura pela proporção.
         foto = _foto_png(it.get("imagem"))
         if foto:
             buf, w, h = foto
-            out.append(InlineImage(tpl, buf, width=Cm(5)))
+            out.append(InlineImage(tpl, buf, width=Cm(3)))
     return out
 
 
@@ -268,18 +268,31 @@ def _fat_pares(campos):
             ("Conta Corrente", campos.get("fat_conta")), ("PIX", campos.get("fat_pix"))]
 
 
+def _fmt_data_br(iso):
+    """Converte data ISO (AAAA-MM-DD) para DD/MM/AAAA."""
+    if not iso:
+        return ""
+    s = str(iso).strip()
+    if len(s) >= 10 and s[4] == "-":
+        return f"{s[8:10]}/{s[5:7]}/{s[:4]}"
+    return s
+
+
 def _pagamento_tab(sd, dados):
     parcelas = (dados or {}).get("parcelas", []) or []
     cols = ["Parcela", "Descrição", "Data", "Valor"]
     t = tw._tabela(sd, 4)
-    tw._cabecalho(t, cols, esq_ate=2)
+    tw._cabecalho(t, cols, esq_ate=2, size=10)
     cont = tw._novo_conteudo(cols)
     for p in parcelas:
         row = t.add_row().cells
-        vals = [tw._txt(p.get("ordem")), tw._txt(p.get("descricao")), tw._txt(p.get("data")),
+        vals = [tw._txt(p.get("ordem")), tw._txt(p.get("descricao")),
+                _fmt_data_br(p.get("data")),
                 "R$ " + tw._fmt(p.get("valor"), 2)]
-        tw._set(row[0], vals[0], align="c"); tw._set(row[1], vals[1], align="l")
-        tw._set(row[2], vals[2], align="c"); tw._set(row[3], vals[3], align="c")
+        tw._set(row[0], vals[0], align="c", size=10)
+        tw._set(row[1], vals[1], align="c", size=10)
+        tw._set(row[2], vals[2], align="c", size=10)
+        tw._set(row[3], vals[3], align="c", size=10)
         tw._ac(cont, vals)
     tw.aplicar_autofit(t, cont)
 
@@ -801,6 +814,81 @@ def _aplicar_papel_carta(doc, caminho):
     _copiar_hf(sec_o.even_page_footer, sec_d.even_page_footer)
 
 
+# ------------------------------------------------ pós-processamento SE-234
+def _zerar_espacamentos(doc):
+    """Remove espaçamentos extras (space_before/space_after) de todos os parágrafos do documento.
+    Preserva linhas vazias existentes (separadores visuais)."""
+    for p in doc.paragraphs:
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.space_after = Pt(0)
+
+
+def _inserir_data_assinatura(doc, campos):
+    """Insere 'Cidade, dia de mês de ano' entre o agradecimento e a assinatura do vendedor,
+    com 5 linhas vazias antes e 5 depois."""
+    import locale
+    from datetime import date
+    meses = {1: "janeiro", 2: "fevereiro", 3: "março", 4: "abril", 5: "maio", 6: "junho",
+             7: "julho", 8: "agosto", 9: "setembro", 10: "outubro", 11: "novembro", 12: "dezembro"}
+    hoje = date.today()
+    cidade_uf = campos.get("fat_cidade_uf") or ""
+    cidade = cidade_uf.split("/")[0].strip() if "/" in cidade_uf else cidade_uf.strip()
+    if not cidade:
+        cidade = "Cidade"
+    texto_data = f"{cidade}, {hoje.day} de {meses[hoje.month]} de {hoje.year}"
+    alvo = None
+    for i, p in enumerate(doc.paragraphs):
+        if "agradecemos pela consulta" in p.text.lower():
+            alvo = i
+            break
+    if alvo is None:
+        return
+    ref_el = doc.paragraphs[alvo]._p
+    novos = []
+    for _ in range(5):
+        ep = OxmlElement("w:p")
+        novos.append(ep)
+    pd = OxmlElement("w:p")
+    pPr = OxmlElement("w:pPr")
+    jc = OxmlElement("w:jc"); jc.set(qn("w:val"), "center"); pPr.append(jc)
+    pd.append(pPr)
+    r = OxmlElement("w:r")
+    rPr = OxmlElement("w:rPr")
+    rf = OxmlElement("w:rFonts")
+    for a in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+        rf.set(qn(a), FONTE_TEXTO)
+    rPr.append(rf)
+    sz = OxmlElement("w:sz"); sz.set(qn("w:val"), "22"); rPr.append(sz)
+    szCs = OxmlElement("w:szCs"); szCs.set(qn("w:val"), "22"); rPr.append(szCs)
+    r.append(rPr)
+    t = OxmlElement("w:t"); t.text = texto_data; r.append(t)
+    pd.append(r)
+    novos.append(pd)
+    for _ in range(5):
+        ep = OxmlElement("w:p")
+        novos.append(ep)
+    for el in novos:
+        ref_el.addnext(el)
+        ref_el = el
+
+
+def _formatar_prazos_entrega(doc):
+    """Adiciona marcador bullet (•) aos parágrafos de prazo de entrega (EMBARQUE e PREVISÃO)."""
+    marcadores = ("EMBARQUE", "PREVISÃO DE INSTALAÇÃO")
+    for p in doc.paragraphs:
+        txt = p.text.strip().upper()
+        if any(txt.startswith(m) for m in marcadores):
+            existente = p.text
+            for run in p.runs:
+                run.clear()
+            if p.runs:
+                p.runs[0].text = "• " + existente
+            else:
+                nr = p.add_run("• " + existente)
+                nr.font.name = FONTE_TEXTO
+                nr.font.size = Pt(11)
+
+
 # ------------------------------------------------------------------- geração
 def gerar(db, projeto_id, opcoes=None):
     from .. import models as m
@@ -838,7 +926,7 @@ def gerar(db, projeto_id, opcoes=None):
             campos["fat_conta"] = emp.conta or ""
             campos["fat_pix"] = emp.pix or ""
 
-    empresa = campos.get("empresa_contratada") or "Empresa contratada"
+    empresa = campos.get("fat_razao_social") or campos.get("empresa_contratada") or "Empresa contratada"
 
     ids_sel = opcoes.get("ids_selecionados")
     if ids_sel is None:
@@ -919,6 +1007,9 @@ def gerar(db, projeto_id, opcoes=None):
     _forcar_pagina_nova(doc)               # GARANTIA e LAYOUT sempre em página nova (item 5/6)
     formatar_escopo(doc, num_id, cor_sub)  # escopo + títulos de equip./detalhe (x.y.i) na cor padrão
     _indentar_descricoes(doc)              # paragrafação: texto acompanha o recuo do nível
+    _zerar_espacamentos(doc)               # SE-234 item 1: remove espaçamentos extras
+    _formatar_prazos_entrega(doc)          # SE-234 item 8: bullets nos prazos de entrega
+    _inserir_data_assinatura(doc, campos)  # SE-234 item 4: data entre agradecimento e assinatura
     if campos.get("papel_carta_path"):
         _aplicar_papel_carta(doc, campos.get("papel_carta_path"))
     saida = BytesIO()
