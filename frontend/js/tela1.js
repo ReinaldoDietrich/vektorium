@@ -107,8 +107,6 @@ async function initTela1() {
   document.getElementById('sExp').addEventListener('change', () => {
     const exp = document.getElementById('sExp').value;
     t1_carregarFabricantesValvula(exp, document.getElementById('sFabricanteValvula').value, false);
-    t1_popularFabricanteValvulaExpansao(exp, '');
-    t1_popularLinhaValvulaExpansao('', '');
   });
   t1_carregarClassificacoesSistema();
   document.getElementById('btnAddSistema').addEventListener('click', t1_salvarSistema);
@@ -140,12 +138,6 @@ async function initTela1() {
   document.getElementById('sAutomacaoFabricante').addEventListener('change', () =>
     t1_popularModeloControladorEquipamentos(document.getElementById('sAutomacao').value,
       document.getElementById('sAutomacaoFabricante').value, ''));
-  document.getElementById('sFabricanteSoftstarter').addEventListener('change', () =>
-    t1_popularModeloSoftstarter(document.getElementById('sFabricanteSoftstarter').value, ''));
-  document.getElementById('sFabricanteInversorFrequencia').addEventListener('change', () =>
-    t1_popularModeloInversorFrequencia(document.getElementById('sFabricanteInversorFrequencia').value, ''));
-  document.getElementById('sFabricanteValvulaExpansao').addEventListener('change', () =>
-    t1_popularLinhaValvulaExpansao(document.getElementById('sFabricanteValvulaExpansao').value, ''));
   document.getElementById('accSelecaoUC').addEventListener('toggle', () => {
     if (document.getElementById('accSelecaoUC').open && window.t1uc_render) window.t1uc_render();
   });
@@ -154,6 +146,7 @@ async function initTela1() {
   t1_carregarProjetos();
   await t1_carregarArvoreIds();
   t1_popularCamposArvoreFixos('');
+  await atualizarCamposPorArvore();
   t1_atualizarVisibilidadeCamposSistema();
 }
 
@@ -246,29 +239,6 @@ function t1_popularModeloControladorEquipamentos(tipo, fornecedor, valor) {
   if (!fornecedor) { const sel = document.getElementById('sModeloControladorEquipamentos'); sel.innerHTML = '<option value="">—</option>'; sel.value = ''; return; }
   t1_popularSelectArvore('sModeloControladorEquipamentos', fornecedor, valor);
 }
-function t1_popularFabricanteSoftstarter(valor) {
-  t1_popularSelectArvore('sFabricanteSoftstarter', '4.1.3.3', valor);
-}
-function t1_popularModeloSoftstarter(fabricante, valor) {
-  if (!fabricante) { const sel = document.getElementById('sModeloSoftstarter'); sel.innerHTML = '<option value="">—</option>'; sel.value = ''; return; }
-  t1_popularSelectArvore('sModeloSoftstarter', fabricante, valor);
-}
-function t1_popularFabricanteInversorFrequencia(valor) {
-  t1_popularSelectArvore('sFabricanteInversorFrequencia', '4.1.4.2', valor);
-}
-function t1_popularModeloInversorFrequencia(fabricante, valor) {
-  if (!fabricante) { const sel = document.getElementById('sModeloInversorFrequencia'); sel.innerHTML = '<option value="">—</option>'; sel.value = ''; return; }
-  t1_popularSelectArvore('sModeloInversorFrequencia', fabricante, valor);
-}
-function t1_popularFabricanteValvulaExpansao(tipo, valor) {
-  if (!tipo) { const sel = document.getElementById('sFabricanteValvulaExpansao'); sel.innerHTML = '<option value="">—</option>'; sel.value = ''; return; }
-  t1_popularSelectArvore('sFabricanteValvulaExpansao', tipo, valor);
-}
-function t1_popularLinhaValvulaExpansao(fabricante, valor) {
-  if (!fabricante) { const sel = document.getElementById('sLinhaValvulaExpansao'); sel.innerHTML = '<option value="">—</option>'; sel.value = ''; return; }
-  t1_popularSelectArvore('sLinhaValvulaExpansao', fabricante, valor);
-}
-
 // Campos com opções fixas (sem cascata) — recarregados toda vez que um sistema é aberto/limpo, pra
 // sempre refletir a árvore atual e preservar o valor salvo (ou marcá-lo como legado).
 function t1_popularCamposArvoreFixos(s) {
@@ -288,16 +258,6 @@ function t1_popularCamposArvoreFixos(s) {
   t1_popularSelectArvore('sAutomacao', '1.3', s.automacao);
   t1_popularFornecedorAutomacaoEquipamentos(s.automacao, s.automacao_fabricante);
   t1_popularModeloControladorEquipamentos(s.automacao, s.automacao_fabricante, s.modelo_controlador_equipamentos);
-  t1_popularFabricanteValvulaExpansao(s.tipo_expansao, s.fabricante_valvula_expansao);
-  t1_popularLinhaValvulaExpansao(s.fabricante_valvula_expansao, s.linha_valvula_expansao);
-  if (s.partida === '4.1.3.3') {
-    t1_popularFabricanteSoftstarter(s.fabricante_softstarter);
-    t1_popularModeloSoftstarter(s.fabricante_softstarter, s.modelo_softstarter);
-  }
-  if (s.modo_operacao === '4.1.4.2') {
-    t1_popularFabricanteInversorFrequencia(s.fabricante_inversor_frequencia);
-    t1_popularModeloInversorFrequencia(s.fabricante_inversor_frequencia, s.modelo_inversor_frequencia);
-  }
 }
 
 function t1_mascararTelefone() {
@@ -755,20 +715,14 @@ function t1_atualizarVisibilidadeCamposSistema() {
 
   const softStarter = temTipo && document.getElementById('sPartida').value === '4.1.3.3';
   document.getElementById('sCampoModeloSoftstarterWrap').style.visibility = softStarter ? 'visible' : 'hidden';
-  if (softStarter) {
-    t1_popularFabricanteSoftstarter(document.getElementById('sFabricanteSoftstarter').value);
-    t1_popularModeloSoftstarter(document.getElementById('sFabricanteSoftstarter').value, document.getElementById('sModeloSoftstarter').value);
-  } else {
+  if (!softStarter) {
     document.getElementById('sFabricanteSoftstarter').value = '';
     document.getElementById('sModeloSoftstarter').value = '';
   }
 
   const inversor = temTipo && document.getElementById('sModoOperacao').value === '4.1.4.2';
   document.getElementById('sCampoModeloInversorWrap').style.visibility = inversor ? 'visible' : 'hidden';
-  if (inversor) {
-    t1_popularFabricanteInversorFrequencia(document.getElementById('sFabricanteInversorFrequencia').value);
-    t1_popularModeloInversorFrequencia(document.getElementById('sFabricanteInversorFrequencia').value, document.getElementById('sModeloInversorFrequencia').value);
-  } else {
+  if (!inversor) {
     document.getElementById('sFabricanteInversorFrequencia').value = '';
     document.getElementById('sModeloInversorFrequencia').value = '';
   }
@@ -921,6 +875,10 @@ async function t1_editarSistema(id) {
   t1_atualizarClassificacaoSistema();
   await t1_carregarArvoreIds();   // busca a árvore de novo — pega nós cadastrados na mesma sessão, sem precisar recarregar o app
   t1_popularCamposArvoreFixos(s);
+  await atualizarCamposPorArvore();
+  document.getElementById('sFabricanteSoftstarter').value = s.fabricante_softstarter || '';
+  document.getElementById('sFabricanteInversorFrequencia').value = s.fabricante_inversor_frequencia || '';
+  document.getElementById('sFabricanteValvulaExpansao').value = s.fabricante_valvula_expansao || '';
   document.getElementById('sTempAposCondensador').value = s.temp_apos_condensador ?? '';
   document.getElementById('sTempAposSubresfriamento').value = s.temp_apos_subresfriamento ?? '';
   document.getElementById('sDeltaCondensacao').value = s.delta_condensacao ?? '';
