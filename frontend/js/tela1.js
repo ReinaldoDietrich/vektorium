@@ -870,14 +870,15 @@ async function t1_carregarFabricantesValvula(tipo, selecionado, preservarLegado)
 async function t1_editarSistema(id) {
   const s = state.sistemas.find(x => x.id === id);
   document.getElementById('sNome').value = s.nome || '';
+  t1_carregarFabricantesValvula(s.tipo_expansao, s.fabricante_valvula, true);   // An.04: lista vem da Tabela de Válvulas
   document.getElementById('sTempEvap').value = s.temp_evaporacao ?? '';
   t1_atualizarClassificacaoSistema();
   await t1_carregarArvoreIds();   // busca a árvore de novo — pega nós cadastrados na mesma sessão, sem precisar recarregar o app
-  await atualizarCamposPorArvore();
-  await t1_carregarFabricantesValvula(s.tipo_expansao, s.fabricante_valvula, true);   // An.04: APÓS atualizarCamposPorArvore para não ser sobrescrito
   t1_popularCamposArvoreFixos(s);
+  await atualizarCamposPorArvore();
   document.getElementById('sFabricanteSoftstarter').value = s.fabricante_softstarter || '';
   document.getElementById('sFabricanteInversorFrequencia').value = s.fabricante_inversor_frequencia || '';
+  document.getElementById('sFabricanteValvulaExpansao').value = s.fabricante_valvula_expansao || '';
   document.getElementById('sTempAposCondensador').value = s.temp_apos_condensador ?? '';
   document.getElementById('sTempAposSubresfriamento').value = s.temp_apos_subresfriamento ?? '';
   document.getElementById('sDeltaCondensacao').value = s.delta_condensacao ?? '';
@@ -886,7 +887,6 @@ async function t1_editarSistema(id) {
   t1_atualizarTempAposCondensador();
   document.getElementById('sQuantidadeDegeloDia').value = s.quantidade_degelo_dia ?? '';
   document.getElementById('sTempoDegeloMin').value = s.tempo_degelo_min ?? '';
-  document.getElementById('sFabricanteValvulaExpansao').value = s.fabricante_valvula_expansao || '';
   document.getElementById('sLinhaValvulaExpansao').value = s.linha_valvula_expansao || '';
   document.getElementById('sModeloSoftstarter').value = s.modelo_softstarter || '';
   document.getElementById('sModeloInversorFrequencia').value = s.modelo_inversor_frequencia || '';
@@ -923,6 +923,7 @@ async function t1_salvarSistema() {
     modo_operacao: document.getElementById('sModoOperacao').value || null,
     quantidade_degelo_dia: parseNumBR(document.getElementById('sQuantidadeDegeloDia').value),
     tempo_degelo_min: parseNumBR(document.getElementById('sTempoDegeloMin').value),
+    fabricante_valvula_expansao: document.getElementById('sFabricanteValvulaExpansao').value || null,
     linha_valvula_expansao: document.getElementById('sLinhaValvulaExpansao').value || null,
     fabricante_softstarter: document.getElementById('sFabricanteSoftstarter').value || null,
     modelo_softstarter: document.getElementById('sModeloSoftstarter').value || null,

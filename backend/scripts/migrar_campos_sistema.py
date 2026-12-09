@@ -192,6 +192,7 @@ SEED = [
     ('T146', 1, 'Modelo Inversor de Frequência', 'sModeloInversorFrequencia', 196),
     ('T154', 1, 'Fabricante SoftStarter', 'sFabricanteSoftstarter', 205),
     ('T155', 1, 'Fabricante Inversor de Frequência', 'sFabricanteInversorFrequencia', 206),
+    ('T156', 1, 'Fabricante Válvula Expansão', 'sFabricanteValvulaExpansao', 207),
     ('T264', 2, 'Iluminação — Tipo Ambiente', 'c2_tipo_ambiente_lumino_id', 184),
     ('T265', 2, 'Iluminação — Modelo Luminária', 'c2_modelo_luminaria_texto', 185),
     ('T266', 2, 'Iluminação — Potência/Luminária (W)', 'c2_potencia_luminaria_texto', 192),

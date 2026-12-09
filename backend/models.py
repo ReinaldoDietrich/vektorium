@@ -142,6 +142,7 @@ class SistemaRefrigeracao(Base):
     # via campo Modelo do Catálogo Comercial (Tela D). Opcional (aprovado 2026-08-08).
     modelo_controlador_linhas = Column(String)
     modelo_controlador_equipamentos = Column(String)  # idem, ramo 1.3.n.m (Automação Equipamentos)
+    fabricante_valvula_expansao = Column(String)  # SE-228: nó-filho do sExp — fabricante da válvula de expansão
     linha_valvula_expansao = Column(String)  # SE-214: nó da árvore — linha/família da válvula (filho do fabricante)
     fabricante_softstarter = Column(String)  # SE-228: nó-filho de 4.1.3.3 — fabricante do softstarter
     modelo_softstarter = Column(String)  # SE-214: nó da árvore — modelo (filho do fabricante_softstarter)
