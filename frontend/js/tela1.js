@@ -899,12 +899,12 @@ async function t1_carregarFabricantesValvula(tipo, selecionado, preservarLegado)
 async function t1_editarSistema(id) {
   const s = state.sistemas.find(x => x.id === id);
   document.getElementById('sNome').value = s.nome || '';
-  t1_carregarFabricantesValvula(s.tipo_expansao, s.fabricante_valvula, true);   // An.04: lista vem da Tabela de Válvulas
   document.getElementById('sTempEvap').value = s.temp_evaporacao ?? '';
   t1_atualizarClassificacaoSistema();
   await t1_carregarArvoreIds();   // busca a árvore de novo — pega nós cadastrados na mesma sessão, sem precisar recarregar o app
-  t1_popularCamposArvoreFixos(s);
   await atualizarCamposPorArvore();
+  await t1_carregarFabricantesValvula(s.tipo_expansao, s.fabricante_valvula, true);   // An.04: APÓS atualizarCamposPorArvore para não ser sobrescrito
+  t1_popularCamposArvoreFixos(s);
   document.getElementById('sFabricanteSoftstarter').value = s.fabricante_softstarter || '';
   document.getElementById('sFabricanteInversorFrequencia').value = s.fabricante_inversor_frequencia || '';
   document.getElementById('sTempAposCondensador').value = s.temp_apos_condensador ?? '';
