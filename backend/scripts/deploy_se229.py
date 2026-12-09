@@ -11,15 +11,23 @@ SRC = r"B:\Documentos Programas\App Carga Térmica"
 DST = r"C:\Program Files\Vektorium\resources"
 
 arquivos = [
-    "backend/models.py",
-    "backend/routers/rack_paralelo.py",
-    "backend/routers/compilacao_geral.py",
-    "backend/routers/compilacao.py",
+    "backend/composicao_preco.py",
     "backend/consumo/calculo_consumo.py",
+    "backend/id_comercial.py",
+    "backend/models.py",
+    "backend/proposta/gerador.py",
+    "backend/routers/catalogos.py",
+    "backend/routers/compilacao.py",
+    "backend/routers/compilacao_geral.py",
+    "backend/routers/composicao_preco.py",
+    "backend/routers/rack_paralelo.py",
     "backend/scripts/migrar_campos_sistema.py",
+    "backend/seed.py",
     "frontend/index.html",
+    "frontend/js/main.js",
     "frontend/js/tela1.js",
     "frontend/js/tela11.js",
+    "frontend/js/tela17.js",
 ]
 
 # --- PASSO 1: Copiar arquivos ---
