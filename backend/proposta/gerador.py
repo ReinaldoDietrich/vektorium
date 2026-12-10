@@ -824,17 +824,19 @@ def _zerar_espacamentos(doc):
 
 
 def _zerar_espacamentos_tabelas(doc):
-    for t in doc.tables:
-        for row in t.rows:
-            for cell in row.cells:
-                for p in cell.paragraphs:
-                    pPr = p._p.get_or_add_pPr()
-                    sp = pPr.find(qn("w:spacing"))
-                    if sp is None:
-                        sp = OxmlElement("w:spacing")
-                        pPr.append(sp)
-                    sp.set(qn("w:before"), "0")
-                    sp.set(qn("w:after"), "0")
+    for tbl in doc.element.body.iter(qn("w:tbl")):
+        for tc in tbl.iter(qn("w:tc")):
+            for p_el in tc.findall(qn("w:p")):
+                pPr = p_el.find(qn("w:pPr"))
+                if pPr is None:
+                    pPr = OxmlElement("w:pPr")
+                    p_el.insert(0, pPr)
+                sp = pPr.find(qn("w:spacing"))
+                if sp is None:
+                    sp = OxmlElement("w:spacing")
+                    pPr.append(sp)
+                sp.set(qn("w:before"), "0")
+                sp.set(qn("w:after"), "0")
 
 
 def _keeplines_titulos(doc, titulo_numid):
