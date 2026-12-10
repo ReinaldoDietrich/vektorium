@@ -385,11 +385,12 @@ _RECUO_BULLET_HANGING = 357
 
 def _indentar_descricoes(doc, bullet_numid=None, titulo_numid=None):
     """Paragrafação por NÍVEL: cada texto de descrição recua conforme o nível do título a que
-    pertence. Corrige indentações existentes (do template) para os valores padrão.
-    Converte itens de LIMITAÇÕES em bullets com numId próprio."""
+    pertence. Na seção GARANTIA, corrige indentações do template para os valores padrão e converte
+    itens de LIMITAÇÕES em bullets. Fora da GARANTIA, preserva indentações existentes."""
     nivel = 0
     comecou = False
     secao = ""
+    in_garantia = False
     titulo_nid = str(titulo_numid) if titulo_numid else None
     for p in doc.paragraphs:
         pPr = p._p.find(qn("w:pPr"))
@@ -408,6 +409,7 @@ def _indentar_descricoes(doc, bullet_numid=None, titulo_numid=None):
             nivel = ilvl if ilvl is not None else 0
             comecou = True
             secao = _norm(p.text)
+            in_garantia = secao in _TITULOS_GARANTIA
             continue
         if not comecou:
             continue
@@ -416,24 +418,38 @@ def _indentar_descricoes(doc, bullet_numid=None, titulo_numid=None):
         txt = p.text.strip()
         if not txt:
             continue
-        if "List Paragraph" in estilo or nid_val:
-            recuo = _RECUO_BULLET_LEFT.get(nivel, 840 + nivel * 480)
-            pPr_el = p._p.get_or_add_pPr()
-            ind = pPr_el.find(qn("w:ind"))
-            if ind is None:
-                ind = OxmlElement("w:ind"); pPr_el.append(ind)
-            ind.set(qn("w:left"), str(recuo))
-            ind.set(qn("w:hanging"), str(_RECUO_BULLET_HANGING))
-            continue
-        if estilo == "Normal":
-            if secao == "LIMITACOES" and bullet_numid and "não é responsável" not in txt.lower():
-                p.style = doc.styles["List Paragraph"]
-                aplicar_numeracao(p, bullet_numid, 0)
+        if in_garantia:
+            if ("List Paragraph" in estilo or nid_val) and nid_val != titulo_nid:
+                recuo = _RECUO_BULLET_LEFT.get(nivel, 840 + nivel * 480)
+                pPr_el = p._p.get_or_add_pPr()
+                ind = pPr_el.find(qn("w:ind"))
+                if ind is None:
+                    ind = OxmlElement("w:ind"); pPr_el.append(ind)
+                ind.set(qn("w:left"), str(recuo))
+                ind.set(qn("w:hanging"), str(_RECUO_BULLET_HANGING))
+                continue
+            if estilo == "Normal":
+                if secao == "LIMITACOES" and bullet_numid and \
+                        "não é responsável" not in txt.lower():
+                    p.style = doc.styles["List Paragraph"]
+                    aplicar_numeracao(p, bullet_numid, 0)
+                    pPr_el = p._p.get_or_add_pPr()
+                    ind = pPr_el.find(qn("w:ind"))
+                    if ind is not None:
+                        pPr_el.remove(ind)
+                    continue
+                recuo = _RECUO_TEXTO.get(nivel, 420 + nivel * 289)
                 pPr_el = p._p.get_or_add_pPr()
                 ind = pPr_el.find(qn("w:ind"))
                 if ind is not None:
                     pPr_el.remove(ind)
+                p.paragraph_format.left_indent = Twips(recuo)
+                if pPr_el.find(qn("w:keepLines")) is None:
+                    pPr_el.append(OxmlElement("w:keepLines"))
                 continue
+        if "List Paragraph" in estilo or estilo.lower().startswith("heading"):
+            continue
+        if estilo == "Normal" and txt:
             bullet_match = None
             for marker in ("•", "–", "—", "-"):
                 if txt.startswith(marker):
@@ -450,14 +466,14 @@ def _indentar_descricoes(doc, bullet_numid=None, titulo_numid=None):
                     pass
                 p.paragraph_format.left_indent = Twips(_RECUO_BULLET_LEFT.get(nivel, 840 + nivel * 480))
                 continue
-            recuo = _RECUO_TEXTO.get(nivel, 420 + nivel * 289)
-            pPr_el = p._p.get_or_add_pPr()
-            ind = pPr_el.find(qn("w:ind"))
-            if ind is not None:
-                pPr_el.remove(ind)
-            p.paragraph_format.left_indent = Twips(recuo)
-            if pPr_el.find(qn("w:keepLines")) is None:
-                pPr_el.append(OxmlElement("w:keepLines"))
+            pPr_el = p._p.find(qn("w:pPr"))
+            ind_existente = pPr_el.find(qn("w:ind")) if pPr_el is not None else None
+            if ind_existente is not None:
+                continue
+            p.paragraph_format.left_indent = Twips(420 + nivel * 480)
+            pPr_k = p._p.get_or_add_pPr()
+            if pPr_k.find(qn("w:keepLines")) is None:
+                pPr_k.append(OxmlElement("w:keepLines"))
 
 
 def criar_numeracao(doc):
