@@ -353,111 +353,32 @@ def _cor_subtitulo(doc):
     return RGBColor(0x2E, 0x74, 0xB5)   # azul padrão de subtítulo (fallback)
 
 
-def _criar_bullet_numid(doc):
-    """Cria uma definição de numeração bullet (•) para uso em seções como LIMITAÇÕES."""
-    numbering = doc.part.numbering_part.element
-    aid = max([int(x.get(qn("w:abstractNumId"))) for x in numbering.findall(qn("w:abstractNum"))], default=0) + 1
-    nid = max([int(x.get(qn("w:numId"))) for x in numbering.findall(qn("w:num"))], default=0) + 1
-    abstract = OxmlElement("w:abstractNum"); abstract.set(qn("w:abstractNumId"), str(aid))
-    multi = OxmlElement("w:multiLevelType"); multi.set(qn("w:val"), "hybridMultilevel"); abstract.append(multi)
-    lvl = OxmlElement("w:lvl"); lvl.set(qn("w:ilvl"), "0"); lvl.set(qn("w:tplc"), "04160001")
-    s = OxmlElement("w:start"); s.set(qn("w:val"), "1"); lvl.append(s)
-    nf = OxmlElement("w:numFmt"); nf.set(qn("w:val"), "bullet"); lvl.append(nf)
-    lt = OxmlElement("w:lvlText"); lt.set(qn("w:val"), ""); lvl.append(lt)
-    jc = OxmlElement("w:lvlJc"); jc.set(qn("w:val"), "left"); lvl.append(jc)
-    pPr = OxmlElement("w:pPr"); ind = OxmlElement("w:ind")
-    ind.set(qn("w:left"), "1429"); ind.set(qn("w:hanging"), "360"); pPr.append(ind); lvl.append(pPr)
-    rPr = OxmlElement("w:rPr"); rf = OxmlElement("w:rFonts")
-    rf.set(qn("w:ascii"), "Symbol"); rf.set(qn("w:hAnsi"), "Symbol"); rf.set(qn("w:hint"), "default")
-    rPr.append(rf); lvl.append(rPr)
-    abstract.append(lvl)
-    numbering.append(abstract)
-    num = OxmlElement("w:num"); num.set(qn("w:numId"), str(nid))
-    ani = OxmlElement("w:abstractNumId"); ani.set(qn("w:val"), str(aid)); num.append(ani)
-    numbering.append(num)
-    return nid
-
-
-_RECUO_TEXTO = {0: 420, 1: 709, 2: 998}
-_RECUO_BULLET_LEFT = {0: 840, 1: 1423, 2: 1780}
-_RECUO_BULLET_HANGING = 357
-
-
-def _indentar_descricoes(doc, bullet_numid=None, titulo_numid=None):
+def _indentar_descricoes(doc):
     """Paragrafação por NÍVEL: cada texto de descrição recua conforme o nível do título a que
-    pertence. Na seção GARANTIA, corrige indentações do template para os valores padrão e converte
-    itens de LIMITAÇÕES em bullets. Fora da GARANTIA, preserva indentações existentes."""
+    pertence (o texto 'volta um nível' quando está fora). Não mexe em tabelas, listas do template,
+    nem na capa (antes do 1º título numerado)."""
     nivel = 0
     comecou = False
-    secao = ""
-    in_garantia = False
-    titulo_nid = str(titulo_numid) if titulo_numid else None
     for p in doc.paragraphs:
         pPr = p._p.find(qn("w:pPr"))
         ilvl = None
-        nid_val = None
         if pPr is not None:
             numPr = pPr.find(qn("w:numPr"))
             if numPr is not None:
                 el = numPr.find(qn("w:ilvl"))
                 if el is not None:
                     ilvl = int(el.get(qn("w:val")))
-                nid_el = numPr.find(qn("w:numId"))
-                nid_val = nid_el.get(qn("w:val")) if nid_el is not None else None
         estilo = (p.style.name or "") if p.style is not None else ""
-        if nid_val and titulo_nid and nid_val == titulo_nid:
-            nivel = ilvl if ilvl is not None else 0
+        if ilvl is not None:                 # título numerado -> define o nível corrente
+            nivel = ilvl
             comecou = True
-            secao = _norm(p.text)
-            in_garantia = secao in _TITULOS_GARANTIA
             continue
-        if not comecou:
+        if not comecou:                      # ainda na capa -> não indenta
             continue
-        if estilo.lower().startswith("heading"):
-            continue
-        txt = p.text.strip()
-        if not txt:
-            continue
-        if in_garantia:
-            if ("List Paragraph" in estilo or nid_val) and nid_val != titulo_nid:
-                recuo = _RECUO_BULLET_LEFT.get(nivel, 840 + nivel * 480)
-                pPr_el = p._p.get_or_add_pPr()
-                ind = pPr_el.find(qn("w:ind"))
-                if ind is None:
-                    ind = OxmlElement("w:ind"); pPr_el.append(ind)
-                ind.set(qn("w:left"), str(recuo))
-                ind.set(qn("w:hanging"), str(_RECUO_BULLET_HANGING))
-                sp = pPr_el.find(qn("w:spacing"))
-                if sp is None:
-                    sp = OxmlElement("w:spacing"); pPr_el.append(sp)
-                sp.set(qn("w:line"), "240"); sp.set(qn("w:lineRule"), "auto")
-                continue
-            if estilo == "Normal":
-                if secao == "LIMITACOES" and bullet_numid and \
-                        "não é responsável" not in txt.lower():
-                    p.style = doc.styles["List Paragraph"]
-                    aplicar_numeracao(p, bullet_numid, 0)
-                    pPr_el = p._p.get_or_add_pPr()
-                    ind = pPr_el.find(qn("w:ind"))
-                    if ind is not None:
-                        pPr_el.remove(ind)
-                    sp = pPr_el.find(qn("w:spacing"))
-                    if sp is None:
-                        sp = OxmlElement("w:spacing"); pPr_el.append(sp)
-                    sp.set(qn("w:line"), "240"); sp.set(qn("w:lineRule"), "auto")
-                    continue
-                recuo = _RECUO_TEXTO.get(nivel, 420 + nivel * 289)
-                pPr_el = p._p.get_or_add_pPr()
-                ind = pPr_el.find(qn("w:ind"))
-                if ind is not None:
-                    pPr_el.remove(ind)
-                p.paragraph_format.left_indent = Twips(recuo)
-                if pPr_el.find(qn("w:keepLines")) is None:
-                    pPr_el.append(OxmlElement("w:keepLines"))
-                continue
         if "List Paragraph" in estilo or estilo.lower().startswith("heading"):
-            continue
-        if estilo == "Normal" and txt:
+            continue                         # títulos não numerados / itens de lista: não mexe
+        txt = p.text.strip()
+        if txt and estilo == "Normal":
             bullet_match = None
             for marker in ("•", "–", "—", "-"):
                 if txt.startswith(marker):
@@ -472,7 +393,7 @@ def _indentar_descricoes(doc, bullet_numid=None, titulo_numid=None):
                     p.style = doc.styles["List Bullet"]
                 except KeyError:
                     pass
-                p.paragraph_format.left_indent = Twips(_RECUO_BULLET_LEFT.get(nivel, 840 + nivel * 480))
+                p.paragraph_format.left_indent = Twips(840 + nivel * 480)
                 continue
             pPr_el = p._p.find(qn("w:pPr"))
             ind_existente = pPr_el.find(qn("w:ind")) if pPr_el is not None else None
@@ -895,27 +816,11 @@ def _aplicar_papel_carta(doc, caminho):
 
 # ------------------------------------------------ pós-processamento SE-234
 def _zerar_espacamentos(doc):
-    """Zera space_after em parágrafos do corpo e em células de tabela."""
+    """Remove espaçamentos extras (space_before/space_after) de todos os parágrafos do documento.
+    Preserva linhas vazias existentes (separadores visuais)."""
     for p in doc.paragraphs:
-        pPr = p._p.find(qn("w:pPr"))
-        if pPr is None:
-            pPr = p._p.get_or_add_pPr()
-        sp = pPr.find(qn("w:spacing"))
-        if sp is None:
-            sp = OxmlElement("w:spacing"); pPr.append(sp)
-        sp.set(qn("w:after"), "0")
-        if qn("w:before") in sp.attrib:
-            del sp.attrib[qn("w:before")]
-    for t in doc.tables:
-        for row in t.rows:
-            for cell in row.cells:
-                for p in cell.paragraphs:
-                    pPr = p._p.get_or_add_pPr()
-                    sp = pPr.find(qn("w:spacing"))
-                    if sp is None:
-                        sp = OxmlElement("w:spacing"); pPr.append(sp)
-                    sp.set(qn("w:before"), "0")
-                    sp.set(qn("w:after"), "0")
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.space_after = Pt(0)
 
 
 def _inserir_data_assinatura(doc, campos):
@@ -945,7 +850,7 @@ def _inserir_data_assinatura(doc, campos):
         novos.append(ep)
     pd = OxmlElement("w:p")
     pPr = OxmlElement("w:pPr")
-    jc = OxmlElement("w:jc"); jc.set(qn("w:val"), "right"); pPr.append(jc)
+    jc = OxmlElement("w:jc"); jc.set(qn("w:val"), "center"); pPr.append(jc)
     pd.append(pPr)
     r = OxmlElement("w:r")
     rPr = OxmlElement("w:rPr")
@@ -1098,12 +1003,11 @@ def gerar(db, projeto_id, opcoes=None):
         _remover_secao_garantia(doc)
     cor_sub = _cor_subtitulo(doc)          # cor padrão dos subtítulos (para unificar)
     num_id = criar_numeracao(doc)          # numeração multinível compartilhada
-    bullet_numid = _criar_bullet_numid(doc)  # SE-237: numId bullet para LIMITAÇÕES
     _numerar_titulos(doc, num_id)          # títulos de seção (1 / 1.a) com recuo por nível
     _forcar_pagina_nova(doc)               # GARANTIA e LAYOUT sempre em página nova (item 5/6)
     formatar_escopo(doc, num_id, cor_sub)  # escopo + títulos de equip./detalhe (x.y.i) na cor padrão
-    _indentar_descricoes(doc, bullet_numid, titulo_numid=num_id)  # SE-237: paragrafação com recuos corrigidos
-    _zerar_espacamentos(doc)               # SE-234/237: espaçamentos + cells de tabela
+    _indentar_descricoes(doc)              # paragrafação: texto acompanha o recuo do nível
+    _zerar_espacamentos(doc)               # SE-234 item 1: remove espaçamentos extras
     _formatar_prazos_entrega(doc)          # SE-234 item 8: bullets nos prazos de entrega
     _inserir_data_assinatura(doc, campos)  # SE-234 item 4: data entre agradecimento e assinatura
     if campos.get("papel_carta_path"):
