@@ -383,16 +383,18 @@ _RECUO_BULLET_LEFT = {0: 840, 1: 1423, 2: 1780}
 _RECUO_BULLET_HANGING = 357
 
 
-def _indentar_descricoes(doc, bullet_numid=None):
+def _indentar_descricoes(doc, bullet_numid=None, titulo_numid=None):
     """Paragrafação por NÍVEL: cada texto de descrição recua conforme o nível do título a que
     pertence. Corrige indentações existentes (do template) para os valores padrão.
     Converte itens de LIMITAÇÕES em bullets com numId próprio."""
     nivel = 0
     comecou = False
     secao = ""
+    titulo_nid = str(titulo_numid) if titulo_numid else None
     for p in doc.paragraphs:
         pPr = p._p.find(qn("w:pPr"))
         ilvl = None
+        nid_val = None
         if pPr is not None:
             numPr = pPr.find(qn("w:numPr"))
             if numPr is not None:
@@ -401,12 +403,12 @@ def _indentar_descricoes(doc, bullet_numid=None):
                     ilvl = int(el.get(qn("w:val")))
                 nid_el = numPr.find(qn("w:numId"))
                 nid_val = nid_el.get(qn("w:val")) if nid_el is not None else None
-                if ilvl is not None and nid_val and nid_val != "0":
-                    nivel = ilvl
-                    comecou = True
-                    secao = _norm(p.text)
-                    continue
         estilo = (p.style.name or "") if p.style is not None else ""
+        if nid_val and titulo_nid and nid_val == titulo_nid:
+            nivel = ilvl if ilvl is not None else 0
+            comecou = True
+            secao = _norm(p.text)
+            continue
         if not comecou:
             continue
         if estilo.lower().startswith("heading"):
@@ -414,7 +416,7 @@ def _indentar_descricoes(doc, bullet_numid=None):
         txt = p.text.strip()
         if not txt:
             continue
-        if "List Paragraph" in estilo:
+        if "List Paragraph" in estilo or nid_val:
             recuo = _RECUO_BULLET_LEFT.get(nivel, 840 + nivel * 480)
             pPr_el = p._p.get_or_add_pPr()
             ind = pPr_el.find(qn("w:ind"))
@@ -1096,7 +1098,7 @@ def gerar(db, projeto_id, opcoes=None):
     _numerar_titulos(doc, num_id)          # títulos de seção (1 / 1.a) com recuo por nível
     _forcar_pagina_nova(doc)               # GARANTIA e LAYOUT sempre em página nova (item 5/6)
     formatar_escopo(doc, num_id, cor_sub)  # escopo + títulos de equip./detalhe (x.y.i) na cor padrão
-    _indentar_descricoes(doc, bullet_numid)  # SE-237: paragrafação com recuos corrigidos
+    _indentar_descricoes(doc, bullet_numid, titulo_numid=num_id)  # SE-237: paragrafação com recuos corrigidos
     _zerar_espacamentos(doc)               # SE-234/237: espaçamentos + cells de tabela
     _formatar_prazos_entrega(doc)          # SE-234 item 8: bullets nos prazos de entrega
     _inserir_data_assinatura(doc, campos)  # SE-234 item 4: data entre agradecimento e assinatura
