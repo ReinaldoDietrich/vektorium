@@ -307,6 +307,33 @@ class WorkspaceManager:
         except Exception as e:
             return {"ok": False, "erro": f"Erro ao importar dados do .vek: {e}"}
 
+        if len(projeto_ids) > 1:
+            from .utils import nome_vek_projeto
+            with Session(engine) as db2:
+                for pid in projeto_ids:
+                    proj = db2.get(m.Projeto, pid)
+                    if not proj:
+                        continue
+                    pasta = proj.pasta_salvamento or os.path.dirname(os.path.abspath(path_vek))
+                    ind_path = str(Path(pasta) / nome_vek_projeto(proj))
+                    ind_norm = self._norm(ind_path)
+                    if ind_norm == norm:
+                        continue
+                    vek_ind = {
+                        "vek_version": 1,
+                        "codigo_base": proj.codigo_base or "",
+                        "criado_em": datetime.now(timezone.utc).isoformat(),
+                        "atualizado_em": datetime.now(timezone.utc).isoformat(),
+                        "projetos": [_serializar_para_vek(db2, proj)],
+                    }
+                    os.makedirs(os.path.dirname(os.path.abspath(ind_path)), exist_ok=True)
+                    with open(ind_path, "w", encoding="utf-8") as f:
+                        json.dump(vek_ind, f, default=str, ensure_ascii=False, indent=2)
+                    ind_entry = WorkspaceEntry(ind_path, [pid], proj.codigo_base or "")
+                    self._abertos[ind_norm] = ind_entry
+                    self._criar_lock(ind_path)
+            return {"ok": True, "projeto_ids": list(projeto_ids), "codigo_base": codigo_base}
+
         self._criar_lock(path_vek)
         entry = WorkspaceEntry(path_vek, projeto_ids, codigo_base)
         self._abertos[norm] = entry
