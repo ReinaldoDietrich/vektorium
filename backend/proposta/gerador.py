@@ -427,6 +427,10 @@ def _indentar_descricoes(doc, bullet_numid=None, titulo_numid=None):
                     ind = OxmlElement("w:ind"); pPr_el.append(ind)
                 ind.set(qn("w:left"), str(recuo))
                 ind.set(qn("w:hanging"), str(_RECUO_BULLET_HANGING))
+                sp = pPr_el.find(qn("w:spacing"))
+                if sp is None:
+                    sp = OxmlElement("w:spacing"); pPr_el.append(sp)
+                sp.set(qn("w:line"), "240"); sp.set(qn("w:lineRule"), "auto")
                 continue
             if estilo == "Normal":
                 if secao == "LIMITACOES" and bullet_numid and \
@@ -437,6 +441,10 @@ def _indentar_descricoes(doc, bullet_numid=None, titulo_numid=None):
                     ind = pPr_el.find(qn("w:ind"))
                     if ind is not None:
                         pPr_el.remove(ind)
+                    sp = pPr_el.find(qn("w:spacing"))
+                    if sp is None:
+                        sp = OxmlElement("w:spacing"); pPr_el.append(sp)
+                    sp.set(qn("w:line"), "240"); sp.set(qn("w:lineRule"), "auto")
                     continue
                 recuo = _RECUO_TEXTO.get(nivel, 420 + nivel * 289)
                 pPr_el = p._p.get_or_add_pPr()
@@ -887,8 +895,7 @@ def _aplicar_papel_carta(doc, caminho):
 
 # ------------------------------------------------ pós-processamento SE-234
 def _zerar_espacamentos(doc):
-    """Zera space_after em parágrafos do corpo e em células de tabela.
-    Remove spacing redundante (line/lineRule) no nível do parágrafo em List Paragraph."""
+    """Zera space_after em parágrafos do corpo e em células de tabela."""
     for p in doc.paragraphs:
         pPr = p._p.find(qn("w:pPr"))
         if pPr is None:
@@ -899,14 +906,6 @@ def _zerar_espacamentos(doc):
         sp.set(qn("w:after"), "0")
         if qn("w:before") in sp.attrib:
             del sp.attrib[qn("w:before")]
-        estilo = (p.style.name or "") if p.style is not None else ""
-        if "List Paragraph" in estilo or "List Bullet" in estilo:
-            if qn("w:line") in sp.attrib:
-                del sp.attrib[qn("w:line")]
-            if qn("w:lineRule") in sp.attrib:
-                del sp.attrib[qn("w:lineRule")]
-            if len(sp.attrib) == 0:
-                pPr.remove(sp)
     for t in doc.tables:
         for row in t.rows:
             for cell in row.cells:
@@ -1097,17 +1096,6 @@ def gerar(db, projeto_id, opcoes=None):
     doc = Document(buf)
     if not liga("garantia"):
         _remover_secao_garantia(doc)
-    # SE-237: corrigir estilo List Paragraph — espaçamento simples (line=240)
-    for s in doc.styles.element:
-        _sn = s.find(qn("w:name"))
-        if _sn is not None and _sn.get(qn("w:val")) == "List Paragraph":
-            _spPr = s.find(qn("w:pPr"))
-            if _spPr is None:
-                _spPr = OxmlElement("w:pPr"); s.append(_spPr)
-            _ssp = _spPr.find(qn("w:spacing"))
-            if _ssp is None:
-                _ssp = OxmlElement("w:spacing"); _spPr.append(_ssp)
-            _ssp.set(qn("w:line"), "240"); _ssp.set(qn("w:lineRule"), "auto")
     cor_sub = _cor_subtitulo(doc)          # cor padrão dos subtítulos (para unificar)
     num_id = criar_numeracao(doc)          # numeração multinível compartilhada
     bullet_numid = _criar_bullet_numid(doc)  # SE-237: numId bullet para LIMITAÇÕES
