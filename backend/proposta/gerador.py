@@ -823,6 +823,248 @@ def _zerar_espacamentos(doc):
         p.paragraph_format.space_after = Pt(0)
 
 
+def _zerar_espacamentos_tabelas(doc):
+    for t in doc.tables:
+        for row in t.rows:
+            for cell in row.cells:
+                for p in cell.paragraphs:
+                    pPr = p._p.get_or_add_pPr()
+                    sp = pPr.find(qn("w:spacing"))
+                    if sp is None:
+                        sp = OxmlElement("w:spacing")
+                        pPr.append(sp)
+                    sp.set(qn("w:before"), "0")
+                    sp.set(qn("w:after"), "0")
+
+
+def _keeplines_titulos(doc, titulo_numid):
+    nid_str = str(titulo_numid)
+    for p in doc.paragraphs:
+        pPr = p._p.find(qn("w:pPr"))
+        if pPr is None:
+            continue
+        numPr = pPr.find(qn("w:numPr"))
+        if numPr is None:
+            continue
+        nid_el = numPr.find(qn("w:numId"))
+        if nid_el is None or nid_el.get(qn("w:val")) != nid_str:
+            continue
+        if pPr.find(qn("w:keepLines")) is None:
+            pPr.append(OxmlElement("w:keepLines"))
+        if pPr.find(qn("w:keepNext")) is None:
+            pPr.append(OxmlElement("w:keepNext"))
+
+
+def _criar_bullet_numid(doc, left=1129, hanging=420):
+    numbering = doc.part.numbering_part.element
+    aid = max((int(x.get(qn("w:abstractNumId")))
+               for x in numbering.findall(qn("w:abstractNum"))), default=0) + 1
+    nid = max((int(x.get(qn("w:numId")))
+               for x in numbering.findall(qn("w:num"))), default=0) + 1
+    abstract = OxmlElement("w:abstractNum")
+    abstract.set(qn("w:abstractNumId"), str(aid))
+    multi = OxmlElement("w:multiLevelType")
+    multi.set(qn("w:val"), "hybridMultilevel")
+    abstract.append(multi)
+    lvl = OxmlElement("w:lvl")
+    lvl.set(qn("w:ilvl"), "0")
+    start = OxmlElement("w:start"); start.set(qn("w:val"), "1"); lvl.append(start)
+    nf = OxmlElement("w:numFmt"); nf.set(qn("w:val"), "bullet"); lvl.append(nf)
+    lt = OxmlElement("w:lvlText"); lt.set(qn("w:val"), ""); lvl.append(lt)
+    lj = OxmlElement("w:lvlJc"); lj.set(qn("w:val"), "left"); lvl.append(lj)
+    ppPr = OxmlElement("w:pPr")
+    ind = OxmlElement("w:ind")
+    ind.set(qn("w:left"), str(left))
+    ind.set(qn("w:hanging"), str(hanging))
+    ppPr.append(ind)
+    lvl.append(ppPr)
+    rPr = OxmlElement("w:rPr")
+    rFonts = OxmlElement("w:rFonts")
+    rFonts.set(qn("w:ascii"), "Symbol")
+    rFonts.set(qn("w:hAnsi"), "Symbol")
+    rFonts.set(qn("w:hint"), "default")
+    rPr.append(rFonts)
+    lvl.append(rPr)
+    abstract.append(lvl)
+    first_num = numbering.find(qn("w:num"))
+    if first_num is not None:
+        numbering.insert(list(numbering).index(first_num), abstract)
+    else:
+        numbering.append(abstract)
+    num = OxmlElement("w:num")
+    num.set(qn("w:numId"), str(nid))
+    anid = OxmlElement("w:abstractNumId")
+    anid.set(qn("w:val"), str(aid))
+    num.append(anid)
+    numbering.append(num)
+    return nid
+
+
+def _corrigir_garantia(doc, titulo_numid):
+    nid_str = str(titulo_numid)
+    paragrafos = doc.paragraphs
+    inicio = None
+    for i, p in enumerate(paragrafos):
+        pPr = p._p.find(qn("w:pPr"))
+        if pPr is None:
+            continue
+        numPr = pPr.find(qn("w:numPr"))
+        if numPr is None:
+            continue
+        nid_el = numPr.find(qn("w:numId"))
+        ilvl_el = numPr.find(qn("w:ilvl"))
+        if (nid_el is not None and nid_el.get(qn("w:val")) == nid_str
+                and ilvl_el is not None and ilvl_el.get(qn("w:val")) == "0"
+                and "GARANTIA" in (p.text.strip().upper())):
+            inicio = i
+            break
+    if inicio is None:
+        return
+
+    fim = len(paragrafos)
+    for i in range(inicio + 1, len(paragrafos)):
+        p = paragrafos[i]
+        pPr = p._p.find(qn("w:pPr"))
+        if pPr is None:
+            continue
+        numPr = pPr.find(qn("w:numPr"))
+        if numPr is None:
+            continue
+        nid_el = numPr.find(qn("w:numId"))
+        ilvl_el = numPr.find(qn("w:ilvl"))
+        if (nid_el is not None and nid_el.get(qn("w:val")) == nid_str
+                and ilvl_el is not None and ilvl_el.get(qn("w:val")) == "0"):
+            fim = i
+            break
+
+    bullet_nid_resp = _criar_bullet_numid(doc, left=1129, hanging=420)
+
+    SECCOES = {
+        "RESPONSABILIDADES CONTRATADA": "resp_contratada",
+        "RESPONSABILIDADES CONTRATANTE": "resp_contratante",
+        "LIMITACOES": "limitacoes",
+        "LIMITAÇÕES": "limitacoes",
+        "INVALIDACAO DA GARANTIA": "invalidacao",
+        "INVALIDAÇÃO DA GARANTIA": "invalidacao",
+        "REPOSICAO EM GARANTIA": "reposicao",
+        "REPOSIÇÃO EM GARANTIA": "reposicao",
+        "OBSERVACAO IMPORTANTE": "observacao",
+        "OBSERVAÇÃO IMPORTANTE": "observacao",
+    }
+
+    secao_atual = "garantia_corpo"
+    corpo_count = 0
+    remover = []
+
+    for i in range(inicio + 1, fim):
+        p = paragrafos[i]
+        pPr = p._p.find(qn("w:pPr"))
+        estilo = (p.style.name or "") if p.style else ""
+
+        numPr = pPr.find(qn("w:numPr")) if pPr is not None else None
+        if numPr is not None:
+            nid_el = numPr.find(qn("w:numId"))
+            ilvl_el = numPr.find(qn("w:ilvl"))
+            is_subtitulo = (nid_el is not None and nid_el.get(qn("w:val")) == nid_str
+                            and ilvl_el is not None and ilvl_el.get(qn("w:val")) == "1")
+            if is_subtitulo:
+                txt_upper = p.text.strip().upper()
+                for chave, cod in SECCOES.items():
+                    if chave in txt_upper:
+                        secao_atual = cod
+                        corpo_count = 0
+                        break
+                continue
+
+        txt = p.text.strip()
+
+        if secao_atual == "garantia_corpo":
+            if txt and estilo == "Normal":
+                _set_ind(p, left=420)
+                if corpo_count == 0:
+                    _set_ind(p, left=420, firstLine=60)
+                corpo_count += 1
+
+        elif secao_atual == "resp_contratada":
+            if txt and estilo == "Normal":
+                p.style = doc.styles["List Paragraph"]
+                _set_numPr(p, bullet_nid_resp, 0)
+                _set_ind(p, left=1129, hanging=420)
+                _remove_sp(p)
+
+        elif secao_atual == "resp_contratante":
+            if txt and estilo == "Normal":
+                _set_ind(p, left=900)
+            elif "List Paragraph" in estilo and numPr is not None:
+                pass
+
+        elif secao_atual == "limitacoes":
+            if txt and estilo == "Normal":
+                _set_ind(p, left=900)
+            elif "List Paragraph" in estilo and numPr is not None:
+                _set_ind(p, left=448, hanging=420)
+
+        elif secao_atual == "invalidacao":
+            if "List Paragraph" in estilo:
+                if not txt:
+                    remover.append(p._p)
+                    continue
+                _set_ind(p, left=1129, hanging=420)
+
+        elif secao_atual == "reposicao":
+            if txt and estilo == "Normal":
+                _set_ind(p, left=900)
+
+        elif secao_atual == "observacao":
+            if txt and estilo == "Normal":
+                _set_ind(p, left=900)
+
+    for el in remover:
+        el.getparent().remove(el)
+
+
+def _set_ind(p, left=None, hanging=None, firstLine=None):
+    pPr = p._p.get_or_add_pPr()
+    ind = pPr.find(qn("w:ind"))
+    if ind is None:
+        ind = OxmlElement("w:ind")
+        pPr.append(ind)
+    for attr in ("w:left", "w:hanging", "w:firstLine"):
+        existing = ind.get(qn(attr))
+        if existing is not None:
+            del ind.attrib[qn(attr)]
+    if left is not None:
+        ind.set(qn("w:left"), str(left))
+    if hanging is not None:
+        ind.set(qn("w:hanging"), str(hanging))
+    if firstLine is not None:
+        ind.set(qn("w:firstLine"), str(firstLine))
+
+
+def _set_numPr(p, numid, ilvl):
+    pPr = p._p.get_or_add_pPr()
+    old = pPr.find(qn("w:numPr"))
+    if old is not None:
+        pPr.remove(old)
+    numPr = OxmlElement("w:numPr")
+    ilvl_el = OxmlElement("w:ilvl")
+    ilvl_el.set(qn("w:val"), str(ilvl))
+    numPr.append(ilvl_el)
+    nid_el = OxmlElement("w:numId")
+    nid_el.set(qn("w:val"), str(numid))
+    numPr.append(nid_el)
+    pPr.insert(0, numPr)
+
+
+def _remove_sp(p):
+    pPr = p._p.find(qn("w:pPr"))
+    if pPr is None:
+        return
+    sp = pPr.find(qn("w:spacing"))
+    if sp is not None:
+        pPr.remove(sp)
+
+
 def _inserir_data_assinatura(doc, campos):
     """Insere 'Cidade, dia de mês de ano' entre o agradecimento e a assinatura do vendedor,
     com 5 linhas vazias antes e 5 depois."""
@@ -1008,6 +1250,9 @@ def gerar(db, projeto_id, opcoes=None):
     formatar_escopo(doc, num_id, cor_sub)  # escopo + títulos de equip./detalhe (x.y.i) na cor padrão
     _indentar_descricoes(doc)              # paragrafação: texto acompanha o recuo do nível
     _zerar_espacamentos(doc)               # SE-234 item 1: remove espaçamentos extras
+    _zerar_espacamentos_tabelas(doc)       # SE-237: sp=0 em todas as células de tabela
+    _keeplines_titulos(doc, num_id)        # SE-237: keepLines+keepNext em todos os títulos
+    _corrigir_garantia(doc, num_id)        # SE-237: formatação GARANTIA conforme CORRETO
     _formatar_prazos_entrega(doc)          # SE-234 item 8: bullets nos prazos de entrega
     _inserir_data_assinatura(doc, campos)  # SE-234 item 4: data entre agradecimento e assinatura
     if campos.get("papel_carta_path"):
