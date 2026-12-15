@@ -526,8 +526,14 @@ def _montar_compilacao_geral(db: Session, projeto_id: int):
 
 @router.get("/compilacao-geral")
 def compilacao_geral(projeto_id: int, db: Session = Depends(get_db)):
-    _projeto, dados = _montar_compilacao_geral(db, projeto_id)
-    return dados
+    try:
+        _projeto, dados = _montar_compilacao_geral(db, projeto_id)
+        return dados
+    except HTTPException:
+        raise
+    except Exception:
+        import traceback
+        raise HTTPException(500, traceback.format_exc())
 
 
 @router.get("/compilacao-geral/exportar/excel")
