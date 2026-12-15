@@ -637,6 +637,11 @@ def atualizar_posicao(rack_id: int, posicao: int, payload: dict = Body(...), db:
         for k in _CAMPOS_MANUAL_POSICAO:
             if k in payload:
                 setattr(c, k, payload[k])
+        if posicao == 2:
+            for irmao in c.rack.compressores:
+                if irmao.posicao >= 3:
+                    for k in _CAMPOS_MANUAL_POSICAO:
+                        setattr(irmao, k, getattr(c, k))
     db.commit()
     return {"ok": True}
 

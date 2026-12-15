@@ -279,7 +279,7 @@ async function t11_salvar() {
   }
   await api.put(`/api/rack-paralelo/${t11_rackAtual.id}`, payload);
   await t11_recarregarRacks(true);
-  alert('Informações do Rack salvas.');
+  avisoToast('Informações do Rack salvas.');
 }
 
 function t11_renderMateriais(materiais) {
@@ -372,9 +372,18 @@ async function t11_carregarCompressores() {
       const pct = p.percentual || 0;
       return { ...p, capacidade_minima_kcal_h: demandaTotal * pct / 100 };
     });
-    posEl.innerHTML = posicoesComMinimo.map(p => t11_htmlPosicaoCompressorOutros(p)).join('');
+    const pos2 = posicoesComMinimo.find(p => p.posicao === 2);
+    const posicoesRender = posicoesComMinimo.map(p => {
+      if (p.posicao >= 3 && pos2) {
+        const copia = { ...pos2, posicao: p.posicao, percentual: p.percentual, capacidade_minima_kcal_h: p.capacidade_minima_kcal_h };
+        return { dados: copia, editavel: false };
+      }
+      return { dados: p, editavel: true };
+    });
+    posEl.innerHTML = posicoesRender.map(r => t11_htmlPosicaoCompressorOutros(r.dados, r.editavel)).join('');
     posEl.querySelectorAll('.t11-pos-outros').forEach(card => {
       const pos = parseInt(card.dataset.posicao);
+      if (pos >= 3) return;
       card.querySelectorAll('input:not([disabled])').forEach(inp => {
         inp.addEventListener('change', () => t11_comp_salvarPosicaoOutros(pos));
       });
@@ -466,7 +475,9 @@ function t11_htmlPosicaoCompressor(p) {
   </div>`;
 }
 
-function t11_htmlPosicaoCompressorOutros(p) {
+function t11_htmlPosicaoCompressorOutros(p, editavel) {
+  const dis = editavel ? '' : ' disabled';
+  const tagRO = editavel ? '' : ' <span class="readonly-tag">= Posição 2</span>';
   const pctField = p.posicao === 1
     ? `<input type="text" id="t11_comp_pct_${p.posicao}" value="${p.percentual ?? ''}" data-id-campo="T611" style="width:100%;">`
     : `<input type="text" value="${p.percentual ?? ''}" disabled style="width:100%;">`;
@@ -476,21 +487,21 @@ function t11_htmlPosicaoCompressorOutros(p) {
       <div style="min-width:70px;"><label class="lbl">Posição</label><input type="text" value="${p.posicao}${p.posicao === 1 ? ' (master)' : ''}" disabled style="width:100%;"></div>
       <div style="min-width:90px;"><label class="lbl">% Sistema</label>${pctField}</div>
       <div style="min-width:110px;"><label class="lbl">Mín. (kcal/h)</label><input type="text" value="${minKcal}" disabled style="width:100%;"></div>
-      <div style="min-width:220px;flex:1;"><label class="lbl">Modelo</label><input type="text" class="t11o-modelo" value="${p.modelo ?? ''}" data-id-campo="T612" style="width:100%;"></div>
+      <div style="min-width:220px;flex:1;"><label class="lbl">Modelo${tagRO}</label><input type="text" class="t11o-modelo" value="${p.modelo ?? ''}" data-id-campo="T612"${dis} style="width:100%;"></div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:8px;">
-      <div><label class="lbl">Capac. unit. (kcal/h)</label><input type="text" class="t11o-capacidade_kcal_h" value="${p.capacidade_kcal_h != null ? fmtNum(p.capacidade_kcal_h, 1) : ''}" data-id-campo="T613" style="width:100%;"></div>
-      <div><label class="lbl">Potência unit. (W)</label><input type="text" class="t11o-potencia_w" value="${p.potencia_w != null ? fmtNum(p.potencia_w, 1) : ''}" data-id-campo="T614" style="width:100%;"></div>
-      <div><label class="lbl">Corrente (A)</label><input type="text" class="t11o-corrente_a" value="${p.corrente_a != null ? fmtNum(p.corrente_a, 2) : ''}" data-id-campo="T615" style="width:100%;"></div>
-      <div><label class="lbl">Corrente máx. (A)</label><input type="text" class="t11o-corrente_maxima_a" value="${p.corrente_maxima_a != null ? fmtNum(p.corrente_maxima_a, 2) : ''}" data-id-campo="T616" style="width:100%;"></div>
-      <div><label class="lbl">COP</label><input type="text" class="t11o-cop" value="${p.cop != null ? fmtNum(p.cop, 2) : ''}" data-id-campo="T617" style="width:100%;"></div>
-      <div><label class="lbl">Vazão (kg/h)</label><input type="text" class="t11o-vazao_kg_h" value="${p.vazao_kg_h != null ? fmtNum(p.vazao_kg_h, 1) : ''}" data-id-campo="T618" style="width:100%;"></div>
+      <div><label class="lbl">Capac. unit. (kcal/h)</label><input type="text" class="t11o-capacidade_kcal_h" value="${p.capacidade_kcal_h != null ? fmtNum(p.capacidade_kcal_h, 1) : ''}" data-id-campo="T613"${dis} style="width:100%;"></div>
+      <div><label class="lbl">Potência unit. (W)</label><input type="text" class="t11o-potencia_w" value="${p.potencia_w != null ? fmtNum(p.potencia_w, 1) : ''}" data-id-campo="T614"${dis} style="width:100%;"></div>
+      <div><label class="lbl">Corrente (A)</label><input type="text" class="t11o-corrente_a" value="${p.corrente_a != null ? fmtNum(p.corrente_a, 2) : ''}" data-id-campo="T615"${dis} style="width:100%;"></div>
+      <div><label class="lbl">Corrente máx. (A)</label><input type="text" class="t11o-corrente_maxima_a" value="${p.corrente_maxima_a != null ? fmtNum(p.corrente_maxima_a, 2) : ''}" data-id-campo="T616"${dis} style="width:100%;"></div>
+      <div><label class="lbl">COP</label><input type="text" class="t11o-cop" value="${p.cop != null ? fmtNum(p.cop, 2) : ''}" data-id-campo="T617"${dis} style="width:100%;"></div>
+      <div><label class="lbl">Vazão (kg/h)</label><input type="text" class="t11o-vazao_kg_h" value="${p.vazao_kg_h != null ? fmtNum(p.vazao_kg_h, 1) : ''}" data-id-campo="T618"${dis} style="width:100%;"></div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px;">
-      <div><label class="lbl">Peso (kg)</label><input type="text" class="t11o-peso_kg" value="${p.peso_kg != null ? fmtNum(p.peso_kg, 1) : ''}" data-id-campo="T619" style="width:100%;"></div>
-      <div><label class="lbl">Conex. sucção</label><input type="text" class="t11o-conexao_succao" value="${p.conexao_succao ?? ''}" data-id-campo="T620" style="width:100%;"></div>
-      <div><label class="lbl">Conex. descarga</label><input type="text" class="t11o-conexao_descarga" value="${p.conexao_descarga ?? ''}" data-id-campo="T621" style="width:100%;"></div>
-      <div><label class="lbl">Carga óleo (L)</label><input type="text" class="t11o-carga_oleo_l" value="${p.carga_oleo_l != null ? fmtNum(p.carga_oleo_l, 1) : ''}" data-id-campo="T622" style="width:100%;"></div>
+      <div><label class="lbl">Peso (kg)</label><input type="text" class="t11o-peso_kg" value="${p.peso_kg != null ? fmtNum(p.peso_kg, 1) : ''}" data-id-campo="T619"${dis} style="width:100%;"></div>
+      <div><label class="lbl">Conex. sucção</label><input type="text" class="t11o-conexao_succao" value="${p.conexao_succao ?? ''}" data-id-campo="T620"${dis} style="width:100%;"></div>
+      <div><label class="lbl">Conex. descarga</label><input type="text" class="t11o-conexao_descarga" value="${p.conexao_descarga ?? ''}" data-id-campo="T621"${dis} style="width:100%;"></div>
+      <div><label class="lbl">Carga óleo (L)</label><input type="text" class="t11o-carga_oleo_l" value="${p.carga_oleo_l != null ? fmtNum(p.carga_oleo_l, 1) : ''}" data-id-campo="T622"${dis} style="width:100%;"></div>
     </div>
   </div>`;
 }
@@ -516,7 +527,19 @@ async function t11_comp_salvarPosicaoOutros(posicao) {
     if (pctInput) payload.percentual_sistema = parseNumBR(pctInput.value);
   }
   await api.put(`/api/rack-paralelo/${t11_rackAtual.id}/compressores/${posicao}`, payload);
-  await t11_carregarCompressores();
+  if (posicao === 2) {
+    document.querySelectorAll('.t11-pos-outros').forEach(c => {
+      if (parseInt(c.dataset.posicao) >= 3) {
+        for (const cls of Object.keys(payload)) {
+          const campo = c.querySelector(`.t11o-${cls}`);
+          if (campo) campo.value = card.querySelector(`.t11o-${cls}`)?.value ?? '';
+        }
+      }
+    });
+  }
+  const resumoDados = await api.get(`/api/rack-paralelo/${t11_rackAtual.id}/resumo-compressores`);
+  t11_renderResumoCampos(resumoDados.resumo);
+  await t11_carregarCondensador();
 }
 
 async function t11_comp_salvarPercentual(pct) {
