@@ -156,7 +156,7 @@ async function t6_confirmarImportacao() {
     t6_carregarTudo();
     catalogoSincronizar();  // push imediato para Fly.io/Supabase
   } catch (err) {
-    alert('Falha ao gravar: ' + err.message);
+    avisoToast('Falha ao gravar: ' + err.message);
   }
   btn.disabled = false;
   btn.textContent = 'Confirmar Importação';
@@ -203,7 +203,7 @@ async function t6_carregarLinhas() {
       if (t6_linhaAtualId === Number(b.dataset.excluirLinha)) t6_fecharLinha();
       t6_carregarLinhas();
       try { localStorage.setItem('catalogosDirty', 'true'); } catch (_) {}
-    } catch (err) { alert('Erro ao excluir linha: ' + err.message); }
+    } catch (err) { avisoToast('Erro ao excluir linha: ' + err.message); }
   }));
   el.querySelectorAll('[data-renomear-fab-id]').forEach(b => b.addEventListener('click', async (e) => {
     e.stopPropagation();
@@ -216,7 +216,7 @@ async function t6_carregarLinhas() {
         await api.put(`/api/forcadores/fabricantes/${id}`, { nome: nomeNovo });
         t6_carregarLinhas();
         try { localStorage.setItem('catalogosDirty', 'true'); } catch (_) {}
-      } catch (err) { alert('Erro ao renomear: ' + err.message); }
+      } catch (err) { avisoToast('Erro ao renomear: ' + err.message); }
     });
   }));
 }
@@ -252,7 +252,7 @@ async function t6_enviarFotoLinha(ev) {
     const r = await api.upload(`/api/forcadores/linhas/${t6_linhaAtualId}/foto`, file);
     t6_renderFotoPreview(r.imagem_path);
     catalogoSincronizar();  // push imediato para Fly.io/Supabase
-  } catch (err) { alert('Erro ao enviar foto: ' + err.message); }
+  } catch (err) { avisoToast('Erro ao enviar foto: ' + err.message); }
   ev.target.value = '';
 }
 
@@ -314,7 +314,7 @@ async function t6_salvarLinha() {
 
     try { localStorage.setItem('catalogosDirty', 'true'); } catch (_) {}
     if (erros.length) {
-      alert('Algumas partes NÃO foram salvas:\n' + erros.join('\n') + '\n\nAs demais partes foram salvas normalmente.');
+      avisoToast('Algumas partes NÃO foram salvas: ' + erros.join('; ') + '. As demais foram salvas normalmente.', 6000);
     }
   } finally {
     esconderLoading();
@@ -383,7 +383,7 @@ async function t6_excluirLinhaAtual() {
     t6_fecharLinha();
     t6_carregarLinhas();
     try { localStorage.setItem('catalogosDirty', 'true'); } catch (_) {}
-  } catch (err) { alert('Erro ao excluir: ' + err.message); }
+  } catch (err) { avisoToast('Erro ao excluir: ' + err.message); }
 }
 
 window.initTela6 = initTela6;

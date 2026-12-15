@@ -91,11 +91,11 @@ async function t10_limparTudo() {
   if (!confirm('Apagar TODOS os painéis e portas deste projeto? Não pode ser desfeito.')) return;
   try {
     const r = await api.del(`/api/paineis-portas/limpar?projeto_id=${state.projetoId}`);
-    alert(`Removidos: ${r.paineis_removidos} painéis, ${r.portas_removidas} portas.`);
+    avisoToast(`Removidos: ${r.paineis_removidos} painéis, ${r.portas_removidas} portas.`);
     await t10_carregarPaineis();
     await t10_carregarPortas();
     await t10_carregarResumo();
-  } catch (err) { alert('Erro ao limpar: ' + err.message); }
+  } catch (err) { avisoToast('Erro ao limpar: ' + err.message); }
 }
 
 async function t10_carregar() {
@@ -138,7 +138,7 @@ async function t10_salvarPlacas() {
     });
     await t10_carregarPaineis();
     await t10_carregarResumo();
-  } catch (err) { alert('Erro ao salvar placas: ' + err.message); }
+  } catch (err) { avisoToast('Erro ao salvar placas: ' + err.message); }
   finally { _t10_salvandoPlacas = false; }
 }
 
@@ -210,7 +210,7 @@ function t10_wireDragPaineis(el) {
         await Promise.all(ids.map((id, i) => api.put(`/api/paineis-portas/paineis/${id}`, { ordem: i })));
         await t10_carregarPaineis();
         await t10_carregarResumo();
-      } catch (err) { alert('Erro ao reordenar: ' + err.message); }
+      } catch (err) { avisoToast('Erro ao reordenar: ' + err.message); }
     });
     tr.addEventListener('dragover', (e) => {
       e.preventDefault();
@@ -237,7 +237,7 @@ function t10_wireDragPortas(el) {
         await Promise.all(ids.map((id, i) => api.put(`/api/paineis-portas/portas/${id}`, { ordem: i })));
         await t10_carregarPortas();
         await t10_carregarResumo();
-      } catch (err) { alert('Erro ao reordenar: ' + err.message); }
+      } catch (err) { avisoToast('Erro ao reordenar: ' + err.message); }
     });
     tr.addEventListener('dragover', (e) => {
       e.preventDefault();
@@ -289,7 +289,7 @@ function t10_wirePaineis(el) {
       await api.del(`/api/paineis-portas/paineis/${b.dataset.excluirPainel}`);
       await t10_carregarPaineis();
       await t10_carregarResumo();
-    } catch (err) { alert('Erro ao excluir painel: ' + err.message); }
+    } catch (err) { avisoToast('Erro ao excluir painel: ' + err.message); }
   }));
 }
 
@@ -315,7 +315,7 @@ async function t10_addPainel() {
     await api.post(`/api/paineis-portas/paineis?projeto_id=${state.projetoId}`, { tipo: 'Parede' });
     await t10_carregarPaineis();
     await t10_carregarResumo();
-  } catch (err) { alert('Erro ao adicionar painel: ' + err.message); }
+  } catch (err) { avisoToast('Erro ao adicionar painel: ' + err.message); }
 }
 
 // ---------------- Portas ----------------
@@ -416,7 +416,7 @@ function t10_wirePortas(el) {
       await api.del(`/api/paineis-portas/portas/${b.dataset.excluirPorta}`);
       await t10_carregarPortas();
       await t10_carregarResumo();
-    } catch (err) { alert('Erro ao excluir porta: ' + err.message); }
+    } catch (err) { avisoToast('Erro ao excluir porta: ' + err.message); }
   }));
 }
 
@@ -469,7 +469,7 @@ async function t10_addPorta() {
     await api.post(`/api/paineis-portas/portas?projeto_id=${state.projetoId}`, { funcao: 'Resfriados', modelo: 'Correr' });
     await t10_carregarPortas();
     await t10_carregarResumo();
-  } catch (err) { alert('Erro ao adicionar porta: ' + err.message); }
+  } catch (err) { avisoToast('Erro ao adicionar porta: ' + err.message); }
 }
 
 // ---------------- Resumo ----------------

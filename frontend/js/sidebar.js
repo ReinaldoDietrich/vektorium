@@ -371,7 +371,7 @@ async function loadProjetosArvore() {
               await fecharProjetoAtivo();
             }
             loadProjetosArvore();
-          } catch (e) { alert('Erro ao descarregar: ' + (e.message || e)); }
+          } catch (e) { avisoToast('Erro ao descarregar: ' + (e.message || e)); }
         });
       }
 
@@ -471,7 +471,7 @@ function initSidebar() {
 
   async function abrirArquivoVek() {
     if (!window.vektorium || !window.vektorium.abrirArquivo) {
-      alert('Função disponível apenas no aplicativo desktop.');
+      avisoToast('Função disponível apenas no aplicativo desktop.');
       return;
     }
     const caminho = await window.vektorium.abrirArquivo();
@@ -491,7 +491,7 @@ function initSidebar() {
         }
       }
     } catch (e) {
-      alert('Erro ao abrir arquivo: ' + (e.message || e));
+      avisoToast('Erro ao abrir arquivo: ' + (e.message || e));
     } finally {
       _esconderOverlay();
     }
@@ -643,7 +643,7 @@ function initLoginUI() {
       btnSalvar.disabled = true; btnSalvar.textContent = 'Salvando...';
       try {
         await AUTH.definirNovaSenha(recuperacao.access_token, s1);
-        alert('Senha definida com sucesso! Faça login com a senha nova.');
+        avisoToast('Senha definida com sucesso! Faça login com a senha nova.', 6000);
         formNovaSenha.style.display = 'none';
         document.querySelector('#loginScreen .login-form').style.display = 'block';
         document.querySelector('#loginScreen h2').textContent = 'Entrar';

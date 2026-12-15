@@ -138,8 +138,8 @@ async function t13_carregarCatalogoComercial() {
   document.getElementById('cc_btnAdd').addEventListener('click', async () => {
     const nome = document.getElementById('cc_novoNome').value.trim();
     const idComercial = document.getElementById('cc_novoIdComercial').value || null;
-    if (!nome) { alert('Preencha ao menos o Nome.'); return; }
-    if (!idComercial) { alert('Escolha o Id Comercial — ele define a categoria do cadastro.'); return; }
+    if (!nome) { avisoToast('Preencha ao menos o Nome.'); return; }
+    if (!idComercial) { avisoToast('Escolha o Id Comercial — ele define a categoria do cadastro.'); return; }
     const criado = await api.post('/api/catalogo-comercial', {
       nome, fabricante: document.getElementById('cc_novoFabricante').value || null,
       modelo: document.getElementById('cc_novoModelo').value || null,
@@ -165,7 +165,7 @@ async function t13_carregarCatalogoComercial() {
         id_comercial: document.getElementById(`cc_id_${c.id}`).value || null,
       });
       t13_catalogoComercialPendentes.delete(c.id);
-      alert('Cadastro salvo.');
+      avisoToast('Cadastro salvo.');
       await t13_carregarCatalogoComercial();
     });
     document.querySelector(`[data-cc-excluir="${c.id}"]`).addEventListener('click', async () => {
@@ -182,7 +182,7 @@ async function t13_carregarCatalogoComercial() {
     const _chkDef = document.querySelector(`[data-cc-default="${c.id}"]`);
     if (_chkDef) _chkDef.addEventListener('change', async () => {
       try { await api.put(`/api/catalogo-comercial/${c.id}`, { default: _chkDef.checked }); }
-      catch (e) { alert('Erro ao salvar default: ' + e.message); _chkDef.checked = !_chkDef.checked; }
+      catch (e) { avisoToast('Erro ao salvar default: ' + e.message); _chkDef.checked = !_chkDef.checked; }
     });
   });
 }
@@ -230,7 +230,7 @@ async function t13_carregarFatores() {
     if (!confirm('Excluir este fator?')) return;
     const tr = e.target.closest('tr');
     try { await api.del(`/api/composicao-preco/fatores/${tr.dataset.fatorId}`); t13_carregarFatores(); }
-    catch (err) { alert('Erro ao excluir: ' + err.message); }
+    catch (err) { avisoToast('Erro ao excluir: ' + err.message); }
   }));
 }
 
@@ -244,7 +244,7 @@ function t13_addFator() {
     try {
       await api.post('/api/composicao-preco/fatores', { codigo: v.codigo.trim(), descricao, tipo: '', pct_margem: 0 });
       t13_carregarFatores();
-    } catch (err) { alert('Erro ao adicionar: ' + err.message); }
+    } catch (err) { avisoToast('Erro ao adicionar: ' + err.message); }
   });
 }
 
@@ -296,7 +296,7 @@ async function t13_carregarItensDefault() {
     if (!confirm('Excluir este item?')) return;
     const tr = e.target.closest('tr');
     try { await api.del(`/api/composicao-preco/itens-mestre/${tr.dataset.itemId}`); t13_carregarItensDefault(); }
-    catch (err) { alert('Erro ao excluir: ' + err.message); }
+    catch (err) { avisoToast('Erro ao excluir: ' + err.message); }
   }));
 }
 
@@ -306,7 +306,7 @@ function t13_addItemDefault() {
     try {
       await api.post('/api/composicao-preco/itens-mestre', { bloco: T13_BLOCOS_COMPOSICAO[0], descricao: v.descricao.trim() });
       t13_carregarItensDefault();
-    } catch (err) { alert('Erro ao adicionar: ' + err.message); }
+    } catch (err) { avisoToast('Erro ao adicionar: ' + err.message); }
   });
 }
 
@@ -339,7 +339,7 @@ async function t13_carregarVendedores() {
   tbody.querySelectorAll('[data-del-vendedor]').forEach(b => b.addEventListener('click', async (e) => {
     const tr = e.target.closest('tr');
     try { await api.del(`/api/composicao-preco/vendedores/${tr.dataset.vendedorId}`); t13_carregarVendedores(); }
-    catch (err) { alert(JSON.parse(await err.message).detail || 'Erro ao excluir.'); }
+    catch (err) { avisoToast(JSON.parse(await err.message).detail || 'Erro ao excluir.'); }
   }));
 }
 
@@ -349,7 +349,7 @@ function t13_addVendedorMestre() {
     try {
       await api.post('/api/composicao-preco/vendedores', { nome: v.nome.trim(), pct_comissao_padrao: 0, default: false });
       t13_carregarVendedores();
-    } catch (err) { alert('Erro ao adicionar: ' + err.message); }
+    } catch (err) { avisoToast('Erro ao adicionar: ' + err.message); }
   });
 }
 
@@ -390,7 +390,7 @@ async function t13_carregarEmpresas() {
     const tr = ev.target.closest('tr');
     if (!confirm('Excluir esta empresa?')) return;
     try { await api.del(`/api/composicao-preco/empresas/${tr.dataset.empresaId}`); t13_carregarEmpresas(); }
-    catch (err) { alert('Erro ao excluir: ' + err.message); }
+    catch (err) { avisoToast('Erro ao excluir: ' + err.message); }
   }));
 }
 
@@ -405,7 +405,7 @@ function t13_addEmpresa() {
         razao_social: v.razao_social.trim(), cnpj: (v.cnpj || '').trim(),
       });
       t13_carregarEmpresas();
-    } catch (err) { alert('Erro ao adicionar: ' + err.message); }
+    } catch (err) { avisoToast('Erro ao adicionar: ' + err.message); }
   });
 }
 

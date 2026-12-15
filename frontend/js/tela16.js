@@ -18,7 +18,7 @@ function initTela16() {
     const idA = document.getElementById('t16_revA').value;
     const idB = document.getElementById('t16_revB').value;
     const idC = document.getElementById('t16_revC').value;
-    if (!idA || !idB) { alert('Escolha pelo menos 2 projetos antes de exportar.'); return; }
+    if (!idA || !idB) { avisoToast('Escolha pelo menos 2 projetos antes de exportar.'); return; }
     let url = `/api/comparativo-revisoes/exportar/excel?projeto_a_id=${idA}&projeto_b_id=${idB}`;
     if (idC) url += `&projeto_c_id=${idC}`;
     api.baixarOuSalvar(url);
@@ -62,15 +62,20 @@ async function t16_comparar() {
   const idA = document.getElementById('t16_revA').value;
   const idB = document.getElementById('t16_revB').value;
   const idC = document.getElementById('t16_revC').value;
-  if (!idA || !idB) { alert('Escolha pelo menos 2 projetos antes de comparar.'); return; }
+  if (!idA || !idB) { avisoToast('Escolha pelo menos 2 projetos antes de comparar.', 4000); return; }
   document.getElementById('t16_aviso').textContent = 'Carregando…';
   const ids = [idA, idB];
   if (idC) ids.push(idC);
-  const dados = await Promise.all(ids.map(id => t16_carregarDadosRevisao(id)));
-  t16_nRevs = dados.length;
-  document.getElementById('t16_aviso').textContent = '';
-  document.getElementById('t16_resultado').style.display = 'block';
-  t16_render(dados);
+  try {
+    const dados = await Promise.all(ids.map(id => t16_carregarDadosRevisao(id)));
+    t16_nRevs = dados.length;
+    document.getElementById('t16_aviso').textContent = '';
+    document.getElementById('t16_resultado').style.display = 'block';
+    t16_render(dados);
+  } catch (e) {
+    document.getElementById('t16_aviso').textContent = '';
+    avisoToast('Erro ao carregar revisões: ' + (e.message || e), 5000);
+  }
 }
 
 // ---- formatação e diff ----

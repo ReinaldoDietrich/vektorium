@@ -185,7 +185,7 @@ async function c15_confirmarImportacao() {
     c15_carregarTudo();
     catalogoSincronizar();  // push imediato para Fly.io/Supabase
   } catch (err) {
-    alert('Falha ao gravar: ' + err.message);
+    avisoToast('Falha ao gravar: ' + err.message);
   }
   btn.disabled = false; btn.textContent = 'Confirmar Importação';
 }
@@ -227,7 +227,7 @@ async function c15_carregarLinhas() {
       try { localStorage.setItem('catalogosDirty', 'true'); } catch (_) {}
       if (c15_linhaAtualId === Number(b.dataset.excluirLinha)) c15_fecharLinha();
       c15_carregarLinhas();
-    } catch (err) { alert('Erro ao excluir linha: ' + err.message); }
+    } catch (err) { avisoToast('Erro ao excluir linha: ' + err.message); }
   }));
 }
 
@@ -284,7 +284,7 @@ async function c15_carregarModelos(idAbertura = c15_linhaAtualId) {
         await api.del(`/api/condensadores/modelos/${id}`);
         try { localStorage.setItem('catalogosDirty', 'true'); } catch (_) {}
         c15_carregarModelos();
-      } catch (err) { alert('Erro ao excluir modelo: ' + err.message); }
+      } catch (err) { avisoToast('Erro ao excluir modelo: ' + err.message); }
     });
   });
 }
@@ -379,7 +379,7 @@ async function c15_salvarLinha() {
     await c15_carregarNomenclatura();
     c15_carregarLinhas();
     try { localStorage.setItem('catalogosDirty', 'true'); } catch (_) {}
-    if (erros.length) alert('Algumas partes NÃO foram salvas:\n' + erros.join('\n'));
+    if (erros.length) avisoToast('Algumas partes NÃO foram salvas:\n' + erros.join('\n'));
   } finally {
     esconderLoading();
     btn.disabled = false;
@@ -403,7 +403,7 @@ async function c15_excluirLinhaAtual() {
     await api.del(`/api/condensadores/linhas/${c15_linhaAtualId}`);
     c15_fecharLinha();
     c15_carregarLinhas();
-  } catch (err) { alert('Erro ao excluir catálogo: ' + err.message); }
+  } catch (err) { avisoToast('Erro ao excluir catálogo: ' + err.message); }
 }
 
 window.initTela15 = initTela15;

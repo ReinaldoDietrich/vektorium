@@ -16,8 +16,8 @@ async function t9_salvarObservacao() {
   if (!state.projetoId) return;
   try {
     await api.put(`/api/consumo/observacao?projeto_id=${state.projetoId}`, { texto: document.getElementById('t9_observacao').value });
-    alert('Observação salva.');
-  } catch (err) { alert('Erro ao salvar observação: ' + err.message); }
+    avisoToast('Observação salva.');
+  } catch (err) { avisoToast('Erro ao salvar observação: ' + err.message); }
 }
 
 async function t9_restaurarObservacao() {
@@ -26,7 +26,7 @@ async function t9_restaurarObservacao() {
   try {
     await api.del(`/api/consumo/observacao?projeto_id=${state.projetoId}`);
     t9_carregar();
-  } catch (err) { alert('Erro ao restaurar observação: ' + err.message); }
+  } catch (err) { avisoToast('Erro ao restaurar observação: ' + err.message); }
 }
 
 async function t9_carregar() {

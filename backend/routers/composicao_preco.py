@@ -67,7 +67,13 @@ def obter_tudo(projeto_id: int, sincronizar: bool = True, db: Session = Depends(
     sincronizar=false pula as 4 sincronizações pesadas ao editar campos simples."""
     if not db.get(m.Projeto, projeto_id):
         raise HTTPException(404, "Projeto não encontrado")
-    return cp.obter_tudo(db, projeto_id, sincronizar=sincronizar)
+    try:
+        return cp.obter_tudo(db, projeto_id, sincronizar=sincronizar)
+    except HTTPException:
+        raise
+    except Exception:
+        import traceback
+        raise HTTPException(500, traceback.format_exc())
 
 
 @router.post("/item")

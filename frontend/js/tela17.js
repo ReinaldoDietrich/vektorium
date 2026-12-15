@@ -42,19 +42,19 @@ function initTela17() {
     try {
       const r = await api.post(`/api/composicao-preco/atualizar-cc-fv-arvore?projeto_id=${state.projetoId}`, {});
       const total = r.equipamentos + r.paineis_portas + r.luminarias + r.itens_default;
-      alert(`CC/FV atualizados: ${total} itens\n  Equipamentos: ${r.equipamentos}\n  Painéis/Portas: ${r.paineis_portas}\n  Luminárias: ${r.luminarias}\n  Itens Default: ${r.itens_default}`);
+      avisoToast(`CC/FV atualizados: ${total} itens\n  Equipamentos: ${r.equipamentos}\n  Painéis/Portas: ${r.paineis_portas}\n  Luminárias: ${r.luminarias}\n  Itens Default: ${r.itens_default}`);
       const tudo = await t17_carregarTudo(false);
       t17_renderBlocos(tudo.composicao);
       t17_renderResumo(tudo.resumo);
       t17_renderTabelaOrcamento(tudo.composicao);
       t17_renderComissionamento(tudo.comissionamento);
       t17_renderDre(tudo.dre);
-    } catch (e) { alert('Erro ao atualizar CC/FV: ' + (e.message || e)); }
+    } catch (e) { avisoToast('Erro ao atualizar CC/FV: ' + (e.message || e)); }
     finally { btn.style.pointerEvents = ''; btn.style.opacity = ''; }
   });
   document.getElementById('t17_btnRestaurarPadroes').addEventListener('click', async () => {
     const r = await api.post(`/api/composicao-preco/restaurar-padroes?projeto_id=${state.projetoId}`, {});
-    alert(`${r.itens_criados} item(ns) restaurado(s).`);
+    avisoToast(`${r.itens_criados} item(ns) restaurado(s).`);
     t17_blocosRetraidos.clear();
     t17_primeiroRender = true;
     t17_carregar();
@@ -80,7 +80,7 @@ function initTela17() {
         });
         t17_renderCondicaoPagamento(novaAgenda);
       }
-    } catch (e) { alert('Erro ao atualizar valores: ' + (e.message || e)); }
+    } catch (e) { avisoToast('Erro ao atualizar valores: ' + (e.message || e)); }
     finally { esconderLoading(); }
   });
   document.getElementById('t17_btnExpandirTudo').addEventListener('click', () => {
@@ -98,17 +98,17 @@ function initTela17() {
   document.getElementById('t17_btnExportarExcel').addEventListener('click', async () => {
     if (!state.projetoId) return;
     try { await api.baixarOuSalvar(`/api/composicao-preco/lista-materiais/exportar/excel?${t17_queryFiltrosAtivos()}`); }
-    catch (e) { alert(`Erro ao exportar Excel:\n${e.message}`); }
+    catch (e) { avisoToast(`Erro ao exportar Excel:\n${e.message}`); }
   });
   document.getElementById('t17_btnExportarComposicao').addEventListener('click', async () => {
     if (!state.projetoId) return;
     try { await api.baixarOuSalvar(`/api/composicao-preco/exportar-completo/excel?projeto_id=${state.projetoId}`); }
-    catch (e) { alert(`Erro ao exportar composição:\n${e.message}`); }
+    catch (e) { avisoToast(`Erro ao exportar composição:\n${e.message}`); }
   });
   document.getElementById('t17_btnExportarFormulas').addEventListener('click', async () => {
     if (!state.projetoId) return;
     try { await api.baixarOuSalvar(`/api/composicao-preco/exportar-completo/excel?projeto_id=${state.projetoId}&com_formulas=true`); }
-    catch (e) { alert(`Erro ao exportar com fórmulas:\n${e.message}`); }
+    catch (e) { avisoToast(`Erro ao exportar com fórmulas:\n${e.message}`); }
   });
   if (state.isMaster) {
     document.getElementById('t17_btnExportarFormulas').style.display = '';
@@ -188,20 +188,9 @@ async function t17_verificarImpostos() {
   const svNew = (verif.empresa.vendas * 100).toFixed(1);
   const ssOld = (verif.snap.servicos * 100).toFixed(1);
   const ssNew = (verif.empresa.servicos * 100).toFixed(1);
-  const msg = `Os impostos da empresa foram alterados desde a última atualização do projeto.\n\n`
-    + `ICMS Vendas: ${svOld}% → ${svNew}%\n`
-    + `ISS Serviços: ${ssOld}% → ${ssNew}%\n\n`
-    + `Deseja atualizar os impostos do projeto?`;
-  if (confirm(msg)) {
-    await api.put(`/api/composicao-preco/atualizar-impostos?projeto_id=${state.projetoId}`);
-    await t17_carregarEmpresaProjeto();
-    const tudo = await t17_carregarTudo(false);
-    t17_renderBlocos(tudo.composicao);
-    t17_renderResumo(tudo.resumo);
-    t17_renderTabelaOrcamento(tudo.composicao);
-    t17_renderComissionamento(tudo.comissionamento);
-    t17_renderDre(tudo.dre);
-  }
+  await api.put(`/api/composicao-preco/atualizar-impostos?projeto_id=${state.projetoId}`);
+  await t17_carregarEmpresaProjeto();
+  avisoToast(`Impostos atualizados: ICMS ${svOld}%→${svNew}%, ISS ${ssOld}%→${ssNew}%`, 6000);
 }
 
 async function t17_vincularEmpresa() {
@@ -257,16 +246,16 @@ async function t17_carregarFatoresProjeto() {
     if (!confirm('Excluir este fator do projeto?')) return;
     const tr = e.target.closest('tr');
     try { await api.del(`/api/composicao-preco/fatores-projeto/${tr.dataset.fatorProjId}`); t17_carregarFatoresProjeto(); }
-    catch (err) { alert('Erro: ' + err.message); }
+    catch (err) { avisoToast('Erro: ' + err.message); }
   }));
 }
 
 async function t17_copiarFatoresGlobais() {
   try {
     const r = await api.post(`/api/composicao-preco/copiar-fatores-globais?projeto_id=${state.projetoId}`, {});
-    alert(`Catálogo: ${r.criados} fator(es) criado(s), ${r.atualizados} atualizado(s).`);
+    avisoToast(`Catálogo: ${r.criados} fator(es) criado(s), ${r.atualizados} atualizado(s).`);
     await t17_carregarFatoresProjeto();
-  } catch (err) { alert('Erro: ' + err.message); }
+  } catch (err) { avisoToast('Erro: ' + err.message); }
 }
 
 function t17_addFatorProjeto() {
@@ -279,7 +268,7 @@ function t17_addFatorProjeto() {
     try {
       await api.post(`/api/composicao-preco/fatores-projeto?projeto_id=${state.projetoId}`, { codigo: v.codigo.trim(), descricao, tipo: '', pct_margem: 0 });
       await t17_carregarFatoresProjeto();
-    } catch (err) { alert('Erro: ' + err.message); }
+    } catch (err) { avisoToast('Erro: ' + err.message); }
   });
 }
 
@@ -683,7 +672,7 @@ function t17_renderBlocos(composicao) {
 async function t17_aplicarCCBloco(bloco) {
   const sel = document.querySelector(`[data-bloco-cc-sel="${bloco}"]`);
   const ccId = sel ? Number(sel.value) || null : null;
-  if (!ccId) { alert('Selecione um Centro de Custo antes de aplicar.'); return; }
+  if (!ccId) { avisoToast('Selecione um Centro de Custo antes de aplicar.'); return; }
   const itens = (t17_composicaoAtual?.blocos[bloco] || []);
   if (!itens.length) return;
   for (const it of itens) await api.put(`/api/composicao-preco/item/${it.id}`, { centro_custo_id: ccId });
@@ -698,7 +687,7 @@ async function t17_aplicarCCBloco(bloco) {
 async function t17_aplicarFVBloco(bloco) {
   const sel = document.querySelector(`[data-bloco-fv-sel="${bloco}"]`);
   const fvId = sel ? Number(sel.value) || null : null;
-  if (!fvId) { alert('Selecione um Fator de Venda antes de aplicar.'); return; }
+  if (!fvId) { avisoToast('Selecione um Fator de Venda antes de aplicar.'); return; }
   const itens = (t17_composicaoAtual?.blocos[bloco] || []);
   if (!itens.length) return;
   for (const it of itens) await api.put(`/api/composicao-preco/item/${it.id}`, { fator_id: fvId });
@@ -813,7 +802,7 @@ async function t17_selecionarTodosBloco(bloco, marcar) {
     t17_renderTabelaOrcamento(tudo.composicao);
     t17_renderComissionamento(tudo.comissionamento);
     t17_renderDre(tudo.dre);
-  } catch (e) { alert('Erro: ' + (e.message || e)); }
+  } catch (e) { avisoToast('Erro: ' + (e.message || e)); }
   finally { esconderLoading(); }
 }
 
@@ -868,11 +857,11 @@ async function t17_importarArquivo(inp, bloco) {
   const preview = await api.upload('/api/materiais-import/preview', file);
   const comErro = preview.itens.filter(i => i.erros.length);
   if (comErro.length) {
-    alert(`${comErro.length} linha(s) com erro não serão importadas:\n` +
+    avisoToast(`${comErro.length} linha(s) com erro não serão importadas:\n` +
       comErro.map(i => `- ${i.descricao || '(sem descrição)'}: ${i.erros.join('; ')}`).join('\n'));
   }
   const r = await api.post(`/api/materiais-import/confirmar?projeto_id=${state.projetoId}`, { itens: preview.itens });
-  alert(`${r.itens_importados} item(ns) importado(s).`);
+  avisoToast(`${r.itens_importados} item(ns) importado(s).`);
   inp.value = '';
   t17_carregar();
 }
@@ -1217,7 +1206,7 @@ async function t17_atualizarAgendaPagamento() {
   const existente = document.querySelectorAll('#t17_condicaoPagamento [data-parcela-id]').length;
 
   if (totalProposta === 0) {
-    if (!existente) { alert('Valor Total da Proposta é zero — nada a atualizar.'); return; }
+    if (!existente) { avisoToast('Valor Total da Proposta é zero — nada a atualizar.'); return; }
     if (!confirm('Valor Total da Proposta está zerado — a agenda de pagamento será apagada. Continuar?')) return;
     await api.del(`/api/composicao-preco/condicao-pagamento?projeto_id=${state.projetoId}`);
     t17_renderCondicaoPagamento({ parcelas: [], total: 0 });
@@ -1229,7 +1218,7 @@ async function t17_atualizarAgendaPagamento() {
   const quantidade_parcelas = parseInt(document.getElementById('t17_cpQtdParcelas').value, 10);
   const periodicidade_dias = parseInt(document.getElementById('t17_cpPeriodicidade').value, 10);
   if (!data_sinal || !quantidade_parcelas || !periodicidade_dias) {
-    alert('Preencha Data do Sinal, Quantidade de Parcelas e Periodicidade.');
+    avisoToast('Preencha Data do Sinal, Quantidade de Parcelas e Periodicidade.');
     return;
   }
   if (existente && !confirm('Já existe uma agenda gerada — atualizar substitui todas as linhas (inclusive as editadas manualmente). Continuar?')) return;
@@ -1240,7 +1229,7 @@ async function t17_atualizarAgendaPagamento() {
 
 async function t17_excluirAgendaPagamento() {
   const existente = document.querySelectorAll('#t17_condicaoPagamento [data-parcela-id]').length;
-  if (!existente) { alert('Não há condição de pagamento para excluir.'); return; }
+  if (!existente) { avisoToast('Não há condição de pagamento para excluir.'); return; }
   if (!confirm('Excluir a condição de pagamento? Esta ação não pode ser desfeita.')) return;
   await api.del(`/api/composicao-preco/condicao-pagamento?projeto_id=${state.projetoId}`);
   t17_renderCondicaoPagamento({ parcelas: [], total: 0 });

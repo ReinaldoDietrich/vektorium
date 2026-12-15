@@ -114,7 +114,7 @@
         await carregarUsuarios();
         renderPermHead();
         await carregarPermissoes();
-      } catch (e) { alert('Erro: ' + e.message); }
+      } catch (e) { avisoToast('Erro: ' + e.message); }
     });
   };
 
@@ -126,7 +126,7 @@
       _popularSelectNovoUsuario();
       renderPermHead();
       await carregarPermissoes();
-    } catch (e) { alert('Erro: ' + e.message); }
+    } catch (e) { avisoToast('Erro: ' + e.message); }
   };
 
   // --- USUARIOS ---
@@ -197,7 +197,7 @@
     try {
       await api.put(`/api/admin/usuarios/${uid}`, { papel: novoPapel });
       await carregarUsuarios();
-    } catch (e) { alert('Erro: ' + e.message); }
+    } catch (e) { avisoToast('Erro: ' + e.message); }
   };
 
   window._t20_novoUsuarioInline = function () {
@@ -212,7 +212,7 @@
       {label: 'Senha (mín. 6 caracteres)', name: 'senha', tipo: 'password'}
     ], async (v) => {
       const senha = (v.senha || '').trim();
-      if (!senha || senha.length < 6) { alert('Senha deve ter no mínimo 6 caracteres.'); return; }
+      if (!senha || senha.length < 6) { avisoToast('Senha deve ter no mínimo 6 caracteres.'); return; }
       msg.textContent = 'Criando…';
       try {
         await api.post('/api/admin/usuarios', { email, senha, nome, papel });
@@ -223,7 +223,7 @@
         await carregarUsuarios();
       } catch (e) {
         msg.textContent = '';
-        alert('Erro: ' + e.message);
+        avisoToast('Erro: ' + e.message);
       }
     });
   };
@@ -250,7 +250,7 @@
       try {
         await api.put(`/api/admin/usuarios/${uid}`, body);
         await carregarUsuarios();
-      } catch (e) { alert('Erro: ' + e.message); }
+      } catch (e) { avisoToast('Erro: ' + e.message); }
     });
   };
 
@@ -259,7 +259,7 @@
     try {
       await api.post(`/api/admin/assinaturas/${uid}/conceder-vitalicia`);
       await carregarUsuarios();
-    } catch (e) { alert('Erro: ' + e.message); }
+    } catch (e) { avisoToast('Erro: ' + e.message); }
   };
 
   window._t20_excluirUsuario = async function (uid, email) {
@@ -267,7 +267,7 @@
     try {
       await api.del(`/api/admin/usuarios/${uid}`);
       await carregarUsuarios();
-    } catch (e) { alert('Erro: ' + e.message); }
+    } catch (e) { avisoToast('Erro: ' + e.message); }
   };
 
   // --- DISPOSITIVOS ---
@@ -299,7 +299,7 @@
     try {
       await api.put(`/api/admin/dispositivos/${did}/${ativar ? 'ativar' : 'desativar'}`);
       await carregarDispositivos();
-    } catch (e) { alert('Erro: ' + e.message); }
+    } catch (e) { avisoToast('Erro: ' + e.message); }
   };
 
   // --- PERMISSÕES (dinâmicas por papel) ---

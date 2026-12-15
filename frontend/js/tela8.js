@@ -108,7 +108,7 @@ async function t8_preview(ev) {
 // usada na importação — sem precisar do arquivo .xlsx original (item pedido pelo usuário).
 async function t8_editarCatalogoMatriz(catalogoId) {
   const r = await api.get(`/api/uc/catalogos-detalhe/${catalogoId}/matriz`);
-  if (r.erro) { alert(r.erro); return; }
+  if (r.erro) { avisoToast(r.erro); return; }
   t8_previewArquivo = null;
   t8_previewDados = r;
   document.getElementById('ucResultado').innerHTML = `${r.unidades.length} unidade(s) carregada(s) do catálogo — confira e corrija abaixo, depois clique em Confirmar Importação pra salvar.`;
@@ -234,12 +234,12 @@ async function t8_confirmar() {
   if (idPai) dados.id_pai = idPai;
   try {
     const r = await api.post('/api/uc/confirmar-editado', dados);
-    if (r.erro) { alert(r.erro); return; }
+    if (r.erro) { avisoToast(r.erro); return; }
     document.getElementById('ucResultado').innerHTML = `Importado: ${r.criadas} criada(s), ${r.atualizadas} atualizada(s).`;
     t8_cancelarPreview();
     t8_carregarCatalogo();
     catalogoSincronizar();  // push imediato para Fly.io/Supabase
-  } catch (err) { alert('Erro ao confirmar importação: ' + err.message); }
+  } catch (err) { avisoToast('Erro ao confirmar importação: ' + err.message); }
 }
 
 function t8_cancelarPreview() {
@@ -313,7 +313,7 @@ async function t8_carregarCatalogo() {
       t8_catalogosAbertos.delete(id);
       t8_fechar(); t8_carregarCatalogo();
     }
-    catch (err) { alert('Erro ao excluir: ' + err.message); }
+    catch (err) { avisoToast('Erro ao excluir: ' + err.message); }
   }));
 
   for (const id of t8_catalogosAbertos) {
@@ -393,7 +393,7 @@ async function t8_renderCatalogoConteudo(container, catalogoId) {
       await t8_carregarCatalogo();
       try { localStorage.setItem('catalogosDirty', 'true'); } catch (_) {}
       if (erros.length) {
-        alert('Algumas partes NÃO foram salvas:\n' + erros.join('\n') + '\n\nAs demais partes foram salvas normalmente.');
+        avisoToast('Algumas partes NÃO foram salvas:\n' + erros.join('\n') + '\n\nAs demais partes foram salvas normalmente.');
       }
     } finally {
       esconderLoading();
@@ -408,7 +408,7 @@ async function t8_renderCatalogoConteudo(container, catalogoId) {
       const r = await api.upload(`/api/uc/catalogos-detalhe/${catalogoId}/foto`, file);
       document.getElementById(`catFotoPreview_${catalogoId}`).innerHTML = `<img src="${r.imagem_path}" style="max-width:220px;max-height:160px;border:1px solid var(--line);border-radius:4px;">`;
       catalogoSincronizar();  // push imediato para Fly.io/Supabase
-    } catch (err) { alert('Erro ao enviar foto: ' + err.message); }
+    } catch (err) { avisoToast('Erro ao enviar foto: ' + err.message); }
   });
   await t8_obterEditorNomenclatura(catalogoId).carregar(`/api/uc/catalogos-detalhe/${catalogoId}/campos`);
 
@@ -430,7 +430,7 @@ async function t8_renderCatalogoConteudo(container, catalogoId) {
       try { localStorage.setItem('catalogosDirty', 'true'); } catch (_) {}
       if (t8_unidadeAtual === Number(b.dataset.excluirUc)) t8_fechar();
       await t8_renderCatalogoConteudo(container, catalogoId);
-    } catch (err) { alert('Erro ao excluir unidade: ' + err.message); }
+    } catch (err) { avisoToast('Erro ao excluir unidade: ' + err.message); }
   }));
 
 }
@@ -502,21 +502,21 @@ function t8_wireEletricas() {
     try {
       await api.put(`/api/uc/eletricas/${b.dataset.eletSalvar}`, t8_lerLinhaEletrica(tr));
       t8_abrir(t8_unidadeAtual);
-    } catch (err) { alert('Erro ao salvar elétrica: ' + err.message); }
+    } catch (err) { avisoToast('Erro ao salvar elétrica: ' + err.message); }
   }));
   cont.querySelectorAll('[data-elet-excluir]').forEach(b => b.addEventListener('click', async () => {
     if (!confirm('Excluir esta linha de elétrica?')) return;
     try {
       await api.del(`/api/uc/eletricas/${b.dataset.eletExcluir}`);
       t8_abrir(t8_unidadeAtual);
-    } catch (err) { alert('Erro ao excluir elétrica: ' + err.message); }
+    } catch (err) { avisoToast('Erro ao excluir elétrica: ' + err.message); }
   }));
   cont.querySelectorAll('[data-elet-add]').forEach(b => b.addEventListener('click', async () => {
     const tr = b.closest('tr');
     try {
       await api.post(`/api/uc/unidades/${t8_unidadeAtual}/eletricas`, t8_lerLinhaEletrica(tr));
       t8_abrir(t8_unidadeAtual);
-    } catch (err) { alert('Erro ao adicionar elétrica: ' + err.message); }
+    } catch (err) { avisoToast('Erro ao adicionar elétrica: ' + err.message); }
   }));
 }
 
@@ -555,7 +555,7 @@ async function t8_salvar() {
     await api.put(`/api/uc/unidades/${t8_unidadeAtual}`, payload);
     await t8_carregarCatalogo();
     await t8_abrir(t8_unidadeAtual);
-  } catch (err) { alert('Erro ao salvar unidade: ' + err.message); }
+  } catch (err) { avisoToast('Erro ao salvar unidade: ' + err.message); }
 }
 
 function t8_fechar() {
@@ -571,7 +571,7 @@ async function t8_excluir() {
     await api.del(`/api/uc/unidades/${t8_unidadeAtual}`);
     t8_fechar();
     t8_carregarCatalogo();
-  } catch (err) { alert('Erro ao excluir unidade: ' + err.message); }
+  } catch (err) { avisoToast('Erro ao excluir unidade: ' + err.message); }
 }
 
 window.initTela8 = initTela8;

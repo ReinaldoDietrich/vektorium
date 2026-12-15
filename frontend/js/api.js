@@ -189,7 +189,7 @@ const api = {
     const tipo = r.headers.get('Content-Type') || '';
     if (tipo.includes('application/json')) {
       const dados = await r.json();
-      if (dados.salvo_em) { alert(`Arquivo salvo em:\n${dados.salvo_em}`); return; }
+      if (dados.salvo_em) { avisoToast(`Arquivo salvo em: ${dados.salvo_em}`, 6000); return; }
       return dados;
     }
     const blob = await r.blob();

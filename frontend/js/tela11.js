@@ -309,10 +309,10 @@ async function t11_previewImportacao() {
   const input = document.getElementById('t11_ri_arquivo');
   const file = input.files[0];
   if (!file) return;
-  if (!state.projetoId) { alert('Selecione um projeto primeiro.'); return; }
+  if (!state.projetoId) { avisoToast('Selecione um projeto primeiro.'); return; }
   const resultado = await api.upload(`/api/rack-import/preview?projeto_id=${state.projetoId}`, file);
   input.value = '';
-  if (resultado.erro) { alert(resultado.erro); return; }
+  if (resultado.erro) { avisoToast(resultado.erro); return; }
   t11_previewItens = resultado.itens;
   t11_renderPreviewImportacao();
   document.getElementById('t11_ri_previewWrap').style.display = 'block';
@@ -338,7 +338,7 @@ function t11_cancelarPreviewImportacao() {
 
 async function t11_confirmarImportacao() {
   const resultado = await api.post('/api/rack-import/confirmar', { itens: t11_previewItens });
-  alert(`Importação concluída: ${resultado.criadas} criada(s), ${resultado.atualizadas} atualizada(s)`
+  avisoToast(`Importação concluída: ${resultado.criadas} criada(s), ${resultado.atualizadas} atualizada(s)`
     + (resultado.ignoradas ? `, ${resultado.ignoradas} ignorada(s) (sistema não encontrado no projeto)` : '') + '.');
   t11_cancelarPreviewImportacao();
   const sistemaAtual = document.getElementById('t11_sistema_id').value;

@@ -98,14 +98,14 @@ async function abrirImpressao(conteudo) {
     html = conteudo;
   }
   if (!html || !html.trim()) {
-    alert('Nenhum conteúdo para imprimir.');
+    avisoToast('Nenhum conteúdo para imprimir.');
     return;
   }
   var doc = montarHtmlImpressao(html);
   if (window.vektorium && typeof window.vektorium.abrirImpressao === 'function') {
     var resultado = await window.vektorium.abrirImpressao(doc);
     if (resultado && !resultado.ok) {
-      alert('Erro ao gerar PDF: ' + (resultado.erro || 'desconhecido'));
+      avisoToast('Erro ao gerar PDF: ' + (resultado.erro || 'desconhecido'));
     }
   } else {
     var w = window.open('', '_blank');

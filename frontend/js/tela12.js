@@ -81,7 +81,7 @@ function initTela12() {
   document.getElementById('t12_btnExportarExcel').addEventListener('click', async () => {
     if (!state.projetoId) return;
     try { await api.baixarOuSalvar(`/api/compilacao-geral/exportar/excel?projeto_id=${state.projetoId}`); }
-    catch (e) { alert(`Erro ao exportar Excel:\n${e.message}`); }
+    catch (e) { avisoToast(`Erro ao exportar Excel: ${e.message}`); }
   });
   document.addEventListener('projeto-changed', t12_onProjetoChanged);
 }

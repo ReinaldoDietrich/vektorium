@@ -499,9 +499,27 @@ def _sincronizar_posicoes(db: Session, rack: m.RackParalelo):
     n = int(rack.quantidade_compressores or 0)
     n = max(0, min(5, n))
     existentes = {c.posicao: c for c in rack.compressores}
+    eh_outros = (rack.fabricante_compressor or "").strip().lower() == "outros"
     for pos in range(1, n + 1):
         if pos not in existentes:
-            db.add(m.CompressorRack(rack_id=rack.id, posicao=pos))
+            nova = m.CompressorRack(rack_id=rack.id, posicao=pos)
+            if eh_outros and pos >= 2:
+                nova.modelo = rack.modelo_compressor
+                nova.capacidade_kcal_h = rack.capacidade_compressor_kcal_h
+                pot = rack.potencia_total_w
+                nova.potencia_w = round(pot / n, 2) if pot else None
+                cor = rack.corrente_nominal_a
+                nova.corrente_a = round(cor / n, 2) if cor else None
+                vaz = rack.vazao_massica_kg_h
+                nova.vazao_kg_h = round(vaz / n, 2) if vaz else None
+                cmax = rack.corrente_maxima_trabalho_a
+                nova.corrente_maxima_a = round(cmax / n, 2) if cmax else None
+                nova.cop = rack.cop_compressor
+                nova.peso_kg = rack.peso_compressor_kg
+                nova.conexao_succao = rack.conexao_succao
+                nova.conexao_descarga = rack.conexao_descarga
+                nova.carga_oleo_l = rack.carga_oleo_l
+            db.add(nova)
     for pos, c in existentes.items():
         if pos > n:
             db.delete(c)
@@ -818,32 +836,53 @@ def _resumo_compressores_outros(rack: m.RackParalelo, db: Session) -> dict:
     carga_sistema_total = _carga_requerida_sistema(db, rack.sistema)
     carga_requerida = carga_sistema_total / n_paralelo
     posicoes = sorted(rack.compressores, key=lambda x: x.posicao)
-    cap_total = sum((c.capacidade_kcal_h or 0) for c in posicoes)
-    pot_total = sum((c.potencia_w or 0) for c in posicoes)
-    corrente_total = sum((c.corrente_a or 0) for c in posicoes)
-    vazao_total = sum((c.vazao_kg_h or 0) for c in posicoes)
-    corrente_max_total = sum((c.corrente_maxima_a or 0) for c in posicoes)
+    todas_vazias = all(c.capacidade_kcal_h is None for c in posicoes)
+    if todas_vazias and posicoes:
+        qtd = len(posicoes)
+        cap_unit = rack.capacidade_compressor_kcal_h or 0
+        cap_total = cap_unit * qtd
+        pot_total = rack.potencia_total_w or 0
+        corrente_total = rack.corrente_nominal_a or 0
+        vazao_total = rack.vazao_massica_kg_h or 0
+        corrente_max_total = rack.corrente_maxima_trabalho_a or 0
+        cop_medio = rack.cop_compressor
+        grupos = [{
+            "modelo": rack.modelo_compressor or "Outros",
+            "quantidade": qtd,
+            "capacidade_unitaria_kcal_h": round(cap_unit, 1) if cap_unit else None,
+            "peso": rack.peso_compressor_kg,
+            "conexao_succao": rack.conexao_succao,
+            "conexao_descarga": rack.conexao_descarga,
+            "carga_oleo": rack.carga_oleo_l,
+            "corrente_maxima_operacao_a": rack.corrente_maxima_trabalho_a,
+        }]
+    else:
+        cap_total = sum((c.capacidade_kcal_h or 0) for c in posicoes)
+        pot_total = sum((c.potencia_w or 0) for c in posicoes)
+        corrente_total = sum((c.corrente_a or 0) for c in posicoes)
+        vazao_total = sum((c.vazao_kg_h or 0) for c in posicoes)
+        corrente_max_total = sum((c.corrente_maxima_a or 0) for c in posicoes)
+        grupos_por_modelo = {}
+        for c in posicoes:
+            nome = c.modelo or "Outros"
+            if nome not in grupos_por_modelo:
+                grupos_por_modelo[nome] = {
+                    "modelo": nome, "quantidade": 0,
+                    "capacidade_unitaria_kcal_h": round(c.capacidade_kcal_h, 1) if c.capacidade_kcal_h else None,
+                    "peso": c.peso_kg, "conexao_succao": c.conexao_succao,
+                    "conexao_descarga": c.conexao_descarga, "carga_oleo": c.carga_oleo_l,
+                    "corrente_maxima_operacao_a": c.corrente_maxima_a,
+                }
+            grupos_por_modelo[nome]["quantidade"] += 1
+        grupos = list(grupos_por_modelo.values())
+        cop_values = [c.cop for c in posicoes if c.cop]
+        cop_medio = round(sum(cop_values) / len(cop_values), 2) if cop_values else None
     calor_rejeitado = (cap_total + pot_total * W_PARA_KCAL_H) if (cap_total and pot_total) else None
     completo = bool(cap_total and pot_total)
     folga_real = (round(folga_percentual(cap_total, carga_requerida), 1)
                   if completo and carga_requerida else None)
     carga_gas_estimada_kg = _carga_gas_estimada_sistema(db, rack.sistema, rack.tanque_liquido_l)
     demanda_total = carga_requerida * (1 + (rack.folga_tecnica_pct or 0) / 100)
-    grupos_por_modelo = {}
-    for c in posicoes:
-        nome = c.modelo or "Outros"
-        if nome not in grupos_por_modelo:
-            grupos_por_modelo[nome] = {
-                "modelo": nome, "quantidade": 0,
-                "capacidade_unitaria_kcal_h": round(c.capacidade_kcal_h, 1) if c.capacidade_kcal_h else None,
-                "peso": c.peso_kg, "conexao_succao": c.conexao_succao,
-                "conexao_descarga": c.conexao_descarga, "carga_oleo": c.carga_oleo_l,
-                "corrente_maxima_operacao_a": c.corrente_maxima_a,
-            }
-        grupos_por_modelo[nome]["quantidade"] += 1
-    grupos = list(grupos_por_modelo.values())
-    cop_values = [c.cop for c in posicoes if c.cop]
-    cop_medio = round(sum(cop_values) / len(cop_values), 2) if cop_values else None
     return {
         "manual": True,
         "posicoes": [],

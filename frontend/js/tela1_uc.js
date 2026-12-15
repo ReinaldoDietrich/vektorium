@@ -203,7 +203,7 @@ async function t1uc_render() {
         for (const limpar of (T1UC_CASCATA_LIMPAR[campo] || [])) payload[limpar] = null;
         await api.put(`/api/uc/selecao/${id}`, payload);
         await t1uc_render();
-      } catch (err) { console.error('Erro ao alterar filtro UC:', err); alert('Erro ao alterar filtro: ' + err.message); }
+      } catch (err) { console.error('Erro ao alterar filtro UC:', err); avisoToast('Erro ao alterar filtro: ' + err.message); }
       finally { esconderLoading(); }
     }));
   }
@@ -234,7 +234,7 @@ async function t1uc_render() {
     try {
       await api.del(`/api/uc/selecao/${b.dataset.ucExcluir}`);
       await t1uc_render();
-    } catch (err) { alert('Erro ao excluir seleção: ' + err.message); }
+    } catch (err) { avisoToast('Erro ao excluir seleção: ' + err.message); }
     finally { esconderLoading(); }
   }));
   el.querySelectorAll('[data-uc-editar]').forEach(b => b.addEventListener('click', async () => {

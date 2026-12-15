@@ -45,9 +45,9 @@ async function t1_renderAcoesProjetoAtivo() {
     b.textContent = 'Exportando...';
     try {
       const r = await api.post(`/api/projetos/${id}/exportar-tudo`, {});
-      alert(`Exportado com sucesso em:\n${r.salvo_em}`);
+      avisoToast(`Exportado com sucesso em: ${r.salvo_em}`, 6000);
     } catch (e) {
-      alert(`Erro ao exportar: ${e.message}`);
+      avisoToast(`Erro ao exportar: ${e.message}`);
     } finally {
       b.textContent = original;
     }
@@ -61,7 +61,7 @@ async function t1_renderAcoesProjetoAtivo() {
       if (window.refreshArvoreProjetos) window.refreshArvoreProjetos();
       t1_renderAcoesProjetoAtivo();
     } catch (e) {
-      alert(`Erro ao ${acao === 'fechar' ? 'fechar' : 'reabrir'} o projeto: ${e.message}`);
+      avisoToast(`Erro ao ${acao === 'fechar' ? 'fechar' : 'reabrir'} o projeto: ${e.message}`);
     }
   });
   const btnDescarregar = document.getElementById('apaDescarregar');
@@ -73,7 +73,7 @@ async function t1_renderAcoesProjetoAtivo() {
       try {
         await api.post('/api/workspace/fechar', { path: pathVek, salvar: escolha === 'salvar' });
         await t1_fecharProjetoAtivo();
-      } catch (e) { alert('Erro ao descarregar: ' + (e.message || e)); }
+      } catch (e) { avisoToast('Erro ao descarregar: ' + (e.message || e)); }
     });
   }
   document.getElementById('apaExcluir').addEventListener('click', async () => {
@@ -81,7 +81,7 @@ async function t1_renderAcoesProjetoAtivo() {
     try {
       await api.del(`/api/projetos/${id}`);
       await t1_fecharProjetoAtivo();
-    } catch (err) { alert('Erro ao excluir projeto: ' + err.message); }
+    } catch (err) { avisoToast('Erro ao excluir projeto: ' + err.message); }
   });
 }
 
@@ -482,9 +482,9 @@ async function t1_carregarProjetos() {
     b.textContent = 'Exportando...';
     try {
       const r = await api.post(`/api/projetos/${b.dataset.exportarTudo}/exportar-tudo`, {});
-      alert(`Exportado com sucesso em:\n${r.salvo_em}`);
+      avisoToast(`Exportado com sucesso em: ${r.salvo_em}`, 6000);
     } catch (e) {
-      alert(`Erro ao exportar: ${e.message}`);
+      avisoToast(`Erro ao exportar: ${e.message}`);
     } finally {
       b.textContent = original;
     }
@@ -501,7 +501,7 @@ async function t1_carregarProjetos() {
       if (Number(id) === state.projetoId) aplicarModoProjetoFechado(acao === 'fechar');
       await t1_carregarProjetos();
     } catch (e) {
-      alert(`Erro ao ${acao === 'fechar' ? 'fechar' : 'reabrir'} o projeto: ${e.message}`);
+      avisoToast(`Erro ao ${acao === 'fechar' ? 'fechar' : 'reabrir'} o projeto: ${e.message}`);
     }
   }));
   el.querySelectorAll('[data-excluir-proj]').forEach(b => b.addEventListener('click', async (ev) => {
@@ -510,7 +510,7 @@ async function t1_carregarProjetos() {
     const id = Number(b.dataset.excluirProj);
     try {
       await api.del(`/api/projetos/${id}`);
-    } catch (err) { alert('Erro ao excluir projeto: ' + err.message); return; }
+    } catch (err) { avisoToast('Erro ao excluir projeto: ' + err.message); return; }
     if (state.projetoId === id) await t1_fecharProjetoAtivo();
     if (t1_editandoProjetoId === id) t1_editandoProjetoId = null;
     await t1_carregarProjetos();
@@ -645,7 +645,7 @@ async function t1_carregarFiltroFabGlobal() {
 
 async function t1_aplicarFabGlobal(t) {
   const fab = document.getElementById(t.sel).value;
-  if (!fab) { alert('Selecione um fabricante elegível.'); return; }
+  if (!fab) { avisoToast('Selecione um fabricante elegível.'); return; }
   if (!confirm(`Aplicar "${fab}" como fabricante considerado em todos os ${t.nome} do projeto?`)) return;
   await api.post(`/api/projetos/${state.projetoId}/fabricante-global/aplicar`, { tipo: t.tipo, fabricante: fab });
   const msg = document.getElementById(t.msg);
@@ -709,7 +709,7 @@ async function t1_salvarProjeto() {
     observacoes_revisao: document.getElementById('p_observacoes_revisao').value || null,
   };
   if (!payload.pasta_salvamento) {
-    alert('A Pasta de Salvamento é obrigatória. Defina a pasta antes de salvar.');
+    avisoToast('A Pasta de Salvamento é obrigatória. Defina a pasta antes de salvar.');
     return;
   }
   let p;

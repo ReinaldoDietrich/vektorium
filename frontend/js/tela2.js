@@ -245,11 +245,11 @@ function t2_autoSalvar() {
 
 async function t2_salvarCamara() {
   const payload = t2_coletarPayload();
-  if (!payload.sistema_id) { alert('Selecione o Sistema.'); return; }
+  if (!payload.sistema_id) { avisoToast('Selecione o Sistema.'); return; }
   if (payload.utilizar_valv_reg_pressao === 'Sim') {
     const dt = payload.dt_evaporacao_desejado;
     if (dt == null || !(dt > 4 && dt < 10)) {
-      alert('Dt. Evaporação Desejado deve ser maior que 4 e menor que 10.');
+      avisoToast('Dt. Evaporação Desejado deve ser maior que 4 e menor que 10.');
       return;
     }
   }
@@ -449,13 +449,13 @@ function t2_renderEquipamentos(itens) {
       await api.del(`/api/camaras-completo/${t2_editandoId}/equipamentos/${b.dataset.excluirEquip}`);
       t2_atualizarPainel(t2_editandoId);
       t2_carregarLista();
-    } catch (err) { alert('Erro ao excluir equipamento: ' + err.message); }
+    } catch (err) { avisoToast('Erro ao excluir equipamento: ' + err.message); }
   }));
 }
 
 async function t2_addEquipamento() {
-  if (!t2_editandoId) { alert('Salve a câmara primeiro.'); return; }
-  if (document.querySelectorAll('#c2_equipList tbody tr').length >= 5) { alert('Máximo de 5 equipamentos por câmara.'); return; }
+  if (!t2_editandoId) { avisoToast('Salve a câmara primeiro.'); return; }
+  if (document.querySelectorAll('#c2_equipList tbody tr').length >= 5) { avisoToast('Máximo de 5 equipamentos por câmara.'); return; }
   const tipo_equipamento_id = document.getElementById('c2_eqTipo').value;
   if (!tipo_equipamento_id) return;
   await api.post(`/api/camaras-completo/${t2_editandoId}/equipamentos`, {
@@ -477,12 +477,12 @@ function t2_togglePortaAdj() {
 
 async function t2_addPorta() {
   if (!t2_editandoId) {
-    if (!document.getElementById('c2_sistema_id').value) { alert('Selecione o Sistema primeiro.'); return; }
+    if (!document.getElementById('c2_sistema_id').value) { avisoToast('Selecione o Sistema primeiro.'); return; }
     await t2_salvarCamara();
   }
   const larg = parseNumBR(document.getElementById('c2_pt_larg').value);
   const alt = parseNumBR(document.getElementById('c2_pt_alt').value);
-  if (!larg || !alt) { alert('Informe largura e altura da porta.'); return; }
+  if (!larg || !alt) { avisoToast('Informe largura e altura da porta.'); return; }
   const fonte = document.getElementById('c2_pt_fonte').value;
   await api.post(`/api/camaras-completo/${t2_editandoId}/portas`, {
     quantidade: parseInt(document.getElementById('c2_pt_qtd').value, 10) || 1,
@@ -544,11 +544,11 @@ async function t2_delPorta(id) {
   try {
     await api.del(`/api/camaras-completo/portas/${id}`);
     await t2_atualizarPainelPortas();
-  } catch (err) { alert('Erro ao excluir porta: ' + err.message); }
+  } catch (err) { avisoToast('Erro ao excluir porta: ' + err.message); }
 }
 
 async function t2_addForcador() {
-  if (!t2_editandoId) { alert('Salve a câmara primeiro.'); return; }
+  if (!t2_editandoId) { avisoToast('Salve a câmara primeiro.'); return; }
   const fabricante_id = document.getElementById('c2_evFab').value, linha_id = document.getElementById('c2_evLinha').value;
   if (!fabricante_id || !linha_id) return;
   await api.post(`/api/camaras-completo/${t2_editandoId}/forcadores`, { fabricante_id: Number(fabricante_id), linha_id: Number(linha_id), folga_desejada: 10 });
@@ -605,10 +605,10 @@ async function t2_previewValvulas() {
   const input = document.getElementById('vi_arquivo');
   const file = input.files[0];
   if (!file) return;
-  if (!state.projetoId) { alert('Selecione um projeto primeiro.'); return; }
+  if (!state.projetoId) { avisoToast('Selecione um projeto primeiro.'); return; }
   const resultado = await api.upload(`/api/valvulas-import/preview?projeto_id=${state.projetoId}`, file);
   input.value = '';
-  if (resultado.erro) { alert(resultado.erro); return; }
+  if (resultado.erro) { avisoToast(resultado.erro); return; }
   t2_previewValvulasItens = resultado.itens;
   t2_renderPreviewValvulas();
   document.getElementById('vi_previewWrap').style.display = 'block';
@@ -653,7 +653,7 @@ async function t2_confirmarImportacaoValvulas() {
       + `Cancelar = MANTER os existentes e importar apenas as válvulas ainda vazias.`);
   }
   const resultado = await api.post('/api/valvulas-import/confirmar', { itens: t2_previewValvulasItens, sobrepor });
-  alert(`Importação concluída: ${resultado.criadas} criada(s), ${resultado.atualizadas} atualizada(s)`
+  avisoToast(`Importação concluída: ${resultado.criadas} criada(s), ${resultado.atualizadas} atualizada(s)`
     + (resultado.mantidas ? `, ${resultado.mantidas} mantida(s) (já preenchidas — sem sobrepor)` : '')
     + (resultado.ignoradas ? `, ${resultado.ignoradas} ignorada(s) (identificador não encontrado no projeto)` : '') + '.');
   t2_cancelarPreviewValvulas();

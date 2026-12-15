@@ -194,11 +194,11 @@ function t3_autoSalvar() {
 
 async function t3_salvarCamara() {
   const payload = t3_coletarPayload();
-  if (!payload.sistema_id) { alert('Selecione o Sistema.'); return; }
+  if (!payload.sistema_id) { avisoToast('Selecione o Sistema.'); return; }
   if (payload.utilizar_valv_reg_pressao === 'Sim') {
     const dt = payload.dt_evaporacao_desejado;
     if (dt == null || !(dt > 4 && dt < 10)) {
-      alert('Dt. Evaporação Desejado deve ser maior que 4 e menor que 10.');
+      avisoToast('Dt. Evaporação Desejado deve ser maior que 4 e menor que 10.');
       return;
     }
   }
@@ -306,7 +306,7 @@ function t3_renderCalculo(calc) {
 }
 
 async function t3_addForcador() {
-  if (!t3_editandoId) { alert('Salve a câmara primeiro.'); return; }
+  if (!t3_editandoId) { avisoToast('Salve a câmara primeiro.'); return; }
   const fabricante_id = document.getElementById('c3_evFab').value, linha_id = document.getElementById('c3_evLinha').value;
   if (!fabricante_id || !linha_id) return;
   await api.post(`/api/camaras-simples/${t3_editandoId}/forcadores`, { fabricante_id: Number(fabricante_id), linha_id: Number(linha_id), folga_desejada: 10 });

@@ -33,8 +33,8 @@ function initTela7() {
     btn.style.pointerEvents = 'none'; btn.style.opacity = '0.5';
     try {
       const n = await atualizarCamposPorArvore();
-      alert(`${n} campo(s) atualizado(s) com base na árvore.`);
-    } catch (e) { alert('Erro: ' + (e.message || e)); }
+      avisoToast(`${n} campo(s) atualizado(s) com base na árvore.`);
+    } catch (e) { avisoToast('Erro: ' + (e.message || e)); }
     finally { btn.style.pointerEvents = ''; btn.style.opacity = ''; }
   });
   document.getElementById('cfg_btnAddClassificacaoSistema').addEventListener('click', () => t7_tabelaGenerica.classificacaoSistema.add());
@@ -129,7 +129,7 @@ async function t7_backupBanco() {
     a.remove();
     URL.revokeObjectURL(a.href);
   } catch (e) {
-    alert('Erro ao fazer backup: ' + e.message);
+    avisoToast('Erro ao fazer backup: ' + e.message);
   }
 }
 
@@ -149,7 +149,7 @@ function t7_criarTabelaGenerica(containerId, apiPath, campos, defaults) {
       tr.querySelector('[data-excluir]').addEventListener('click', async () => {
         if (!confirm('Excluir este item?')) return;
         try { await api.del(`${apiPath}/${tr.dataset.id}`); carregar(); }
-        catch (err) { alert('Erro ao excluir: ' + err.message); }
+        catch (err) { avisoToast('Erro ao excluir: ' + err.message); }
       });
     });
   }
@@ -160,14 +160,14 @@ function t7_criarTabelaGenerica(containerId, apiPath, campos, defaults) {
       payload[c.key] = c.tipo === 'number' ? parseNumBR(v) : v;
     });
     try { await api.put(`${apiPath}/${tr.dataset.id}`, payload); }
-    catch (err) { alert('Erro ao salvar: ' + err.message); }
+    catch (err) { avisoToast('Erro ao salvar: ' + err.message); }
   }
   async function add() {
     const el = document.getElementById(containerId);
     await Promise.all(Array.from(el.querySelectorAll('tbody tr')).map(tr => salvarLinha(tr)));
     const payload = typeof defaults === 'function' ? defaults() : (defaults || {});
     try { await api.post(apiPath, payload); carregar(); }
-    catch (err) { alert('Erro ao adicionar: ' + err.message); }
+    catch (err) { avisoToast('Erro ao adicionar: ' + err.message); }
   }
   return { carregar, add };
 }
@@ -281,7 +281,7 @@ const t7_paineisPortasMatriz = (function () {
       for (const x of extrasDaColuna(cat)) {
         const ex = el.querySelector(`[data-extrafor="${cat}"][data-campo="${x.campo}"][data-row="${row}"]`);
         const v = ex ? ex.value.trim() : '';
-        if (!v && !x.opcional) { alert(`Preencha "${x.label}" para incluir em ${cat}.`); render(); return; }
+        if (!v && !x.opcional) { avisoToast(`Preencha "${x.label}" para incluir em ${cat}.`); render(); return; }
         if (v) payload[x.campo] = v;
       }
       await api.post(API, payload);
@@ -583,7 +583,7 @@ const t7_arvoreIdsComerciais = (function () {
       tr.querySelector('[data-excluir]').addEventListener('click', async () => {
         if (!confirm('Excluir este item (e possíveis itens abaixo dele ficarão órfãos)?')) return;
         try { await api.del(`${apiPath}/${tr.querySelector('[data-excluir]').dataset.excluir}`); await carregar(); }
-        catch (err) { alert('Erro ao excluir: ' + err.message); }
+        catch (err) { avisoToast('Erro ao excluir: ' + err.message); }
       });
       tr.querySelector('[data-add-filho]').addEventListener('click', () => addFilho(tr.querySelector('[data-add-filho]').dataset.addFilho));
     });
@@ -609,7 +609,7 @@ const t7_arvoreIdsComerciais = (function () {
   // (aprovado 2026-08-09, "só arrastar", sem edição direta da coluna Nível).
   async function mover(codigoOrigem, novoPaiCodigo) {
     if (codigoOrigem === novoPaiCodigo || novoPaiCodigo.startsWith(codigoOrigem + '.')) {
-      alert('Não é possível mover um item para dentro dele mesmo.');
+      avisoToast('Não é possível mover um item para dentro dele mesmo.');
       return;
     }
     const origem = cache.find(i => i.codigo === codigoOrigem);
@@ -618,7 +618,7 @@ const t7_arvoreIdsComerciais = (function () {
     try {
       preview = await api.post(`${apiPath}/${origem.id}/mover-preview`, { novo_pai_codigo: novoPaiCodigo });
     } catch (e) {
-      alert('Não foi possível calcular a movimentação: ' + (e.message || e));
+      avisoToast('Não foi possível calcular a movimentação: ' + (e.message || e));
       return;
     }
     const linhasMapa = Object.entries(preview.mapa).map(([de, para]) => `  ${de}  →  ${para}`).join('\n');
@@ -646,7 +646,7 @@ const t7_arvoreIdsComerciais = (function () {
     const fator = tr.querySelector('[data-campo="fator_venda_padrao_id"]');
     if (fator) payload.fator_venda_padrao_id = fator.value ? Number(fator.value) : null;
     try { await api.put(`${apiPath}/${tr.dataset.id}`, payload); await carregar(); }
-    catch (err) { alert('Erro ao salvar: ' + err.message); }
+    catch (err) { avisoToast('Erro ao salvar: ' + err.message); }
   }
 
   function addFilho(paiCodigo) {
@@ -654,7 +654,7 @@ const t7_arvoreIdsComerciais = (function () {
       if (!v.nome || !v.nome.trim()) return;
       const codigo = proximoCodigoFilho(paiCodigo);
       try { await api.post(apiPath, { codigo, nome: v.nome.trim(), ordem: 0 }); await carregar(); }
-      catch (err) { alert('Erro ao adicionar: ' + err.message); }
+      catch (err) { avisoToast('Erro ao adicionar: ' + err.message); }
     });
   }
 
@@ -663,7 +663,7 @@ const t7_arvoreIdsComerciais = (function () {
       if (!v.nome || !v.nome.trim()) return;
       const codigo = proximoCodigoFilho(null);
       try { await api.post(apiPath, { codigo, nome: v.nome.trim(), ordem: 0 }); await carregar(); }
-      catch (err) { alert('Erro ao adicionar: ' + err.message); }
+      catch (err) { avisoToast('Erro ao adicionar: ' + err.message); }
     });
   }
 
@@ -717,10 +717,10 @@ async function t7_salvarTabela02Faixas() {
   });
   try {
     await api.put('/api/catalogos/tabela02-faixas', { faixas });
-    alert('Tabela 02 (faixas de área) salva.');
+    avisoToast('Tabela 02 (faixas de área) salva.');
     try { localStorage.setItem('catalogosDirty', 'true'); } catch (_) {}
     t7_carregarTabela02Faixas();
-  } catch (err) { alert('Erro ao salvar: ' + err.message); }
+  } catch (err) { avisoToast('Erro ao salvar: ' + err.message); }
 }
 
 // ---------- Painéis Isolantes — Parede/Teto (tabela cruzada Espessura × PIR/EPS) ----------
@@ -781,7 +781,7 @@ async function t7_salvarCelulaParedeTeto(inp) {
   } else {
     // Vão máx. só edita um registro existente (não cria linha — U é obrigatório para criar).
     if (!id) {
-      if (valor !== '') alert('Preencha primeiro o U desta célula (PIR/EPS) para depois informar o Vão máx.');
+      if (valor !== '') avisoToast('Preencha primeiro o U desta célula (PIR/EPS) para depois informar o Vão máx.');
       t7_carregarIsolamentoParedeTeto();
       return;
     }
@@ -800,7 +800,7 @@ function t7_addEspessura() {
 }
 function _t7_inserirEspessura(esp) {
   const el = document.getElementById('cfg_isolamentoParedeTeto');
-  if (el.querySelector(`tr[data-espessura="${esp}"]`)) { alert('Essa espessura já existe.'); return; }
+  if (el.querySelector(`tr[data-espessura="${esp}"]`)) { avisoToast('Essa espessura já existe.'); return; }
   const tbody = el.querySelector('tbody');
   tbody.insertAdjacentHTML('beforeend', `
     <tr data-espessura="${esp}">
@@ -972,8 +972,8 @@ async function t7_carregar() {
     const id = b.dataset.cfgSalvar;
     const elCampo = document.querySelector(`[data-cfg-valor="${id}"]`);
     const valor = elCampo.tagName === 'SELECT' ? Number(elCampo.value) : parseNumBR(elCampo.value);
-    try { await api.put(`/api/catalogos/configuracao-global/${id}`, { valor }); alert('Configuração salva.'); }
-    catch (err) { alert('Erro ao salvar: ' + err.message); }
+    try { await api.put(`/api/catalogos/configuracao-global/${id}`, { valor }); avisoToast('Configuração salva.'); }
+    catch (err) { avisoToast('Erro ao salvar: ' + err.message); }
   }));
 
   const masterDiv = document.getElementById('cfg_masterActions');
@@ -988,7 +988,7 @@ async function t7_carregar() {
 // ──────────────────────────────────────────────────────────────────────────────
 
 async function t7_importarBanco() {
-  if (!state.isMaster) { alert('Função exclusiva do administrador.'); return; }
+  if (!state.isMaster) { avisoToast('Função exclusiva do administrador.'); return; }
 
   let caminho = null;
   if (window.vektorium && typeof window.vektorium.escolherArquivoDB === 'function') {
@@ -1011,18 +1011,14 @@ async function t7_importarBanco() {
   try {
     const r = await api.post('/api/sistema/importar-banco', { caminho });
     if (r.ok === false) throw new Error(r.detail || 'Erro na importação');
-    alert(
-      'Banco importado com sucesso!\n\n' +
-      'Backup de segurança: ' + r.backup_seguranca + '\n\n' +
-      'O aplicativo será reiniciado.'
-    );
+    avisoToast('Banco importado com sucesso! Backup: ' + r.backup_seguranca + '. Reiniciando...', 6000);
     if (window.vektorium && typeof window.vektorium.sair === 'function') {
       await window.vektorium.sair();
     } else {
       location.reload();
     }
   } catch (e) {
-    alert('Erro ao importar banco: ' + (e.message || e));
+    avisoToast('Erro ao importar banco: ' + (e.message || e));
   } finally {
     esconderLoading();
   }
@@ -1030,7 +1026,7 @@ async function t7_importarBanco() {
 
 
 async function t7_deploy() {
-  if (!state.isMaster) { alert('Função exclusiva do administrador.'); return; }
+  if (!state.isMaster) { avisoToast('Função exclusiva do administrador.'); return; }
 
   const confirma = confirm(
     'DEPLOY — Copiar código de desenvolvimento para Program Files.\n\n' +
@@ -1053,17 +1049,14 @@ async function t7_deploy() {
     });
     const dados = await r.json();
     if (!r.ok) throw new Error(dados.detail || 'Erro no deploy');
-    alert(
-      'Deploy concluído com sucesso!\n\n' +
-      'Etapas:\n' + (dados.etapas || []).map(function(e) { return '  \u2713 ' + e; }).join('\n') +
-      (dados.erros && dados.erros.length ? '\n\nAvisos:\n' + dados.erros.join('\n') : '') +
-      '\n\nReinicie o aplicativo para usar a versão atualizada.'
-    );
+    const etapas = (dados.etapas || []).map(function(e) { return e; }).join(", ");
+    const avisos = dados.erros && dados.erros.length ? " Avisos: " + dados.erros.join("; ") : "";
+    avisoToast("Deploy concluído! Etapas: " + etapas + avisos + ". Reinicie o aplicativo.", 8000);
   } catch (e) {
     if (e.name === 'TimeoutError') {
-      alert('Deploy expirou (tempo limite de 3 minutos).\nVerifique se o UAC foi aceito.');
+      avisoToast('Deploy expirou (tempo limite de 3 minutos). Verifique se o UAC foi aceito.');
     } else {
-      alert('Erro no deploy: ' + (e.message || e));
+      avisoToast('Erro no deploy: ' + (e.message || e));
     }
   } finally {
     esconderLoading();
@@ -1072,7 +1065,7 @@ async function t7_deploy() {
 
 
 async function t7_buildExe() {
-  if (!state.isMaster) { alert('Função exclusiva do administrador.'); return; }
+  if (!state.isMaster) { avisoToast('Função exclusiva do administrador.'); return; }
 
   const confirma = confirm(
     'BUILD EXE — Gerar instalador do Vektorium.\n\n' +
@@ -1098,17 +1091,14 @@ async function t7_buildExe() {
     });
     const dados = await r.json();
     if (!r.ok) throw new Error(dados.detail || 'Erro no build');
-    alert(
-      'Build EXE concluído com sucesso!\n\n' +
-      'Etapas:\n' + (dados.etapas || []).map(function(e) { return '  \u2713 ' + e; }).join('\n') +
-      (dados.erros && dados.erros.length ? '\n\nAvisos:\n' + dados.erros.join('\n') : '') +
-      '\n\nO instalador está em:\nB:\\Documentos Programas\\App Carga Térmica\\Instalação EXE'
-    );
+    const etapasB = (dados.etapas || []).map(function(e) { return e; }).join(", ");
+    const avisosB = dados.erros && dados.erros.length ? " Avisos: " + dados.erros.join("; ") : "";
+    avisoToast("Build EXE concluído! Etapas: " + etapasB + avisosB, 8000);
   } catch (e) {
     if (e.name === 'TimeoutError') {
-      alert('Build expirou (tempo limite de 11 minutos).\nVerifique o terminal para mais detalhes.');
+      avisoToast('Build expirou (tempo limite de 11 minutos). Verifique o terminal.', 6000);
     } else {
-      alert('Erro no build: ' + (e.message || e));
+      avisoToast('Erro no build: ' + (e.message || e));
     }
   } finally {
     esconderLoading();

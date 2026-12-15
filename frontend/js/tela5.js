@@ -287,7 +287,7 @@ async function t5_salvarQuadroTensaoFonte() {
 async function t5_salvarObservacao() {
   if (!state.projetoId) return;
   await api.put(`/api/compilacao/observacao?projeto_id=${state.projetoId}`, { texto: document.getElementById('t5_observacao').value });
-  alert('Observação salva.');
+  avisoToast('Observação salva.');
 }
 
 async function t5_restaurarObservacao() {

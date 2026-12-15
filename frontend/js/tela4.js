@@ -74,7 +74,7 @@ function t4_novoExpositor() {
 async function t4_salvarExpositor() {
   const payload = {};
   T4_CAMPOS.forEach(c => { const el = document.getElementById('c4_' + c); payload[c] = el.value ? Number(el.value) : null; });
-  if (!payload.sistema_id) { alert('Selecione o Sistema.'); return; }
+  if (!payload.sistema_id) { avisoToast('Selecione o Sistema.'); return; }
   let resultado;
   if (t4_editandoId) resultado = await api.put(`/api/expositores/${t4_editandoId}`, payload);
   else resultado = await api.post('/api/expositores', payload);
@@ -152,12 +152,12 @@ function t4_renderModulos(modulos) {
     try {
       await api.del(`/api/expositores/${t4_editandoId}/modulos/${b.dataset.excluirModulo}`);
       t4_abrirExpositor(t4_editandoId);
-    } catch (err) { alert('Erro ao excluir módulo: ' + err.message); }
+    } catch (err) { avisoToast('Erro ao excluir módulo: ' + err.message); }
   }));
 }
 
 async function t4_addModulo() {
-  if (!t4_editandoId) { alert('Salve o expositor primeiro.'); return; }
+  if (!t4_editandoId) { avisoToast('Salve o expositor primeiro.'); return; }
   const comprimento_modulo = parseNumBR(document.getElementById('c4_modCompr').value.replace(',', '.'));
   const qtd = Number(document.getElementById('c4_modQtd').value) || 1;
   await api.post(`/api/expositores/${t4_editandoId}/modulos`, { comprimento_modulo, qtd });
