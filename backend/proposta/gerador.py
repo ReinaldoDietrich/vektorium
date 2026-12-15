@@ -85,7 +85,7 @@ def _orcamento_filtrado(db, projeto_id, filtro=None):
     from .. import models as m
     margem = cp._margem_negociacao(db, projeto_id)
     projeto = db.get(m.Projeto, projeto_id)
-    empresa = db.get(m.EmpresaFaturamento, projeto.empresa_id) if projeto and projeto.empresa_id else None
+    empresa = cp._empresa_ou_snap(db, projeto) if projeto else None
     soma_comissao = sum(
         (v.percentual or 0) for v in
         db.query(m.ComissaoVendedorProjeto).filter_by(projeto_id=projeto_id).all())

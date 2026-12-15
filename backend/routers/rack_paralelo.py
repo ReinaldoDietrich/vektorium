@@ -85,7 +85,7 @@ MATERIAIS_PADRAO = [
 ]
 
 CAMPOS_RACK = {
-    "quantidade_compressores", "quantidade_paralelo", "folga_tecnica_pct", "filtro_motor_compressor", "linha_compressor", "fabricante_compressor",
+    "quantidade_compressores", "quantidade_paralelo", "folga_tecnica_pct", "filtro_motor_compressor", "linha_compressor", "fabricante_compressor", "id_comercial_compressor",
     "modelo_compressor", "cop_compressor", "capacidade_compressor_kcal_h", "potencia_total_w",
     "corrente_nominal_a", "vazao_massica_kg_h", "peso_compressor_kg",
     "corrente_maxima_trabalho_a", "carga_oleo_l", "conexao_descarga", "conexao_succao", "hp_total",
@@ -574,6 +574,20 @@ def _envelope_bitzer_por_motor(db: Session, linha: str):
     return faixas
 
 
+def _dados_posicao(c: m.CompressorRack, percentuais: dict, is_outros: bool) -> dict:
+    d = {"id": c.id, "posicao": c.posicao, "percentual": percentuais.get(c.posicao, 0)}
+    if is_outros:
+        d.update({
+            "modelo": c.modelo, "capacidade_kcal_h": c.capacidade_kcal_h,
+            "potencia_w": c.potencia_w, "corrente_a": c.corrente_a,
+            "corrente_maxima_a": c.corrente_maxima_a, "cop": c.cop,
+            "vazao_kg_h": c.vazao_kg_h, "peso_kg": c.peso_kg,
+            "conexao_succao": c.conexao_succao, "conexao_descarga": c.conexao_descarga,
+            "carga_oleo_l": c.carga_oleo_l,
+        })
+    return d
+
+
 def _serializar_listar_compressores(db: Session, rack: m.RackParalelo) -> dict:
     _sincronizar_posicoes(db, rack)
     carga_requerida = _carga_por_rack(db, rack)
@@ -587,7 +601,7 @@ def _serializar_listar_compressores(db: Session, rack: m.RackParalelo) -> dict:
         "fabricante_compressor": rack.fabricante_compressor, "linha_compressor": rack.linha_compressor,
         "gas_refrigerante": idc.gas_nome(db, rack.sistema.gas_refrigerante), "tensao_projeto": tensao_projeto,
         "motor_fixo": rack.filtro_motor_compressor, "n_paralelo": _n_paralelo(rack),
-        "posicoes": [{"id": c.id, "posicao": c.posicao, "percentual": percentuais.get(c.posicao, 0)}
+        "posicoes": [_dados_posicao(c, percentuais, rack.fabricante_compressor == "Outros")
                       for c in sorted(rack.compressores, key=lambda x: x.posicao)],
     }
 
@@ -598,14 +612,20 @@ def listar_compressores(rack_id: int, db: Session = Depends(get_db)):
     if not rack:
         raise HTTPException(404, "Rack não encontrado")
     dados = _serializar_listar_compressores(db, rack)
+    if rack.fabricante_compressor == "Outros":
+        return dados
     return calcular_compressores_de_dados(db, dados)
+
+
+_CAMPOS_MANUAL_POSICAO = {
+    "modelo", "capacidade_kcal_h", "potencia_w", "corrente_a", "corrente_maxima_a",
+    "cop", "vazao_kg_h", "peso_kg", "conexao_succao", "conexao_descarga", "carga_oleo_l",
+}
 
 
 @router.put("/{rack_id}/compressores/{posicao}")
 def atualizar_posicao(rack_id: int, posicao: int, payload: dict = Body(...), db: Session = Depends(get_db)):
-    """Só percentual_sistema (posição 1) é editável aqui — fabricante/linha/gás/tensão/modelo da
-    posição não existem mais como escolha própria: fabricante/linha vêm do cabeçalho do rack, gás e
-    tensão do sistema/projeto, e o modelo é escolhido automaticamente (ver listar_compressores)."""
+    """Percentual_sistema (posição 1) e, no modo Outros, campos manuais por posição."""
     c = (db.query(m.CompressorRack).filter_by(rack_id=rack_id, posicao=posicao).first())
     if not c:
         raise HTTPException(404, "Posição não encontrada")
@@ -613,6 +633,10 @@ def atualizar_posicao(rack_id: int, posicao: int, payload: dict = Body(...), db:
     bf.verificar_pai_aberto(c.rack)
     if posicao == 1 and "percentual_sistema" in payload:
         c.percentual_sistema = payload["percentual_sistema"]
+    if c.rack.fabricante_compressor == "Outros":
+        for k in _CAMPOS_MANUAL_POSICAO:
+            if k in payload:
+                setattr(c, k, payload[k])
     db.commit()
     return {"ok": True}
 
@@ -780,38 +804,41 @@ def selecao_condensador(rack_id: int, db: Session = Depends(get_db)):
 
 
 def _resumo_compressores_outros(rack: m.RackParalelo, db: Session) -> dict:
-    """Resumo do rack no modo 'Outros' (fabricante sem polinômio): todos os dados vêm das colunas
-    manuais do próprio rack, sem cálculo polinomial. Retorna a MESMA estrutura JSON que
-    resumo_compressores retorna no modo normal, garantindo compatibilidade com compilacao_geral,
-    calculo_consumo e tela11.js."""
+    """Resumo do rack no modo 'Outros' (fabricante sem polinômio): agrega dados manuais de cada
+    posição (CompressorRack). Retorna a MESMA estrutura JSON que resumo_compressores retorna no
+    modo normal, garantindo compatibilidade com compilacao_geral, calculo_consumo e tela11.js."""
     from ..calculos.comum import W_PARA_KCAL_H
+    _sincronizar_posicoes(db, rack)
     n_paralelo = _n_paralelo(rack)
     carga_sistema_total = _carga_requerida_sistema(db, rack.sistema)
     carga_requerida = carga_sistema_total / n_paralelo
-    qtd = rack.quantidade_compressores or 0
-    cap_unit = rack.capacidade_compressor_kcal_h or 0
-    cap_total = cap_unit * qtd
-    pot_total = rack.potencia_total_w or 0
-    corrente_nom = rack.corrente_nominal_a or 0
-    vazao = rack.vazao_massica_kg_h or 0
-    cop = rack.cop_compressor
-    corrente_max = rack.corrente_maxima_trabalho_a
+    posicoes = sorted(rack.compressores, key=lambda x: x.posicao)
+    cap_total = sum((c.capacidade_kcal_h or 0) for c in posicoes)
+    pot_total = sum((c.potencia_w or 0) for c in posicoes)
+    corrente_total = sum((c.corrente_a or 0) for c in posicoes)
+    vazao_total = sum((c.vazao_kg_h or 0) for c in posicoes)
+    corrente_max_total = sum((c.corrente_maxima_a or 0) for c in posicoes)
     calor_rejeitado = (cap_total + pot_total * W_PARA_KCAL_H) if (cap_total and pot_total) else None
     completo = bool(cap_total and pot_total)
     folga_real = (round(folga_percentual(cap_total, carga_requerida), 1)
                   if completo and carga_requerida else None)
     carga_gas_estimada_kg = _carga_gas_estimada_sistema(db, rack.sistema, rack.tanque_liquido_l)
     demanda_total = carga_requerida * (1 + (rack.folga_tecnica_pct or 0) / 100)
-    grupo = {
-        "modelo": rack.modelo_compressor or "Outros",
-        "quantidade": qtd,
-        "capacidade_unitaria_kcal_h": round(cap_unit, 1) if cap_unit else None,
-        "peso": rack.peso_compressor_kg,
-        "conexao_succao": rack.conexao_succao,
-        "conexao_descarga": rack.conexao_descarga,
-        "carga_oleo": rack.carga_oleo_l,
-        "corrente_maxima_operacao_a": corrente_max,
-    }
+    grupos_por_modelo = {}
+    for c in posicoes:
+        nome = c.modelo or "Outros"
+        if nome not in grupos_por_modelo:
+            grupos_por_modelo[nome] = {
+                "modelo": nome, "quantidade": 0,
+                "capacidade_unitaria_kcal_h": round(c.capacidade_kcal_h, 1) if c.capacidade_kcal_h else None,
+                "peso": c.peso_kg, "conexao_succao": c.conexao_succao,
+                "conexao_descarga": c.conexao_descarga, "carga_oleo": c.carga_oleo_l,
+                "corrente_maxima_operacao_a": c.corrente_maxima_a,
+            }
+        grupos_por_modelo[nome]["quantidade"] += 1
+    grupos = list(grupos_por_modelo.values())
+    cop_values = [c.cop for c in posicoes if c.cop]
+    cop_medio = round(sum(cop_values) / len(cop_values), 2) if cop_values else None
     return {
         "manual": True,
         "posicoes": [],
@@ -823,15 +850,15 @@ def _resumo_compressores_outros(rack: m.RackParalelo, db: Session) -> dict:
             "quantidade_paralelo": n_paralelo,
             "capacidade_total_kcal_h": round(cap_total, 1),
             "potencia_total_w": round(pot_total, 1),
-            "corrente_total_a": round(corrente_nom, 2),
-            "vazao_total_kg_h": round(vazao, 1),
+            "corrente_total_a": round(corrente_total, 2),
+            "vazao_total_kg_h": round(vazao_total, 1),
             "calor_rejeitado_total_kcal_h": round(calor_rejeitado, 1) if calor_rejeitado is not None else None,
-            "cop": cop,
-            "grupos_modelo": [grupo],
+            "cop": cop_medio,
+            "grupos_modelo": grupos,
             "carga_gas_estimada_kg": carga_gas_estimada_kg,
             "folga_real_pct": folga_real,
             "atende_demanda": completo and cap_total >= demanda_total,
-            "corrente_maxima_total_a": corrente_max,
+            "corrente_maxima_total_a": round(corrente_max_total, 2) if corrente_max_total else None,
         },
         "nota": "Dados inseridos manualmente (fabricante 'Outros') — sem cálculo polinomial.",
     }

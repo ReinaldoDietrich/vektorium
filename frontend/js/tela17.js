@@ -156,9 +156,51 @@ async function t17_carregarEmpresaProjeto() {
     empresas.map(e => `<option value="${e.id}" ${atual && atual.id === e.id ? 'selected' : ''}>${e.razao_social} (${e.cnpj || '—'})</option>`).join('');
   const info = document.getElementById('t17_empresaInfo');
   if (atual) {
-    info.innerHTML = `ICMS: ${((atual.pct_imposto_vendas || 0) * 100).toFixed(1)}% | ISS: ${((atual.pct_imposto_servicos || 0) * 100).toFixed(1)}%`;
+    const verif = await api.get(`/api/composicao-preco/verificar-impostos?projeto_id=${state.projetoId}`);
+    const sv = (verif.snap.vendas * 100).toFixed(1);
+    const ss = (verif.snap.servicos * 100).toFixed(1);
+    info.innerHTML = `ICMS Vendas: <input type="text" id="t17_snapVendas" value="${sv}" style="width:55px;text-align:right;">%`
+      + ` &nbsp;|&nbsp; ISS Serviços: <input type="text" id="t17_snapServicos" value="${ss}" style="width:55px;text-align:right;">%`;
+    document.getElementById('t17_snapVendas').addEventListener('change', t17_salvarImpostosProjeto);
+    document.getElementById('t17_snapServicos').addEventListener('change', t17_salvarImpostosProjeto);
   } else {
     info.innerHTML = '<em>Nenhuma empresa vinculada — impostos não serão aplicados.</em>';
+  }
+}
+
+async function t17_salvarImpostosProjeto() {
+  const v = parseNumBR(document.getElementById('t17_snapVendas').value) / 100;
+  const s = parseNumBR(document.getElementById('t17_snapServicos').value) / 100;
+  await api.put(`/api/composicao-preco/impostos-projeto?projeto_id=${state.projetoId}`,
+    { pct_imposto_vendas: v, pct_imposto_servicos: s });
+  const tudo = await t17_carregarTudo(false);
+  t17_renderBlocos(tudo.composicao);
+  t17_renderResumo(tudo.resumo);
+  t17_renderTabelaOrcamento(tudo.composicao);
+  t17_renderComissionamento(tudo.comissionamento);
+  t17_renderDre(tudo.dre);
+}
+
+async function t17_verificarImpostos() {
+  const verif = await api.get(`/api/composicao-preco/verificar-impostos?projeto_id=${state.projetoId}`);
+  if (!verif.diferente) return;
+  const svOld = (verif.snap.vendas * 100).toFixed(1);
+  const svNew = (verif.empresa.vendas * 100).toFixed(1);
+  const ssOld = (verif.snap.servicos * 100).toFixed(1);
+  const ssNew = (verif.empresa.servicos * 100).toFixed(1);
+  const msg = `Os impostos da empresa foram alterados desde a última atualização do projeto.\n\n`
+    + `ICMS Vendas: ${svOld}% → ${svNew}%\n`
+    + `ISS Serviços: ${ssOld}% → ${ssNew}%\n\n`
+    + `Deseja atualizar os impostos do projeto?`;
+  if (confirm(msg)) {
+    await api.put(`/api/composicao-preco/atualizar-impostos?projeto_id=${state.projetoId}`);
+    await t17_carregarEmpresaProjeto();
+    const tudo = await t17_carregarTudo(false);
+    t17_renderBlocos(tudo.composicao);
+    t17_renderResumo(tudo.resumo);
+    t17_renderTabelaOrcamento(tudo.composicao);
+    t17_renderComissionamento(tudo.comissionamento);
+    t17_renderDre(tudo.dre);
   }
 }
 
@@ -191,6 +233,10 @@ async function t17_carregarFatoresProjeto() {
         <option value="Repasse" ${f.tipo === 'Repasse' ? 'selected' : ''}>Repasse</option>
       </select></td>
       <td><input data-campo="descricao" value="${f.descricao}" style="width:100%;"></td>
+      <td><select data-campo="tipo_faturamento" style="width:100px;">
+        <option value="Próprio" ${(f.tipo_faturamento || 'Próprio') === 'Próprio' ? 'selected' : ''}>Próprio</option>
+        <option value="Direto" ${f.tipo_faturamento === 'Direto' ? 'selected' : ''}>Direto</option>
+      </select></td>
       <td><input data-campo="pct_margem" value="${((f.pct_margem || 0) * 100).toFixed(1)}" style="width:60px;"></td>
       <td><span class="btn-text danger" data-del-fator-proj>x</span></td>
     </tr>`).join('');
@@ -260,6 +306,7 @@ async function t17_carregar() {
 
   t17_renderDadosProjeto(projeto);
   await t17_carregarEmpresaProjeto();
+  await t17_verificarImpostos();
   await t17_carregarFatoresProjeto();
   t17_popularFiltroCC();
   t17_popularFiltroTipo();

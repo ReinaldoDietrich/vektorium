@@ -98,6 +98,10 @@ class Projeto(Base):
     # SE-202: empresa de faturamento vinculada ao projeto (1 por projeto)
     empresa_id = Column(Integer, ForeignKey("empresa_faturamento.id"), nullable=True)
 
+    # SE-239: snapshot dos impostos da empresa no momento do uso pelo projeto
+    pct_imposto_vendas_snap = Column(Float, nullable=True)
+    pct_imposto_servicos_snap = Column(Float, nullable=True)
+
     sistemas = relationship("SistemaRefrigeracao", back_populates="projeto", cascade="all, delete-orphan")
     estacao_climatologica = relationship("CondicaoClimatica")
     empresa = relationship("EmpresaFaturamento")
@@ -1460,6 +1464,7 @@ class RackParalelo(Base):
     tensao = Column(String)
     linha_compressor = Column(String)
     fabricante_compressor = Column(String)
+    id_comercial_compressor = Column(String, nullable=True)
     modelo_compressor = Column(String)
     cop_compressor = Column(Float)
     capacidade_compressor_kcal_h = Column(Float)      # unitária
@@ -1567,6 +1572,16 @@ class CompressorRack(Base):
     modelo = Column(String)
     gas = Column(String)
     tensao = Column(String)
+    capacidade_kcal_h = Column(Float)
+    potencia_w = Column(Float)
+    corrente_a = Column(Float)
+    corrente_maxima_a = Column(Float)
+    cop = Column(Float)
+    vazao_kg_h = Column(Float)
+    peso_kg = Column(Float)
+    conexao_succao = Column(String)
+    conexao_descarga = Column(String)
+    carga_oleo_l = Column(Float)
 
     rack = relationship("RackParalelo", back_populates="compressores")
 

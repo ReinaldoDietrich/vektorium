@@ -130,6 +130,7 @@ async function t11_carregarRackNoForm(r) {
   t11_rackAtual = r;
   t11_fechada = !!r.fechada;
   await t11_popularFabricantesLinhas(r.fabricante_compressor, r.linha_compressor);
+  await t11_popularIdComercialCompressor(r.id_comercial_compressor);
   T11_CAMPOS_TEXTO.forEach(c => { document.getElementById('t11_' + c).value = r[c] ?? ''; });
   T11_CAMPOS_NUM.forEach(c => { document.getElementById('t11_' + c).value = r[c] ?? ''; });
   document.getElementById('t11_filtro_motor_compressor').value = r.filtro_motor_compressor ?? '';
@@ -138,17 +139,6 @@ async function t11_carregarRackNoForm(r) {
   document.getElementById('t11_cargaRequerida').value = fmtNum(r.carga_sistema_total_kcal_h ?? r.carga_requerida_kcal_h);
   if (r.fabricante_compressor === 'Outros') {
     document.getElementById('t11_outros_linha_compressor').value = r.linha_compressor ?? '';
-    document.getElementById('t11_outros_modelo_compressor').value = r.modelo_compressor ?? '';
-    document.getElementById('t11_outros_capacidade').value = r.capacidade_compressor_kcal_h ?? '';
-    document.getElementById('t11_outros_cop').value = r.cop_compressor ?? '';
-    document.getElementById('t11_outros_potencia').value = r.potencia_total_w ?? '';
-    document.getElementById('t11_outros_corrente_nominal').value = r.corrente_nominal_a ?? '';
-    document.getElementById('t11_outros_corrente_maxima').value = r.corrente_maxima_trabalho_a ?? '';
-    document.getElementById('t11_outros_vazao').value = r.vazao_massica_kg_h ?? '';
-    document.getElementById('t11_outros_peso').value = r.peso_compressor_kg ?? '';
-    document.getElementById('t11_outros_conexao_succao').value = r.conexao_succao ?? '';
-    document.getElementById('t11_outros_conexao_descarga').value = r.conexao_descarga ?? '';
-    document.getElementById('t11_outros_carga_oleo').value = r.carga_oleo_l ?? '';
   }
   t11_renderMateriais(r.materiais);
   await t11_carregarOpcoesCondensador();
@@ -221,6 +211,22 @@ async function t11_popularFabricantesLinhas(fabricanteAtual, linhaAtual) {
   t11_atualizarModoOutros();
 }
 
+let t11_idcCompressorCache = null;
+async function t11_popularIdComercialCompressor(valorAtual) {
+  const sel = document.getElementById('t11_id_comercial_compressor');
+  if (!sel) return;
+  if (!t11_idcCompressorCache) {
+    const arvore = await api.get('/api/catalogo-comercial/arvore-ids');
+    t11_idcCompressorCache = arvore.filter(n => n.codigo.startsWith('4.1.2.2.1'));
+  }
+  sel.innerHTML = '<option value="">—</option>' + t11_idcCompressorCache.map(n =>
+    `<option value="${n.codigo}" ${n.codigo === valorAtual ? 'selected' : ''}>${n.codigo} — ${n.nome}</option>`).join('');
+  sel.onchange = async () => {
+    if (!t11_rackAtual || t11_fechada) return;
+    await api.put(`/api/rack-paralelo/${t11_rackAtual.id}`, { id_comercial_compressor: sel.value || null });
+  };
+}
+
 async function t11_recarregarLinhasCabecalho(linhaAtual) {
   const fab = document.getElementById('t11_fabricante_compressor').value;
   const linha = document.getElementById('t11_linha_compressor');
@@ -231,16 +237,13 @@ async function t11_recarregarLinhasCabecalho(linhaAtual) {
 
 function t11_atualizarModoOutros() {
   const isOutros = document.getElementById('t11_fabricante_compressor').value === 'Outros';
-  document.getElementById('t11_campos_outros').style.display = isOutros ? '' : 'none';
+  document.getElementById('t11_campos_outros').style.display = 'none';
   document.getElementById('t11_linha_compressor').parentElement.style.display = isOutros ? 'none' : '';
   document.getElementById('t11_linha_compressor_manual_wrap').style.display = isOutros ? '' : 'none';
-  document.getElementById('t11_secao_titulo_polinomial').style.display = isOutros ? 'none' : '';
-  document.getElementById('t11_secao_grid_polinomial').style.display = isOutros ? 'none' : '';
-  document.getElementById('t11_comp_semDados').style.display = isOutros ? 'none' : '';
-  const posWrap = document.getElementById('t11_comp_posicoes_wrap');
-  if (posWrap) posWrap.style.display = isOutros ? 'none' : '';
-  const infoP = document.getElementById('t11_comp_info_polinomial');
-  if (infoP) infoP.style.display = isOutros ? 'none' : '';
+  const tituloEl = document.getElementById('t11_secao_titulo_polinomial');
+  if (tituloEl) tituloEl.querySelector('.sub').textContent = isOutros
+    ? '— dados manuais por posição (fabricante Outros)'
+    : '— cálculo em tempo real pelo polinômio EN12900 (padrão Bitzer)';
 }
 
 // Fabricante/Linha Compressor recalculam a Seleção de Compressores inteira — salva e atualiza na
@@ -254,20 +257,11 @@ async function t11_salvarCabecalhoCompressor() {
   const payload = { fabricante_compressor: fab };
   if (fab === 'Outros') {
     payload.linha_compressor = document.getElementById('t11_outros_linha_compressor').value || null;
-    payload.modelo_compressor = document.getElementById('t11_outros_modelo_compressor').value || null;
-    payload.capacidade_compressor_kcal_h = parseNumBR(document.getElementById('t11_outros_capacidade').value);
-    payload.cop_compressor = parseNumBR(document.getElementById('t11_outros_cop').value);
-    payload.potencia_total_w = parseNumBR(document.getElementById('t11_outros_potencia').value);
-    payload.corrente_nominal_a = parseNumBR(document.getElementById('t11_outros_corrente_nominal').value);
-    payload.corrente_maxima_trabalho_a = parseNumBR(document.getElementById('t11_outros_corrente_maxima').value);
-    payload.vazao_massica_kg_h = parseNumBR(document.getElementById('t11_outros_vazao').value);
-    payload.peso_compressor_kg = parseNumBR(document.getElementById('t11_outros_peso').value);
-    payload.conexao_succao = document.getElementById('t11_outros_conexao_succao').value || null;
-    payload.conexao_descarga = document.getElementById('t11_outros_conexao_descarga').value || null;
-    payload.carga_oleo_l = parseNumBR(document.getElementById('t11_outros_carga_oleo').value);
   } else {
     payload.linha_compressor = document.getElementById('t11_linha_compressor').value || null;
   }
+  const idcSel = document.getElementById('t11_id_comercial_compressor');
+  if (idcSel) payload.id_comercial_compressor = idcSel.value || null;
   t11_rackAtual = await api.put(`/api/rack-paralelo/${t11_rackAtual.id}`, payload);
   document.getElementById('t11_modelo_comercial').value = t11_rackAtual.modelo_comercial ?? '—';
   await t11_carregarCompressores();
@@ -282,17 +276,6 @@ async function t11_salvar() {
   payload.filtro_motor_compressor = filtroMotorSalvar ? Number(filtroMotorSalvar) : null;
   if (payload.fabricante_compressor === 'Outros') {
     payload.linha_compressor = document.getElementById('t11_outros_linha_compressor').value || null;
-    payload.modelo_compressor = document.getElementById('t11_outros_modelo_compressor').value || null;
-    payload.capacidade_compressor_kcal_h = parseNumBR(document.getElementById('t11_outros_capacidade').value);
-    payload.cop_compressor = parseNumBR(document.getElementById('t11_outros_cop').value);
-    payload.potencia_total_w = parseNumBR(document.getElementById('t11_outros_potencia').value);
-    payload.corrente_nominal_a = parseNumBR(document.getElementById('t11_outros_corrente_nominal').value);
-    payload.corrente_maxima_trabalho_a = parseNumBR(document.getElementById('t11_outros_corrente_maxima').value);
-    payload.vazao_massica_kg_h = parseNumBR(document.getElementById('t11_outros_vazao').value);
-    payload.peso_compressor_kg = parseNumBR(document.getElementById('t11_outros_peso').value);
-    payload.conexao_succao = document.getElementById('t11_outros_conexao_succao').value || null;
-    payload.conexao_descarga = document.getElementById('t11_outros_conexao_descarga').value || null;
-    payload.carga_oleo_l = parseNumBR(document.getElementById('t11_outros_carga_oleo').value);
   }
   await api.put(`/api/rack-paralelo/${t11_rackAtual.id}`, payload);
   await t11_recarregarRacks(true);
@@ -369,16 +352,34 @@ async function t11_carregarCompressores() {
   const conteudo = document.getElementById('t11_comp_conteudo');
   const isOutros = t11_rackAtual && t11_rackAtual.fabricante_compressor === 'Outros';
   if (isOutros) {
-    const dados = await api.get(`/api/rack-paralelo/${t11_rackAtual.id}/resumo-compressores`);
-    t11_renderResumoCampos(dados.resumo);
-    conteudo.style.display = 'block';
+    if (!t11_rackAtual.quantidade_compressores) {
+      semDados.style.display = 'block';
+      conteudo.style.display = 'none';
+      return;
+    }
+    const compDados = await api.get(`/api/rack-paralelo/${t11_rackAtual.id}/compressores`);
+    const resumoDados = await api.get(`/api/rack-paralelo/${t11_rackAtual.id}/resumo-compressores`);
     semDados.style.display = 'none';
-    document.getElementById('t11_comp_posicoes').innerHTML = '';
-    document.getElementById('t11_comp_nota').textContent = dados.nota;
-    document.getElementById('t11_comp_cargaRequerida').textContent = fmtNum(dados.carga_requerida_kcal_h) + ' kcal/h';
-    document.getElementById('t11_comp_demandaTotal').textContent = fmtNum(dados.demanda_total_kcal_h) + ' kcal/h';
+    conteudo.style.display = 'block';
+    document.getElementById('t11_comp_nota').textContent = resumoDados.nota;
+    document.getElementById('t11_comp_cargaRequerida').textContent = fmtNum(resumoDados.carga_requerida_kcal_h) + ' kcal/h';
+    document.getElementById('t11_comp_demandaTotal').textContent = fmtNum(resumoDados.demanda_total_kcal_h) + ' kcal/h';
     document.getElementById('t11_comp_te').textContent = '—';
     document.getElementById('t11_comp_tc').textContent = '—';
+    const posEl = document.getElementById('t11_comp_posicoes');
+    const posicoesComMinimo = compDados.posicoes.map(p => {
+      const demandaTotal = resumoDados.demanda_total_kcal_h || 0;
+      const pct = p.percentual || 0;
+      return { ...p, capacidade_minima_kcal_h: demandaTotal * pct / 100 };
+    });
+    posEl.innerHTML = posicoesComMinimo.map(p => t11_htmlPosicaoCompressorOutros(p)).join('');
+    posEl.querySelectorAll('.t11-pos-outros').forEach(card => {
+      const pos = parseInt(card.dataset.posicao);
+      card.querySelectorAll('input:not([disabled])').forEach(inp => {
+        inp.addEventListener('change', () => t11_comp_salvarPosicaoOutros(pos));
+      });
+    });
+    t11_renderResumoCampos(resumoDados.resumo);
     await t11_carregarCondensador();
     return;
   }
@@ -463,6 +464,59 @@ function t11_htmlPosicaoCompressor(p) {
     </div>
     <p class="small" style="margin-top:6px;">${badge}${p.resultado ? ` · Potência: ${fmtNum(p.resultado.potencia_w)} W · Corrente: ${fmtNum(p.resultado.corrente_a, 2)} A · Vazão: ${fmtNum(p.resultado.vazao_kg_h)} kg/h` : ''}</p>
   </div>`;
+}
+
+function t11_htmlPosicaoCompressorOutros(p) {
+  const pctField = p.posicao === 1
+    ? `<input type="text" id="t11_comp_pct_${p.posicao}" value="${p.percentual ?? ''}" data-id-campo="T611" style="width:100%;">`
+    : `<input type="text" value="${p.percentual ?? ''}" disabled style="width:100%;">`;
+  const minKcal = p.capacidade_minima_kcal_h != null ? fmtNum(p.capacidade_minima_kcal_h) : '—';
+  return `<div class="t11-pos-outros" data-posicao="${p.posicao}" style="border:1px solid var(--line);border-radius:6px;padding:10px;margin-bottom:8px;">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+      <div style="min-width:70px;"><label class="lbl">Posição</label><input type="text" value="${p.posicao}${p.posicao === 1 ? ' (master)' : ''}" disabled style="width:100%;"></div>
+      <div style="min-width:90px;"><label class="lbl">% Sistema</label>${pctField}</div>
+      <div style="min-width:110px;"><label class="lbl">Mín. (kcal/h)</label><input type="text" value="${minKcal}" disabled style="width:100%;"></div>
+      <div style="min-width:220px;flex:1;"><label class="lbl">Modelo</label><input type="text" class="t11o-modelo" value="${p.modelo ?? ''}" data-id-campo="T612" style="width:100%;"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:8px;">
+      <div><label class="lbl">Capac. unit. (kcal/h)</label><input type="text" class="t11o-capacidade_kcal_h" value="${p.capacidade_kcal_h != null ? fmtNum(p.capacidade_kcal_h, 1) : ''}" data-id-campo="T613" style="width:100%;"></div>
+      <div><label class="lbl">Potência unit. (W)</label><input type="text" class="t11o-potencia_w" value="${p.potencia_w != null ? fmtNum(p.potencia_w, 1) : ''}" data-id-campo="T614" style="width:100%;"></div>
+      <div><label class="lbl">Corrente (A)</label><input type="text" class="t11o-corrente_a" value="${p.corrente_a != null ? fmtNum(p.corrente_a, 2) : ''}" data-id-campo="T615" style="width:100%;"></div>
+      <div><label class="lbl">Corrente máx. (A)</label><input type="text" class="t11o-corrente_maxima_a" value="${p.corrente_maxima_a != null ? fmtNum(p.corrente_maxima_a, 2) : ''}" data-id-campo="T616" style="width:100%;"></div>
+      <div><label class="lbl">COP</label><input type="text" class="t11o-cop" value="${p.cop != null ? fmtNum(p.cop, 2) : ''}" data-id-campo="T617" style="width:100%;"></div>
+      <div><label class="lbl">Vazão (kg/h)</label><input type="text" class="t11o-vazao_kg_h" value="${p.vazao_kg_h != null ? fmtNum(p.vazao_kg_h, 1) : ''}" data-id-campo="T618" style="width:100%;"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px;">
+      <div><label class="lbl">Peso (kg)</label><input type="text" class="t11o-peso_kg" value="${p.peso_kg != null ? fmtNum(p.peso_kg, 1) : ''}" data-id-campo="T619" style="width:100%;"></div>
+      <div><label class="lbl">Conex. sucção</label><input type="text" class="t11o-conexao_succao" value="${p.conexao_succao ?? ''}" data-id-campo="T620" style="width:100%;"></div>
+      <div><label class="lbl">Conex. descarga</label><input type="text" class="t11o-conexao_descarga" value="${p.conexao_descarga ?? ''}" data-id-campo="T621" style="width:100%;"></div>
+      <div><label class="lbl">Carga óleo (L)</label><input type="text" class="t11o-carga_oleo_l" value="${p.carga_oleo_l != null ? fmtNum(p.carga_oleo_l, 1) : ''}" data-id-campo="T622" style="width:100%;"></div>
+    </div>
+  </div>`;
+}
+
+async function t11_comp_salvarPosicaoOutros(posicao) {
+  const card = document.querySelector(`.t11-pos-outros[data-posicao="${posicao}"]`);
+  if (!card) return;
+  const payload = {
+    modelo: card.querySelector('.t11o-modelo').value || null,
+    capacidade_kcal_h: parseNumBRMilhar(card.querySelector('.t11o-capacidade_kcal_h').value),
+    potencia_w: parseNumBRMilhar(card.querySelector('.t11o-potencia_w').value),
+    corrente_a: parseNumBRMilhar(card.querySelector('.t11o-corrente_a').value),
+    corrente_maxima_a: parseNumBRMilhar(card.querySelector('.t11o-corrente_maxima_a').value),
+    cop: parseNumBRMilhar(card.querySelector('.t11o-cop').value),
+    vazao_kg_h: parseNumBRMilhar(card.querySelector('.t11o-vazao_kg_h').value),
+    peso_kg: parseNumBRMilhar(card.querySelector('.t11o-peso_kg').value),
+    conexao_succao: card.querySelector('.t11o-conexao_succao').value || null,
+    conexao_descarga: card.querySelector('.t11o-conexao_descarga').value || null,
+    carga_oleo_l: parseNumBRMilhar(card.querySelector('.t11o-carga_oleo_l').value),
+  };
+  if (posicao === 1) {
+    const pctInput = card.querySelector(`#t11_comp_pct_${posicao}`);
+    if (pctInput) payload.percentual_sistema = parseNumBR(pctInput.value);
+  }
+  await api.put(`/api/rack-paralelo/${t11_rackAtual.id}/compressores/${posicao}`, payload);
+  await t11_carregarCompressores();
 }
 
 async function t11_comp_salvarPercentual(pct) {

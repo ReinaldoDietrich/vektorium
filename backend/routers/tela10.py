@@ -80,10 +80,13 @@ def _gerar_equipamentos(db: Session, projeto_id: int):
         elif ru.get("fonte") == "rack":
             cap = ru.get("carga_total_fornecida_kcal_h")
             # N racks idênticos em paralelo — quantidade do BOM = N.
+            rack_obj = sistema.rack_paralelo
+            rack_idc = rack_obj.id_comercial_compressor if rack_obj else None
             add("Rack Paralelo",
                 f'Rack Paralelo - Flexbox - {_t(ru.get("modelo_comercial"))} - {_t(tensao_eq)} — Sistema {sistema.nome}',
                 "Flexbox", ru.get("quantidade_paralelo") or 1,
-                chave=f"Rack Paralelo — Sistema {sistema.nome}")
+                chave=f"Rack Paralelo — Sistema {sistema.nome}",
+                id_comercial=rack_idc)
 
         cd = s["condensador"]
         if cd.get("fonte") == "rack" and cd.get("modelo_condensador"):

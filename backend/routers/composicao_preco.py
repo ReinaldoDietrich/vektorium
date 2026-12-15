@@ -455,8 +455,69 @@ def vincular_empresa_projeto(projeto_id: int, payload: dict = Body(...), db: Ses
         if not empresa:
             raise HTTPException(404, "Empresa não encontrada")
     projeto.empresa_id = empresa_id
+    if empresa_id:
+        empresa = db.get(m.EmpresaFaturamento, empresa_id)
+        if empresa:
+            projeto.pct_imposto_vendas_snap = empresa.pct_imposto_vendas or 0
+            projeto.pct_imposto_servicos_snap = empresa.pct_imposto_servicos or 0
+    else:
+        projeto.pct_imposto_vendas_snap = None
+        projeto.pct_imposto_servicos_snap = None
     db.commit()
     return {"ok": True, "empresa_id": empresa_id}
+
+
+# ---------------- SE-239: Impostos do Projeto (snap) ----------------
+
+@router.get("/verificar-impostos")
+def verificar_impostos(projeto_id: int, db: Session = Depends(get_db)):
+    projeto = db.get(m.Projeto, projeto_id)
+    if not projeto:
+        raise HTTPException(404, "Projeto não encontrado")
+    snap_vendas = projeto.pct_imposto_vendas_snap
+    snap_servicos = projeto.pct_imposto_servicos_snap
+    empresa = db.get(m.EmpresaFaturamento, projeto.empresa_id) if projeto.empresa_id else None
+    emp_vendas = (empresa.pct_imposto_vendas or 0) if empresa else 0
+    emp_servicos = (empresa.pct_imposto_servicos or 0) if empresa else 0
+    if snap_vendas is None:
+        return {"diferente": False,
+                "snap": {"vendas": emp_vendas, "servicos": emp_servicos},
+                "empresa": {"vendas": emp_vendas, "servicos": emp_servicos}}
+    diferente = (abs((snap_vendas or 0) - emp_vendas) > 1e-9 or
+                 abs((snap_servicos or 0) - emp_servicos) > 1e-9)
+    return {"diferente": diferente,
+            "snap": {"vendas": snap_vendas or 0, "servicos": snap_servicos or 0},
+            "empresa": {"vendas": emp_vendas, "servicos": emp_servicos}}
+
+
+@router.put("/atualizar-impostos")
+def atualizar_impostos(projeto_id: int, db: Session = Depends(get_db)):
+    projeto = db.get(m.Projeto, projeto_id)
+    if not projeto:
+        raise HTTPException(404, "Projeto não encontrado")
+    bp.verificar_projeto_aberto(db, projeto_id)
+    empresa = db.get(m.EmpresaFaturamento, projeto.empresa_id) if projeto.empresa_id else None
+    projeto.pct_imposto_vendas_snap = (empresa.pct_imposto_vendas or 0) if empresa else 0
+    projeto.pct_imposto_servicos_snap = (empresa.pct_imposto_servicos or 0) if empresa else 0
+    db.commit()
+    return {"ok": True, "vendas": projeto.pct_imposto_vendas_snap,
+            "servicos": projeto.pct_imposto_servicos_snap}
+
+
+@router.put("/impostos-projeto")
+def salvar_impostos_projeto(projeto_id: int, payload: dict = Body(...),
+                            db: Session = Depends(get_db)):
+    projeto = db.get(m.Projeto, projeto_id)
+    if not projeto:
+        raise HTTPException(404, "Projeto não encontrado")
+    bp.verificar_projeto_aberto(db, projeto_id)
+    if "pct_imposto_vendas" in payload:
+        projeto.pct_imposto_vendas_snap = payload["pct_imposto_vendas"]
+    if "pct_imposto_servicos" in payload:
+        projeto.pct_imposto_servicos_snap = payload["pct_imposto_servicos"]
+    db.commit()
+    return {"ok": True, "vendas": projeto.pct_imposto_vendas_snap,
+            "servicos": projeto.pct_imposto_servicos_snap}
 
 
 # ---------------- Condição de Pagamento — Editar / Salvar (fechada) ----------------

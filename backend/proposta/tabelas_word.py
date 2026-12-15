@@ -71,10 +71,13 @@ _LARGURAS_COMP_GERAL_2COL = _proporcionar([35.78, 25.78])
 _DEFAULT_CHAR = 8.43
 
 _BLOCO_FORCADORES_WORD = [("modelo_exibicao", l) if c == "modelo_evp" else (c, l)
-                          for c, l in BLOCO_FORCADORES if c != "modelo_comercial"]
+                          for c, l in BLOCO_FORCADORES
+                          if c not in ("modelo_comercial", "modelo_valvula", "ilum_w", "ilum_a")]
 
 _BLOCO_RACK_WORD = [(c, l) for c, l in BLOCO_RACK
-                    if c not in ("modelo_comercial", "temp_linha_liquido", "tanque_liquido_l")]
+                    if c not in ("modelo_comercial", "temp_linha_liquido", "tanque_liquido_l",
+                                 "cop_compressor", "hp_total", "modelo_inversor_frequencia",
+                                 "modelo_softstarter", "linha_valvula_expansao", "carga_oleo_l")]
 
 _BLOCO_CONDENSADOR_WORD = []
 for _c, _l in BLOCO_CONDENSADOR:
@@ -86,8 +89,7 @@ for _c, _l in BLOCO_CONDENSADOR:
 LUMINO_COLUNAS = [
     ("linha_succao", "Linha de Sucção"), ("ambiente", "Ambiente"), ("area", "Área (m²)"),
     ("plano_calculo", "Plano de Cálculo (m)"), ("qtd_luminarias", "Qtd Luminárias"),
-    ("potencia_w", "Potência (W)"), ("fluxo_total", "Fluxo Total"),
-    ("eficiencia_lmxw", "Eficiência Luminosa (LmxW)"), ("potencia_total_w", "Potência Total (W)"),
+    ("potencia_w", "Potência (W)"), ("potencia_total_w", "Potência Total (W)"),
     ("densidade_w_m2", "Densidade (Wxm²)"), ("lux_calculado", "Lux Calculado"),
 ]
 
@@ -229,8 +231,9 @@ def _titulo_abnt(sd, texto):
     pPr = p._p.get_or_add_pPr()
     pPr.append(OxmlElement("w:keepNext"))
     pPr.append(OxmlElement("w:keepLines"))
-    r = p.add_run(f"Tabela {_SEQ_TABELA[0]} — {texto}")
-    r.bold = True
+    r = p.add_run(f"Tabela {_SEQ_TABELA[0]} - {texto}")
+    r.bold = False
+    r.italic = True
     r.font.name = FONTE_NOME
     r.font.size = Pt(10)
     rpr = r._element.get_or_add_rPr()
@@ -559,9 +562,6 @@ def _comp_geral_carga(sd, sistema, camaras, limite, totais_sis):
         _barra(t, "Dados de Entrada — Produto e Operação (fornecidos pelo cliente)", nc, COR_SUB)
         for campo, label in BLOCO_DADOS_ENTRADA:
             _cg_linha_cam(t, "dados_entrada", campo, label, chunk, nc)
-        _barra(t, "Informações do Produto e Operação (Memorial)", nc, COR_SUB)
-        for campo, label in BLOCO_MEMORIAL:
-            _cg_linha_cam(t, "memorial", campo, label, chunk, nc)
         if is_last and totais_sis:
             _cg_total_sistema(t, nc, totais_sis)
         _larguras_fixas(t, larguras)
@@ -636,6 +636,8 @@ def comp_geral(sd, dados, limite=7):
     if resp:
         p = sd.add_paragraph()
         r = p.add_run(f"Responsabilidade dos dados de entrada: {resp}")
+        r.bold = True
+        r.italic = True
         r.font.name = FONTE_NOME
         r.font.size = Pt(FONTE)
         rpr = r._element.get_or_add_rPr()
@@ -891,7 +893,7 @@ def faturamento(sd, pares):
     t = _tabela(sd, 2); cont = _novo_conteudo(["Campo", "Dado"])
     for rot, val in pares:
         row = t.add_row().cells
-        _set(row[0], rot, bold=True, align="l", size=10)
-        _set(row[1], _txt(val), align="c", size=12)
+        _set(row[0], rot, bold=True, align="l", size=9)
+        _set(row[1], _txt(val), align="c", size=9)
         _ac(cont, [rot, _txt(val)])
     aplicar_autofit(t, cont)

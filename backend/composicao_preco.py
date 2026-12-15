@@ -72,6 +72,31 @@ def _resolver_impostos_pct(fator, empresa: "m.EmpresaFaturamento | None") -> flo
     return 0.0
 
 
+class _EmpresaSnap:
+    """Objeto leve com os campos de imposto necessários para calcular_item,
+    alimentado pelo snapshot do projeto (SE-239)."""
+    __slots__ = ("pct_imposto_vendas", "pct_imposto_servicos")
+    def __init__(self, vendas: float, servicos: float):
+        self.pct_imposto_vendas = vendas
+        self.pct_imposto_servicos = servicos
+
+
+def _empresa_ou_snap(db, projeto: "m.Projeto") -> "_EmpresaSnap | None":
+    """Retorna impostos do snapshot do projeto se já preenchido; senão lê da empresa
+    vinculada, preenche o snapshot e retorna. Se sem empresa, retorna None."""
+    if projeto.pct_imposto_vendas_snap is not None:
+        return _EmpresaSnap(projeto.pct_imposto_vendas_snap,
+                            projeto.pct_imposto_servicos_snap or 0)
+    empresa = db.get(m.EmpresaFaturamento, projeto.empresa_id) if projeto.empresa_id else None
+    if not empresa:
+        return None
+    projeto.pct_imposto_vendas_snap = empresa.pct_imposto_vendas or 0
+    projeto.pct_imposto_servicos_snap = empresa.pct_imposto_servicos or 0
+    db.commit()
+    return _EmpresaSnap(projeto.pct_imposto_vendas_snap,
+                        projeto.pct_imposto_servicos_snap)
+
+
 def _fator_percentuais(fator, empresa: "m.EmpresaFaturamento | None" = None,
                         soma_comissao: float = 0.0):
     """Retorna (impostos_pct, comissao_pct, margem_pct, fator_venda).
@@ -224,6 +249,7 @@ def sincronizar_equipamentos(db: Session, projeto_id: int):
     existentes = {i.chave_sistema: i for i in
                   db.query(m.ComposicaoPrecoItem)
                   .filter_by(projeto_id=projeto_id, bloco="Equipamentos", origem="sistema").all()}
+    desc_excluidas = {i.descricao for i in existentes.values() if i.incluir_orcamento is False}
     ordem_max = db.query(m.ComposicaoPrecoItem).filter_by(projeto_id=projeto_id, bloco="Equipamentos").count()
     chaves_atuais = set()
     for eq in equipamentos_sem_gas:
@@ -246,12 +272,14 @@ def sincronizar_equipamentos(db: Session, projeto_id: int):
         else:
             cc_id, fator_id_global = _cc_fator_de_idc(db, eq.get("id_comercial"))
             fid = _mapear_fator_global_para_projeto(db, projeto_id, fator_id_global) if fator_id_global else None
+            herdar_excluido = eq["descricao"] in desc_excluidas
             db.add(m.ComposicaoPrecoItem(
                 projeto_id=projeto_id, bloco="Equipamentos", descricao=eq["descricao"],
                 fabricante=eq.get("fabricante"), unidade="un",
                 quantidade=eq["quantidade"], custo_unitario=0, origem="sistema",
                 chave_sistema=chave, ordem=ordem_max,
-                centro_custo_id=cc_id, fator_id=fid))
+                centro_custo_id=cc_id, fator_id=fid,
+                incluir_orcamento=not herdar_excluido))
             ordem_max += 1
     for chave, item in existentes.items():
         if chave not in chaves_atuais:
@@ -414,6 +442,7 @@ def sincronizar_paineis_portas(db: Session, projeto_id: int):
     existentes = {i.chave_sistema: i for i in
                   db.query(m.ComposicaoPrecoItem)
                   .filter_by(projeto_id=projeto_id, bloco="Painéis Térmicos", origem="sistema").all()}
+    desc_excluidas = {i.descricao for i in existentes.values() if i.incluir_orcamento is False}
     item_chaves = {l["item"] for l in linhas if "item" in l}
     _VALV = {
         "Válvula Equalização de Pressão sem Aquecimento": resumo.get("_sem_aquec", 0),
@@ -449,11 +478,13 @@ def sincronizar_paineis_portas(db: Session, projeto_id: int):
         else:
             cc_id, fator_id_global = _cc_fator_painel_porta(db, linha)
             fid = _mapear_fator_global_para_projeto(db, projeto_id, fator_id_global) if fator_id_global else None
+            herdar_excluido = chave in desc_excluidas
             db.add(m.ComposicaoPrecoItem(
                 projeto_id=projeto_id, bloco="Painéis Térmicos", descricao=chave,
                 unidade=linha["unidade"], quantidade=linha["quantidade"],
                 custo_unitario=0, origem="sistema", chave_sistema=chave, ordem=idx,
-                centro_custo_id=cc_id, fator_id=fid))
+                centro_custo_id=cc_id, fator_id=fid,
+                incluir_orcamento=not herdar_excluido))
     for chave, item in existentes.items():
         if chave not in chaves_atuais:
             if not item.custo_unitario and item.incluir_orcamento is not False:
@@ -476,6 +507,7 @@ def sincronizar_luminarias(db: Session, projeto_id: int):
     existentes = {i.chave_sistema: i for i in
                   db.query(m.ComposicaoPrecoItem)
                   .filter_by(projeto_id=projeto_id, bloco="Outros Serviços/ Materiais", origem="sistema").all()}
+    desc_excluidas = {i.descricao for i in existentes.values() if i.incluir_orcamento is False}
     if not considerar:
         for item in existentes.values():
             if not item.custo_unitario:
@@ -510,11 +542,13 @@ def sincronizar_luminarias(db: Session, projeto_id: int):
             if lampada and lampada.id_comercial:
                 cc_id, fator_id_global = _cc_fator_de_idc(db, lampada.id_comercial)
             fid = _mapear_fator_global_para_projeto(db, projeto_id, fator_id_global) if fator_id_global else None
+            herdar_excluido = chave in desc_excluidas
             db.add(m.ComposicaoPrecoItem(
                 projeto_id=projeto_id, bloco="Outros Serviços/ Materiais", descricao=chave,
                 fabricante=linha["fabricante"], unidade="un", quantidade=linha["qtd_total"],
                 custo_unitario=0, origem="sistema", chave_sistema=chave, ordem=idx,
-                centro_custo_id=cc_id, fator_id=fid))
+                centro_custo_id=cc_id, fator_id=fid,
+                incluir_orcamento=not herdar_excluido))
     for chave, item in existentes.items():
         if chave not in chaves_atuais:
             if not item.custo_unitario and item.incluir_orcamento is not False:
@@ -748,7 +782,7 @@ def montar_composicao(db: Session, projeto_id: int, sincronizar: bool = True) ->
     db.commit()
     margem_neg = _margem_negociacao(db, projeto_id)
     projeto = db.get(m.Projeto, projeto_id)
-    empresa = db.get(m.EmpresaFaturamento, projeto.empresa_id) if projeto and projeto.empresa_id else None
+    empresa = _empresa_ou_snap(db, projeto) if projeto else None
     soma_comissao = sum(
         (v.percentual or 0) for v in
         db.query(m.ComissaoVendedorProjeto).filter_by(projeto_id=projeto_id).all())
