@@ -34,20 +34,25 @@
 
   // Fora de tabela: ordem do DOM dentro do form/painel mais próximo, restrito pra não pular pra
   // outra seção da tela (ex.: do formulário de cadastro pra dentro de uma tabela mais abaixo).
-  function moverForaTabela(el, direcao) {
-    const container = el.closest('form, .grid, .body-pad') || document.body;
-    // offsetParent não é null pra campos atrás de um overlay com visibility:hidden (ex.: tela de
-    // login sobre o app) — sem essa checagem extra, Enter num campo fora de form/.grid/.body-pad
-    // (como os da tela de login) pode levar o foco pra dentro do app escondido atrás dela.
-    const campos = [...container.querySelectorAll(SELETOR_CAMPO)].filter(c =>
+  function camposVisiveis(container) {
+    return [...container.querySelectorAll(SELETOR_CAMPO)].filter(c =>
       c.offsetParent !== null && getComputedStyle(c).visibility !== 'hidden');
-    const idx = campos.indexOf(el);
-    if (idx === -1) return false;
-    const alvo = campos[idx + direcao];
-    if (!alvo) return false;
-    alvo.focus();
-    if (alvo.select) alvo.select();
-    return true;
+  }
+
+  function moverForaTabela(el, direcao) {
+    const SEL_CONTAINER = 'form, .grid, .body-pad';
+    let container = el.closest(SEL_CONTAINER) || document.body;
+    while (true) {
+      const campos = camposVisiveis(container);
+      const idx = campos.indexOf(el);
+      if (idx !== -1) {
+        const alvo = campos[idx + direcao];
+        if (alvo) { alvo.focus(); if (alvo.select) alvo.select(); return true; }
+      }
+      if (container === document.body) return false;
+      const pai = container.parentElement;
+      container = pai ? (pai.closest(SEL_CONTAINER) || document.body) : document.body;
+    }
   }
 
   function mover(el, direcao) {
