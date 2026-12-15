@@ -549,8 +549,10 @@ def _percentuais_posicoes(rack: m.RackParalelo):
 def _extrair_numero(texto: str):
     """Extrai o valor numérico de um campo de texto de catálogo tipo '9.1 A' (Dados Físicos
     Compressores Bitzer são todos String, formato livre de planilha) -- None se não achar número."""
-    if not texto:
+    if not texto and texto != 0:
         return None
+    if isinstance(texto, (int, float)):
+        return float(texto)
     match = re.search(r"[\d.,]+", texto)
     if not match:
         return None
