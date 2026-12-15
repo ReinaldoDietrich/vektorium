@@ -269,17 +269,20 @@ async function t11_salvarCabecalhoCompressor() {
 
 async function t11_salvar() {
   if (!t11_rackAtual) return;
-  const payload = {};
-  T11_CAMPOS_TEXTO.forEach(c => { payload[c] = document.getElementById('t11_' + c).value || null; });
-  T11_CAMPOS_NUM.forEach(c => { payload[c] = parseNumBR(document.getElementById('t11_' + c).value); });
-  const filtroMotorSalvar = document.getElementById('t11_filtro_motor_compressor').value;
-  payload.filtro_motor_compressor = filtroMotorSalvar ? Number(filtroMotorSalvar) : null;
-  if (payload.fabricante_compressor === 'Outros') {
-    payload.linha_compressor = document.getElementById('t11_outros_linha_compressor').value || null;
-  }
-  await api.put(`/api/rack-paralelo/${t11_rackAtual.id}`, payload);
-  await t11_recarregarRacks(true);
-  avisoToast('Informações do Rack salvas.');
+  mostrarLoading('Salvando Rack...');
+  try {
+    const payload = {};
+    T11_CAMPOS_TEXTO.forEach(c => { payload[c] = document.getElementById('t11_' + c).value || null; });
+    T11_CAMPOS_NUM.forEach(c => { payload[c] = parseNumBR(document.getElementById('t11_' + c).value); });
+    const filtroMotorSalvar = document.getElementById('t11_filtro_motor_compressor').value;
+    payload.filtro_motor_compressor = filtroMotorSalvar ? Number(filtroMotorSalvar) : null;
+    if (payload.fabricante_compressor === 'Outros') {
+      payload.linha_compressor = document.getElementById('t11_outros_linha_compressor').value || null;
+    }
+    await api.put(`/api/rack-paralelo/${t11_rackAtual.id}`, payload);
+    await t11_recarregarRacks(true);
+    avisoToast('Informações do Rack salvas.');
+  } finally { esconderLoading(); }
 }
 
 function t11_renderMateriais(materiais) {
@@ -623,7 +626,7 @@ function t11_renderOpcoesCondensador() {
 
   let html = '';
   Object.keys(grupos).forEach(fab => {
-    html += `<div class="group-head">${fab}</div><table class="list"><tbody>`;
+    html += `<div class="group-head">${fab}</div><table class="list" style="table-layout:fixed;"><tbody>`;
     grupos[fab].forEach(o => {
       const res = t11_condDadosPorOpcao[String(o.id)] || {};
       const sel = res.selecao;

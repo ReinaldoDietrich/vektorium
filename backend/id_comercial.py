@@ -469,6 +469,8 @@ def montar_memorial_projeto(db: Session, projeto_id: int) -> dict:
                     ids.add(catalogo.id_comercial)
 
         for rack in s.racks:
+            if rack.id_comercial_compressor:
+                ids.add(rack.id_comercial_compressor)
             for cond_sel in rack.condensadores:
                 if cond_sel.considerado and cond_sel.linha_id_condensador:
                     linha_cond = db.get(m.LinhaCondensadorRemoto, cond_sel.linha_id_condensador)

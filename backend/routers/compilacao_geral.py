@@ -301,7 +301,7 @@ def _bloco_rack_uc(db, sistema, carga_requerida, camaras_out, fator_qtd_gas=1.0)
             # Rack não tem "modelo técnico" (sob medida, sem catálogo comercial — só UC tem).
             # "Modelo Comercial" é gerado automaticamente, não é mais texto livre.
             "quantidade_compressores": rack.quantidade_compressores, "modelo_tecnico": None,
-            "modelo_comercial": _modelo_comercial_rack(rack, sistema),
+            "modelo_comercial": _modelo_comercial_rack(rack, sistema, carga_total_fornecida),
             "tensao": projeto.tensao_equipamentos if projeto else None,
             "linha_compressor": rack.linha_compressor, "fabricante_compressor": rack.fabricante_compressor,
             "modelo_compressor": modelo_compressor,
