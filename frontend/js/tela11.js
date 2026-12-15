@@ -364,8 +364,8 @@ async function t11_carregarCompressores() {
     document.getElementById('t11_comp_nota').textContent = resumoDados.nota;
     document.getElementById('t11_comp_cargaRequerida').textContent = fmtNum(resumoDados.carga_requerida_kcal_h) + ' kcal/h';
     document.getElementById('t11_comp_demandaTotal').textContent = fmtNum(resumoDados.demanda_total_kcal_h) + ' kcal/h';
-    document.getElementById('t11_comp_te').textContent = '—';
-    document.getElementById('t11_comp_tc').textContent = '—';
+    document.getElementById('t11_comp_te').textContent = resumoDados.te != null ? resumoDados.te + '°C' : '—';
+    document.getElementById('t11_comp_tc').textContent = resumoDados.tc != null ? resumoDados.tc + '°C' : '—';
     const posEl = document.getElementById('t11_comp_posicoes');
     const posicoesComMinimo = compDados.posicoes.map(p => {
       const demandaTotal = resumoDados.demanda_total_kcal_h || 0;
@@ -403,8 +403,8 @@ async function t11_carregarCompressores() {
   const dados = await api.get(`/api/rack-paralelo/${t11_rackAtual.id}/resumo-compressores`);
   document.getElementById('t11_comp_cargaRequerida').textContent = fmtNum(dados.carga_requerida_kcal_h) + ' kcal/h';
   document.getElementById('t11_comp_demandaTotal').textContent = fmtNum(dados.demanda_total_kcal_h) + ' kcal/h';
-  document.getElementById('t11_comp_te').textContent = dados.temp_evaporacao ?? '—';
-  document.getElementById('t11_comp_tc').textContent = dados.temp_condensacao ?? '—';
+  document.getElementById('t11_comp_te').textContent = dados.te != null ? dados.te + '°C' : '—';
+  document.getElementById('t11_comp_tc').textContent = dados.tc != null ? dados.tc + '°C' : '—';
 
   const el = document.getElementById('t11_comp_posicoes');
   el.innerHTML = dados.posicoes.map(p => t11_htmlPosicaoCompressor(p)).join('');

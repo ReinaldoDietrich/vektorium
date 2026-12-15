@@ -228,9 +228,12 @@ def _serializar(db: Session, rack: m.RackParalelo) -> dict:
     carga_requerida = carga_sistema_total / n_paralelo
     capacidade_total = None
     if rack.fabricante_compressor == "Outros":
-        cap_unit = rack.capacidade_compressor_kcal_h or 0
-        qtd = rack.quantidade_compressores or 0
-        capacidade_total = (cap_unit * qtd) or None
+        cap_sum = sum(c.capacidade_kcal_h or 0 for c in rack.compressores)
+        if not cap_sum:
+            cap_unit = rack.capacidade_compressor_kcal_h or 0
+            qtd = rack.quantidade_compressores or 0
+            cap_sum = cap_unit * qtd
+        capacidade_total = cap_sum or None
     elif rack.quantidade_compressores:
         dados_comp = listar_compressores(rack.id, db)
         capacidade_total = sum((p["resultado"]["capacidade_kcal_h"] if p["resultado"] else 0)
@@ -885,10 +888,12 @@ def _resumo_compressores_outros(rack: m.RackParalelo, db: Session) -> dict:
                   if completo and carga_requerida else None)
     carga_gas_estimada_kg = _carga_gas_estimada_sistema(db, rack.sistema, rack.tanque_liquido_l)
     demanda_total = carga_requerida * (1 + (rack.folga_tecnica_pct or 0) / 100)
+    te, tc = _te_tc_projeto(rack.sistema)
     return {
         "manual": True,
         "posicoes": [],
         "quantidade_paralelo": n_paralelo,
+        "te": te, "tc": tc,
         "carga_sistema_total_kcal_h": round(carga_sistema_total, 1),
         "carga_requerida_kcal_h": round(carga_requerida, 1),
         "demanda_total_kcal_h": round(demanda_total, 1),
