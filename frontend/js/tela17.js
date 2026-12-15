@@ -188,9 +188,7 @@ async function t17_verificarImpostos() {
   const svNew = (verif.empresa.vendas * 100).toFixed(1);
   const ssOld = (verif.snap.servicos * 100).toFixed(1);
   const ssNew = (verif.empresa.servicos * 100).toFixed(1);
-  await api.put(`/api/composicao-preco/atualizar-impostos?projeto_id=${state.projetoId}`);
-  await t17_carregarEmpresaProjeto();
-  avisoToast(`Impostos atualizados: ICMS ${svOld}%→${svNew}%, ISS ${ssOld}%→${ssNew}%`, 6000);
+  avisoToast(`Impostos da empresa diferem do projeto: ICMS ${svOld}%→${svNew}%, ISS ${ssOld}%→${ssNew}%`, 8000);
 }
 
 async function t17_vincularEmpresa() {
