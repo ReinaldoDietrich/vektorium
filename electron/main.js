@@ -15,6 +15,7 @@ let janelaPrincipal = null;
 let processoBackend = null;
 let fechandoApp = false;
 let _stderrBuffer = [];
+let _emInicializacao = true;
 let _sessionWorker = null;
 let _sessionDados = null;
 
@@ -144,7 +145,7 @@ function iniciarBackend() {
 
   processoBackend.on('exit', (code) => {
     console.log('Backend encerrou com código', code);
-    if (!fechandoApp) {
+    if (!fechandoApp && !_emInicializacao) {
       if (code !== 0 && code !== null) {
         const detalhe = _stderrBuffer.length
           ? '\n\nDetalhes:\n' + _stderrBuffer.slice(-20).join('\n')
@@ -160,6 +161,10 @@ function aguardarServidor(tentativas = 0) {
   return new Promise((resolve, reject) => {
     if (tentativas > 30) {
       reject(new Error('Servidor não respondeu após 30 tentativas'));
+      return;
+    }
+    if (!processoBackend || processoBackend.exitCode !== null) {
+      reject(new Error('Servidor encerrou antes de responder (código ' + (processoBackend ? processoBackend.exitCode : '?') + ')'));
       return;
     }
     const req = http.get(URL_APP, (res) => {
@@ -466,16 +471,32 @@ process.on('SIGINT',  () => { fechandoApp = true; if (processoBackend) processoB
 
 app.whenReady().then(async () => {
   prepararDadosUsuario();
-  iniciarBackend();
 
-  try {
-    await aguardarServidor();
-  } catch (err) {
-    dialog.showErrorBox('Erro', err.message);
-    app.quit();
-    return;
+  let pronto = false;
+  for (let tentativa = 1; tentativa <= 2; tentativa++) {
+    iniciarBackend();
+    try {
+      await aguardarServidor();
+      pronto = true;
+      break;
+    } catch (err) {
+      console.log(`Tentativa ${tentativa} falhou: ${err.message}`);
+      if (processoBackend) {
+        processoBackend.removeAllListeners('exit');
+        try { execSync(`taskkill /F /T /PID ${processoBackend.pid}`, { windowsHide: true, timeout: 5000 }); } catch (_) {}
+        processoBackend = null;
+      }
+      if (tentativa >= 2) {
+        _emInicializacao = false;
+        dialog.showErrorBox('Erro', err.message);
+        app.quit();
+        return;
+      }
+      await new Promise(r => setTimeout(r, 2000));
+    }
   }
 
+  _emInicializacao = false;
   await criarJanela();
   configurarAutoUpdate();
 });
