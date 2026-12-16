@@ -839,6 +839,55 @@ def _zerar_espacamentos_tabelas(doc):
                 sp.set(qn("w:after"), "0")
 
 
+def _aplicar_espacamentos_secoes(doc, num_id):
+    """SE-243: Espaçamentos após títulos nível 0 (8pt), nível 1 (6pt), rótulos Tabela (4pt)
+    e após tabelas automáticas (8pt). Espaçamento entre linhas simples (1.0) em todos."""
+    nid_str = str(num_id)
+
+    def _sp(p_el, before=None, after=None):
+        pPr = p_el.find(qn("w:pPr"))
+        if pPr is None:
+            pPr = OxmlElement("w:pPr")
+            p_el.insert(0, pPr)
+        sp = pPr.find(qn("w:spacing"))
+        if sp is None:
+            sp = OxmlElement("w:spacing")
+            pPr.append(sp)
+        if before is not None:
+            sp.set(qn("w:before"), str(before))
+        if after is not None:
+            sp.set(qn("w:after"), str(after))
+        sp.set(qn("w:line"), "240")
+        sp.set(qn("w:lineRule"), "auto")
+
+    for p in doc.paragraphs:
+        pPr = p._p.find(qn("w:pPr"))
+        if pPr is None:
+            continue
+        numPr = pPr.find(qn("w:numPr"))
+        if numPr is not None:
+            nid_el = numPr.find(qn("w:numId"))
+            ilvl_el = numPr.find(qn("w:ilvl"))
+            if nid_el is not None and nid_el.get(qn("w:val")) == nid_str:
+                ilvl = ilvl_el.get(qn("w:val")) if ilvl_el is not None else "0"
+                if ilvl == "0":
+                    _sp(p._p, after=160)
+                elif ilvl == "1":
+                    _sp(p._p, after=120)
+        txt = p.text.strip()
+        if txt.startswith("Tabela ") and p.runs and p.runs[0].italic:
+            _sp(p._p, after=80)
+
+    body = doc.element.body
+    children = list(body)
+    for i, child in enumerate(children):
+        if child.tag == qn("w:tbl"):
+            for j in range(i + 1, len(children)):
+                if children[j].tag == qn("w:p"):
+                    _sp(children[j], before=160)
+                    break
+
+
 def _keeplines_titulos(doc, titulo_numid):
     nid_str = str(titulo_numid)
     for p in doc.paragraphs:
@@ -993,16 +1042,23 @@ def _corrigir_garantia(doc, titulo_numid):
                 _set_numPr(p, bullet_nid_resp, 0)
                 _set_ind(p, left=1129, hanging=420)
                 _remove_sp(p)
+                pPr_rc = p._p.get_or_add_pPr()
+                sp_rc = OxmlElement("w:spacing")
+                sp_rc.set(qn("w:before"), "0")
+                sp_rc.set(qn("w:after"), "0")
+                sp_rc.set(qn("w:line"), "240")
+                sp_rc.set(qn("w:lineRule"), "auto")
+                pPr_rc.append(sp_rc)
 
         elif secao_atual == "resp_contratante":
             if txt and estilo == "Normal":
-                _set_ind(p, left=900)
+                _set_ind(p, left=420)
             elif "List Paragraph" in estilo and numPr is not None:
                 pass
 
         elif secao_atual == "limitacoes":
             if txt and estilo == "Normal":
-                _set_ind(p, left=900)
+                _set_ind(p, left=420)
             elif "List Paragraph" in estilo and numPr is not None:
                 _set_ind(p, left=448, hanging=420)
 
@@ -1069,7 +1125,7 @@ def _remove_sp(p):
 
 def _inserir_data_assinatura(doc, campos):
     """Insere 'Cidade, dia de mês de ano' entre o agradecimento e a assinatura do vendedor,
-    com 5 linhas vazias antes e 5 depois."""
+    com 1 linha vazia antes e 5 depois."""
     import locale
     from datetime import date
     meses = {1: "janeiro", 2: "fevereiro", 3: "março", 4: "abril", 5: "maio", 6: "junho",
@@ -1089,12 +1145,12 @@ def _inserir_data_assinatura(doc, campos):
         return
     ref_el = doc.paragraphs[alvo]._p
     novos = []
-    for _ in range(5):
+    for _ in range(1):
         ep = OxmlElement("w:p")
         novos.append(ep)
     pd = OxmlElement("w:p")
     pPr = OxmlElement("w:pPr")
-    jc = OxmlElement("w:jc"); jc.set(qn("w:val"), "center"); pPr.append(jc)
+    jc = OxmlElement("w:jc"); jc.set(qn("w:val"), "right"); pPr.append(jc)
     pd.append(pPr)
     r = OxmlElement("w:r")
     rPr = OxmlElement("w:rPr")
@@ -1117,20 +1173,39 @@ def _inserir_data_assinatura(doc, campos):
 
 
 def _formatar_prazos_entrega(doc):
-    """Adiciona marcador bullet (•) aos parágrafos de prazo de entrega (EMBARQUE e PREVISÃO)."""
+    """SE-243: Bullet nativo Word nos prazos de entrega, com recuo adequado."""
+    bullet_nid = _criar_bullet_numid(doc, left=709, hanging=420)
     marcadores = ("EMBARQUE", "PREVISÃO DE INSTALAÇÃO")
     for p in doc.paragraphs:
         txt = p.text.strip().upper()
         if any(txt.startswith(m) for m in marcadores):
-            existente = p.text
-            for run in p.runs:
-                run.clear()
-            if p.runs:
-                p.runs[0].text = "• " + existente
+            _set_numPr(p, bullet_nid, 0)
+            _set_ind(p, left=709, hanging=420)
+
+
+def _limpar_linhas_vazias_excessivas(doc):
+    """SE-243 item 11: Máximo 1 parágrafo vazio consecutivo entre conteúdos."""
+    body = doc.element.body
+    children = list(body)
+    remover = []
+    vazios_consecutivos = 0
+    for child in children:
+        if child.tag == qn("w:p"):
+            has_text = False
+            for t_el in child.iter(qn("w:t")):
+                if t_el.text and t_el.text.strip():
+                    has_text = True
+                    break
+            if not has_text:
+                vazios_consecutivos += 1
+                if vazios_consecutivos > 1:
+                    remover.append(child)
             else:
-                nr = p.add_run("• " + existente)
-                nr.font.name = FONTE_TEXTO
-                nr.font.size = Pt(11)
+                vazios_consecutivos = 0
+        else:
+            vazios_consecutivos = 0
+    for el in remover:
+        body.remove(el)
 
 
 # ------------------------------------------------------------------- geração
@@ -1254,8 +1329,10 @@ def gerar(db, projeto_id, opcoes=None):
     _zerar_espacamentos(doc)               # SE-234 item 1: remove espaçamentos extras
     _zerar_espacamentos_tabelas(doc)       # SE-237: sp=0 em todas as células de tabela
     _keeplines_titulos(doc, num_id)        # SE-237: keepLines+keepNext em todos os títulos
+    _aplicar_espacamentos_secoes(doc, num_id)  # SE-243: spacings títulos/tabelas
     _corrigir_garantia(doc, num_id)        # SE-237: formatação GARANTIA conforme CORRETO
-    _formatar_prazos_entrega(doc)          # SE-234 item 8: bullets nos prazos de entrega
+    _formatar_prazos_entrega(doc)          # SE-243: bullet nativo nos prazos de entrega
+    _limpar_linhas_vazias_excessivas(doc)  # SE-243: máx 1 linha vazia consecutiva
     _inserir_data_assinatura(doc, campos)  # SE-234 item 4: data entre agradecimento e assinatura
     if campos.get("papel_carta_path"):
         _aplicar_papel_carta(doc, campos.get("papel_carta_path"))
