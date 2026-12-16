@@ -282,17 +282,17 @@ def _pagamento_tab(sd, dados):
     parcelas = (dados or {}).get("parcelas", []) or []
     cols = ["Parcela", "Descrição", "Data", "Valor"]
     t = tw._tabela(sd, 4)
-    tw._cabecalho(t, cols, esq_ate=2, size=10)
+    tw._cabecalho(t, cols, esq_ate=2, size=9)
     cont = tw._novo_conteudo(cols)
     for p in parcelas:
         row = t.add_row().cells
         vals = [tw._txt(p.get("ordem")), tw._txt(p.get("descricao")),
                 _fmt_data_br(p.get("data")),
                 "R$ " + tw._fmt(p.get("valor"), 2)]
-        tw._set(row[0], vals[0], align="c", size=10)
-        tw._set(row[1], vals[1], align="c", size=10)
-        tw._set(row[2], vals[2], align="c", size=10)
-        tw._set(row[3], vals[3], align="c", size=10)
+        tw._set(row[0], vals[0], align="c", size=9)
+        tw._set(row[1], vals[1], align="c", size=9)
+        tw._set(row[2], vals[2], align="c", size=9)
+        tw._set(row[3], vals[3], align="c", size=9)
         tw._ac(cont, vals)
     tw.aplicar_autofit(t, cont)
 

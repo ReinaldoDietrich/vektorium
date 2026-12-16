@@ -782,27 +782,30 @@ def orcamento(sd, orc, filtro=None):
     cols = ["Descrição"] + (["Unid.", "Qtd."] if show_qtd else []) + ["Valor (R$)"]
     nc = len(cols); col_val = nc - 1
     t = _tabela(sd, nc); cont = _novo_conteudo(cols)
-    _cabecalho(t, cols, esq_ate=1)
+    _cabecalho(t, cols, esq_ate=0)
 
-    SZ = 9
+    SZ = 7
     n_linha = [0]
 
-    def _linha(label, *, unid="", qtd="", valor="", bold=False, destaque=False):
+    def _linha(label, *, unid="", qtd="", valor="", bold=False, destaque=False, sz=None):
+        s = sz or SZ
         row = t.add_row().cells
         if destaque:
-            _set(row[0], label, bold=True, white=True, align="l", size=SZ + 1)
-            _shd(row[0], COR_DARK)
             if show_qtd:
-                _set(row[1], "", size=SZ); _shd(row[1], COR_DARK)
-                _set(row[2], "", size=SZ); _shd(row[2], COR_DARK)
-            _set(row[col_val], valor, bold=True, white=True, align="r", size=SZ + 1)
+                merged = row[0].merge(row[1]).merge(row[2])
+                _set(merged, label, bold=True, white=True, align="r", size=12)
+                _shd(merged, COR_DARK)
+            else:
+                _set(row[0], label, bold=True, white=True, align="r", size=12)
+                _shd(row[0], COR_DARK)
+            _set(row[col_val], valor, bold=True, white=True, align="r", size=12)
             _shd(row[col_val], COR_DARK)
         else:
-            _set(row[0], label, bold=bold, align="l", size=SZ)
+            _set(row[0], label, bold=bold, align="l", size=s)
             if show_qtd:
-                _set(row[1], unid, align="c", size=SZ)
-                _set(row[2], qtd, align="c", size=SZ)
-            _set(row[col_val], valor, bold=bold, align="r", size=SZ)
+                _set(row[1], unid, align="c", size=s)
+                _set(row[2], qtd, align="c", size=s)
+            _set(row[col_val], valor, bold=bold, align="r", size=s)
             if n_linha[0] % 2 == 1:
                 for ci in range(nc):
                     _shd(row[ci], COR_ZEBRA)
@@ -832,7 +835,7 @@ def orcamento(sd, orc, filtro=None):
                 continue
             total_bloco = total_itens + total_extra
             total_secao += total_bloco
-            _barra(t, f"{bloco} — R$ {_fmt(total_bloco, 2)}", nc, COR_DARK)
+            _barra(t, f"{bloco} — R$ {_fmt(total_bloco, 2)}", nc, COR_DARK, align="r")
             n_linha[0] = 0
             if not mostra_itens:
                 continue
@@ -847,7 +850,14 @@ def orcamento(sd, orc, filtro=None):
                     if cc not in grupos:
                         grupos[cc] = []; ordem_cc.append(cc)
                 for cc in ordem_cc:
-                    _barra(t, cc, nc, COR_LIGHT, white=False)
+                    row_cc = t.add_row()
+                    c_cc = row_cc.cells[0]
+                    for ci in range(1, nc):
+                        c_cc = c_cc.merge(row_cc.cells[ci])
+                    _set(c_cc, cc, bold=False, align="l", size=8)
+                    for run in c_cc.paragraphs[0].runs:
+                        run.italic = True
+                    _shd(c_cc, COR_LIGHT)
                     n_linha[0] = 0
                     for it in grupos[cc]:
                         valor_txt = ("R$ " + _fmt(it.get("valor"), 2)) if exibir == "individual" else ""
@@ -865,10 +875,10 @@ def orcamento(sd, orc, filtro=None):
     else:
         total_proprio = _render_blocos("Próprio")
         if total_proprio:
-            _linha("Subtotal Faturamento Próprio", valor="R$ " + _fmt(total_proprio, 2), bold=True)
+            _linha("Subtotal Faturamento Próprio", valor="R$ " + _fmt(total_proprio, 2), bold=True, sz=8)
         total_direto = _render_blocos("Direto")
         if total_direto:
-            _linha("Subtotal Faturamento Direto", valor="R$ " + _fmt(total_direto, 2), bold=True)
+            _linha("Subtotal Faturamento Direto", valor="R$ " + _fmt(total_direto, 2), bold=True, sz=8)
         total_geral = total_proprio + total_direto
 
     _linha("Valor total da proposta", valor="R$ " + _fmt(orc.get("total_geral", total_geral), 2), destaque=True)
