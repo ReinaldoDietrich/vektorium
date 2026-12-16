@@ -331,7 +331,11 @@ async function t2_abrirCamara(id) {
   t2_renderEquipamentos(c.equipamentos);
   t2_renderPortas(c.portas);
   await carregarOpcoesValvulas(c.sistema_id);
-  t2_renderCalculo(c.calculo);
+  if (c.calculo && c.calculo._sem_calculo) {
+    avisoToast('Erro no cálculo: ' + (c.calculo._motivo || 'motivo desconhecido'));
+  } else {
+    t2_renderCalculo(c.calculo);
+  }
   t2_fechada = !!c.fechada;
   t2_aplicarEstadoFechada(c);
   t2_abrirForm();
@@ -347,7 +351,11 @@ async function t2_atualizarPainel(id) {
   document.getElementById('c2_codigo').textContent = c.codigo;
   t2_renderEquipamentos(c.equipamentos);
   await carregarOpcoesValvulas(c.sistema_id);
-  t2_renderCalculo(c.calculo);
+  if (c.calculo && c.calculo._sem_calculo) {
+    avisoToast('Erro no cálculo: ' + (c.calculo._motivo || 'motivo desconhecido'));
+  } else {
+    t2_renderCalculo(c.calculo);
+  }
 }
 
 function t2_atualizarCheckDesum(ur_projeto) {
@@ -506,7 +514,11 @@ async function t2_addPorta() {
 async function t2_atualizarPainelPortas() {
   const c = await api.get(`/api/camaras-completo/${t2_editandoId}`);
   t2_renderPortas(c.portas);
-  t2_renderCalculo(c.calculo);
+  if (c.calculo && c.calculo._sem_calculo) {
+    avisoToast('Erro no cálculo: ' + (c.calculo._motivo || 'motivo desconhecido'));
+  } else {
+    t2_renderCalculo(c.calculo);
+  }
   t2_carregarLista();
 }
 

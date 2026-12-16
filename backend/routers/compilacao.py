@@ -195,7 +195,7 @@ def _rotulo_valvula_base(valv):
 
 def _valvula_considerada_str(calc):
     """Válvula(s) da linha de forçador considerada — coluna 'Válvulas de Expansão' da Tela 5."""
-    forc = next((f for f in calc["forcadores"] if f.get("considerado")), None)
+    forc = next((f for f in calc.get("forcadores", []) if f.get("considerado")), None)
     valv = next((v for v in (forc or {}).get("valvulas", []) if v.get("considerado")), None)
     return _rotulo_valvula(valv)
 
@@ -204,7 +204,7 @@ def _eletrica_forcador(camara, calculo, tensao_comando):
     """Ventilação e Degelo (W,A) da linha de forçador 'considerada' (x Quantidade), na tensão de
     comando do projeto. Degelo só é retornado se o Tipo de Degelo escolhido for Elétrico — Natural
     e Gás quente não usam resistência de degelo (gás quente usa o próprio compressor pra isso)."""
-    considerado = next((f for f in calculo["forcadores"] if f.get("considerado") and f.get("modelo_resultante")), None)
+    considerado = next((f for f in calculo.get("forcadores", []) if f.get("considerado") and f.get("modelo_resultante")), None)
     tipo_degelo = considerado.get("tipo_degelo_selecionado") if considerado else None
     vazio = {"vent_w": None, "vent_a": None, "degelo_w": None, "degelo_a": None, "quantidade": 1, "tipo_degelo": tipo_degelo}
     if not considerado:
@@ -570,24 +570,36 @@ def _montar_itens_compilacao(db: Session, projeto_id: int, fator_potencia: float
     for s in sistemas:
         for c in s.camaras_completo:
             calc = calcular_camara_completo(db, c)
+            if calc.get("_sem_calculo"):
+                itens.append({
+                    "metodo": "completo", "sistema_id": s.id, "sistema_nome": s.nome,
+                    "temp_evaporacao": s.temp_evaporacao, "gas_refrigerante": idc.gas_nome(db, s.gas_refrigerante),
+                    "linha_succao": c.linha_succao, "codigo": _codigo_completo(c), "nome": c.nome,
+                    "modulacao_area": f"{round((c.largura or 0) * (c.comprimento or 0), 2):g}m²",
+                    "carga_termica": None, "forcadores": "—", "delta_t": "—", "folga_real": "—",
+                    "vazao_ar": "—", "trocas_ar": "—", "valvulas": "—",
+                    "vent_w": None, "vent_a": None, "portas_w": None, "portas_a": None,
+                    "drenos_w": None, "drenos_a": None, "degelo_w": None, "degelo_a": None,
+                    "ilum_w": None, "ilum_a": None, "tipo_degelo_selecionado": None,
+                    "_sem_calculo": True, "_motivo": calc.get("_motivo"),
+                })
+                continue
             eletrica = _eletrica_forcador(c, calc, tensao_comando)
             dreno_porta = _eletrica_dreno_portas(db, c, v_equip, tem_vao_porta=True,
                                                   qtd_forcadores=eletrica["quantidade"], tipo_degelo=eletrica["tipo_degelo"])
-            # None (não 0) quando iluminação não é considerada — mesmo padrão de "—" das demais
-            # colunas elétricas (Portas/Drenos/Degelo) quando não se aplica.
             ilum_w = calc.get("potencia_total_iluminacao_w") if considerar_ilum else None
             itens.append({
                 "metodo": "completo", "sistema_id": s.id, "sistema_nome": s.nome,
                 "temp_evaporacao": s.temp_evaporacao, "gas_refrigerante": idc.gas_nome(db, s.gas_refrigerante),
                 "linha_succao": c.linha_succao, "codigo": _codigo_completo(c), "nome": c.nome,
                 "modulacao_area": f"{round((c.largura or 0) * (c.comprimento or 0), 2):g}m²",
-                "carga_termica": calc["capacidade_requerida"],
+                "carga_termica": calc.get("capacidade_requerida"),
                 "forcadores": next((f"{f.get('quantidade', 1)}x {f['fabricante']} {f['modelo_resultante']}"
-                                     for f in calc["forcadores"] if f.get("considerado") and f.get("modelo_resultante")), "—"),
+                                     for f in calc.get("forcadores", []) if f.get("considerado") and f.get("modelo_resultante")), "—"),
                 "delta_t": f"{calc['dt_camara']:.0f}°C" if calc.get("dt_camara") is not None else "—",
-                "folga_real": next((f"{f['folga_real']}%" for f in calc["forcadores"] if f.get("considerado") and f.get("folga_real") is not None), "—"),
-                "vazao_ar": next((f"{(f.get('vazao_ar_m3h') or 0) * f.get('quantidade', 1):g}m³/h" for f in calc["forcadores"] if f.get("considerado")), "—"),
-                "trocas_ar": next((f"{f['trocas_de_ar']}/h" for f in calc["forcadores"] if f.get("considerado") and f.get("trocas_de_ar") is not None), "—"),
+                "folga_real": next((f"{f['folga_real']}%" for f in calc.get("forcadores", []) if f.get("considerado") and f.get("folga_real") is not None), "—"),
+                "vazao_ar": next((f"{(f.get('vazao_ar_m3h') or 0) * f.get('quantidade', 1):g}m³/h" for f in calc.get("forcadores", []) if f.get("considerado")), "—"),
+                "trocas_ar": next((f"{f['trocas_de_ar']}/h" for f in calc.get("forcadores", []) if f.get("considerado") and f.get("trocas_de_ar") is not None), "—"),
                 "valvulas": _valvula_considerada_str(calc),
                 "vent_w": eletrica["vent_w"], "vent_a": eletrica["vent_a"],
                 "portas_w": dreno_porta["portas_w"], "portas_a": dreno_porta["portas_a"],
@@ -598,6 +610,20 @@ def _montar_itens_compilacao(db: Session, projeto_id: int, fator_potencia: float
             })
         for c in s.camaras_simples:
             calc = calcular_camara_simples(db, c)
+            if calc.get("_sem_calculo"):
+                itens.append({
+                    "metodo": "simplificado", "sistema_id": s.id, "sistema_nome": s.nome,
+                    "temp_evaporacao": s.temp_evaporacao, "gas_refrigerante": idc.gas_nome(db, s.gas_refrigerante),
+                    "linha_succao": c.linha_succao, "codigo": _codigo_simples(c), "nome": c.nome,
+                    "modulacao_area": f"{round(c.area or 0, 2):g}m²",
+                    "carga_termica": None, "forcadores": "—", "delta_t": "—", "folga_real": "—",
+                    "vazao_ar": "—", "trocas_ar": "—", "valvulas": "—",
+                    "vent_w": None, "vent_a": None, "portas_w": None, "portas_a": None,
+                    "drenos_w": None, "drenos_a": None, "degelo_w": None, "degelo_a": None,
+                    "ilum_w": None, "ilum_a": None, "tipo_degelo_selecionado": None,
+                    "_sem_calculo": True, "_motivo": calc.get("_motivo"),
+                })
+                continue
             eletrica = _eletrica_forcador(c, calc, tensao_comando)
             dreno_porta = _eletrica_dreno_portas(db, c, v_equip, tem_vao_porta=True,
                                                   qtd_forcadores=eletrica["quantidade"], tipo_degelo=eletrica["tipo_degelo"])
@@ -607,13 +633,13 @@ def _montar_itens_compilacao(db: Session, projeto_id: int, fator_potencia: float
                 "temp_evaporacao": s.temp_evaporacao, "gas_refrigerante": idc.gas_nome(db, s.gas_refrigerante),
                 "linha_succao": c.linha_succao, "codigo": _codigo_simples(c), "nome": c.nome,
                 "modulacao_area": f"{round(c.area or 0, 2):g}m²",
-                "carga_termica": calc["capacidade_requerida"],
+                "carga_termica": calc.get("capacidade_requerida"),
                 "forcadores": next((f"{f.get('quantidade', 1)}x {f['fabricante']} {f['modelo_resultante']}"
-                                     for f in calc["forcadores"] if f.get("considerado") and f.get("modelo_resultante")), "—"),
+                                     for f in calc.get("forcadores", []) if f.get("considerado") and f.get("modelo_resultante")), "—"),
                 "delta_t": f"{calc['dt_camara']:.0f}°C" if calc.get("dt_camara") is not None else "—",
-                "folga_real": next((f"{f['folga_real']}%" for f in calc["forcadores"] if f.get("considerado") and f.get("folga_real") is not None), "—"),
-                "vazao_ar": next((f"{(f.get('vazao_ar_m3h') or 0) * f.get('quantidade', 1):g}m³/h" for f in calc["forcadores"] if f.get("considerado")), "—"),
-                "trocas_ar": next((f"{f['trocas_de_ar']}/h" for f in calc["forcadores"] if f.get("considerado") and f.get("trocas_de_ar") is not None), "—"),
+                "folga_real": next((f"{f['folga_real']}%" for f in calc.get("forcadores", []) if f.get("considerado") and f.get("folga_real") is not None), "—"),
+                "vazao_ar": next((f"{(f.get('vazao_ar_m3h') or 0) * f.get('quantidade', 1):g}m³/h" for f in calc.get("forcadores", []) if f.get("considerado")), "—"),
+                "trocas_ar": next((f"{f['trocas_de_ar']}/h" for f in calc.get("forcadores", []) if f.get("considerado") and f.get("trocas_de_ar") is not None), "—"),
                 "valvulas": _valvula_considerada_str(calc),
                 "vent_w": eletrica["vent_w"], "vent_a": eletrica["vent_a"],
                 "portas_w": dreno_porta["portas_w"], "portas_a": dreno_porta["portas_a"],

@@ -263,7 +263,11 @@ async function t3_abrirCamara(id) {
   document.getElementById('c3_btnDuplicar').style.display = 'inline-block';
   document.getElementById('c3_codigo').textContent = c.codigo;
   await carregarOpcoesValvulas(c.sistema_id);
-  t3_renderCalculo(c.calculo);
+  if (c.calculo && c.calculo._sem_calculo) {
+    avisoToast('Erro no cálculo: ' + (c.calculo._motivo || 'motivo desconhecido'));
+  } else {
+    t3_renderCalculo(c.calculo);
+  }
   t3_fechada = !!c.fechada;
   t3_aplicarEstadoFechada(c);
   t3_abrirForm();
@@ -276,7 +280,11 @@ async function t3_atualizarPainel(id) {
   const c = await api.get(`/api/camaras-simples/${id}`);
   document.getElementById('c3_codigo').textContent = c.codigo;
   await carregarOpcoesValvulas(c.sistema_id);
-  t3_renderCalculo(c.calculo);
+  if (c.calculo && c.calculo._sem_calculo) {
+    avisoToast('Erro no cálculo: ' + (c.calculo._motivo || 'motivo desconhecido'));
+  } else {
+    t3_renderCalculo(c.calculo);
+  }
 }
 
 function t3_renderCalculo(calc) {
