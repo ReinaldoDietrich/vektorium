@@ -873,10 +873,10 @@ def _aplicar_espacamentos_secoes(doc, num_id):
                 if ilvl == "0":
                     _sp(p._p, after=160)
                 elif ilvl == "1":
-                    _sp(p._p, after=120)
+                    _sp(p._p, after=160)
         txt = p.text.strip()
-        if txt.startswith("Tabela ") and p.runs and p.runs[0].italic:
-            _sp(p._p, after=80)
+        if txt.startswith("Tabela ") and len(txt) > 7 and txt[7:8].isdigit():
+            _sp(p._p, after=120)
 
     body = doc.element.body
     children = list(body)
@@ -1060,14 +1060,13 @@ def _corrigir_garantia(doc, titulo_numid):
             if txt and estilo == "Normal":
                 _set_ind(p, left=420)
             elif "List Paragraph" in estilo and numPr is not None:
-                _set_ind(p, left=448, hanging=420)
+                pass
 
         elif secao_atual == "invalidacao":
             if "List Paragraph" in estilo:
                 if not txt:
                     remover.append(p._p)
                     continue
-                _set_ind(p, left=1129, hanging=420)
 
         elif secao_atual == "reposicao":
             if txt and estilo == "Normal":
@@ -1191,12 +1190,16 @@ def _limpar_linhas_vazias_excessivas(doc):
     vazios_consecutivos = 0
     for child in children:
         if child.tag == qn("w:p"):
-            has_text = False
+            has_content = False
             for t_el in child.iter(qn("w:t")):
                 if t_el.text and t_el.text.strip():
-                    has_text = True
+                    has_content = True
                     break
-            if not has_text:
+            if not has_content:
+                for _ in child.iter(qn("w:drawing")):
+                    has_content = True
+                    break
+            if not has_content:
                 vazios_consecutivos += 1
                 if vazios_consecutivos > 1:
                     remover.append(child)
