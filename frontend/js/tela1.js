@@ -858,7 +858,7 @@ function t1_renderSistemas() {
     const revisarTag = s.precisa_revisar ? ' <span style="color:#b45309;font-size:10px;">⚠ revisar lançamentos</span>' : '';
     const compressaoResumo = [s.tipo_compressao, s.estrutura_compressao, s.partida, s.automacao, s.automacao_fabricante]
       .map(t1_nomePorCodigo).filter(Boolean).join(' · ') || '—';
-    const expansaoResumo = [t1_nomePorCodigo(s.tipo_expansao), s.fabricante_valvula,
+    const expansaoResumo = [t1_nomePorCodigo(s.tipo_expansao), t1_nomePorCodigo(s.fabricante_valvula_expansao) || t1_nomePorCodigo(s.fabricante_valvula) || s.fabricante_valvula,
       t1_nomePorCodigo(s.tipo_automacao_linhas), t1_nomePorCodigo(s.automacao_linhas_fabricante)]
       .filter(Boolean).join(' · ') || '—';
     const condensacaoResumo = t1_nomePorCodigo(s.selecao_condensador_ar) || (s.tipo_compressao === '4.1.1' ? 'Plano Onboard' : '—');
@@ -912,7 +912,7 @@ async function t1_carregarFabricantesValvula(tipo, selecionado, preservarLegado)
 async function t1_editarSistema(id) {
   const s = state.sistemas.find(x => x.id === id);
   document.getElementById('sNome').value = s.nome || '';
-  t1_carregarFabricantesValvula(s.tipo_expansao, s.fabricante_valvula, true);   // An.04: lista vem da Tabela de Válvulas
+  await t1_carregarFabricantesValvula(s.tipo_expansao, s.fabricante_valvula, true);   // An.04: lista vem da Tabela de Válvulas
   document.getElementById('sTempEvap').value = s.temp_evaporacao ?? '';
   t1_atualizarClassificacaoSistema();
   await t1_carregarArvoreIds();   // busca a árvore de novo — pega nós cadastrados na mesma sessão, sem precisar recarregar o app
