@@ -120,7 +120,7 @@ else:
 
 _ELECTRON_DIR = _os.path.join(_PROJECT_BASE, "electron")
 
-_BACKUP_BASE = _os.path.join(_INSTALL_DIR, "A - Backup Banco de Dados")
+_BACKUP_BASE = _os.path.join(_PROJECT_BASE, "A - Backup Banco de Dados")
 _BACKUP_BANCO = _os.path.join(_BACKUP_BASE, "Banco de dados")
 _BACKUP_SISTEMA = _os.path.join(_BACKUP_BASE, "Sistema")
 
