@@ -36,7 +36,10 @@ def _extrair_potencia_w(texto):
     match = re.search(r"[\d.,]+", texto)
     if not match:
         return None
-    return float(match.group(0).replace(",", "."))
+    try:
+        return float(match.group(0).replace(",", "."))
+    except ValueError:
+        return None
 
 
 def _lampada_por_potencia_texto(db: Session, potencia_luminaria_texto):
