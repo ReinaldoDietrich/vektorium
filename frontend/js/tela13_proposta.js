@@ -188,12 +188,15 @@ function t19_renderExcecoes() {
 function t19_renderArvore() {
   const projeto = new Set(t19_ctx.ids_projeto || []);
   const comTexto = new Set(t19_ctx.ids_com_texto || []);
+  const projCfg = t19_ctx.projeto_config || {};
+  const salvos = projCfg.ids_selecionados;
+  const idsMarcados = salvos ? new Set(salvos) : projeto;
   const nos = (t19_ctx.arvore_ids || []).slice().sort((a, b) =>
     a.codigo.localeCompare(b.codigo, undefined, { numeric: true }));
   const box = document.getElementById('t19_arvore');
   box.innerHTML = nos.map(n => {
     const nivel = String(n.codigo).split('.').length - 1;
-    const marcado = projeto.has(n.codigo);
+    const marcado = idsMarcados.has(n.codigo);
     const emProjeto = projeto.has(n.codigo);
     return `<div style="padding-left:${nivel * 16}px;line-height:1.7;">
       <label class="checkrow"><input type="checkbox" class="t19-id" data-codigo="${n.codigo}" ${marcado ? 'checked' : ''}>
@@ -299,6 +302,7 @@ async function t19_salvarDefaults() {
       const projCfg = {
         campos,
         excecoes: t19_coletarExcecoes(),
+        ids_selecionados: Array.from(document.querySelectorAll('.t19-id:checked')).map(c => c.dataset.codigo),
         vendedor_id: Number(document.getElementById('t19_selVendedor').value) || null,
         empresa_id: Number(document.getElementById('t19_selEmpresa').value) || null,
         planta_path: t19_plantaPath,
@@ -322,6 +326,7 @@ async function t19_gerar() {
     const projCfg = {
       campos: t19_coletarCampos(),
       excecoes: t19_coletarExcecoes(),
+      ids_selecionados: Array.from(document.querySelectorAll('.t19-id:checked')).map(c => c.dataset.codigo),
       vendedor_id: Number(document.getElementById('t19_selVendedor').value) || null,
       empresa_id: Number(document.getElementById('t19_selEmpresa').value) || null,
       planta_path: t19_plantaPath,
