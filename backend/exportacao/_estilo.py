@@ -14,6 +14,7 @@ COR_CABECALHO = "374151"    # cinza-escuro (cabeçalho de tabela)
 COR_TOTAL = "F3F4F6"        # cinza-claro (linhas de total/alimentação geral)
 COR_PRETO = "000000"        # total geral do projeto
 COR_MUTED = "6B7280"        # texto secundário (observações)
+COR_EDITAVEL = "DBEAFE"     # azul claro — célula editável pelo usuário
 
 _THIN = Side(style="thin", color="D1D5DB")
 BORDA = Border(left=_THIN, right=_THIN, top=_THIN, bottom=_THIN)
