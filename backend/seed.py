@@ -53,6 +53,19 @@ def _migrar_colunas_faltantes():
         conn.commit()
 
 
+def _proteger_produtos_usuario():
+    """Garante que registros existentes em cat_produtos com default=NULL recebam default=0,
+    protegendo-os contra deleção pelo atualizar_catalogos_master()."""
+    if "sqlite" not in str(engine.url):
+        return
+    from sqlalchemy import text
+    with engine.connect() as conn:
+        cols = {r[1] for r in conn.execute(text('PRAGMA table_info("cat_produtos")')).fetchall()}
+        if "default" in cols:
+            conn.execute(text('UPDATE "cat_produtos" SET "default" = 0 WHERE "default" IS NULL'))
+            conn.commit()
+
+
 def _migrar_fatores_para_projetos():
     """SE-202: para cada projeto que tenha itens de composição mas não tenha fatores-projeto,
     copia os fatores globais como fatores do projeto e remapeia fator_id dos itens."""
@@ -95,6 +108,7 @@ def _migrar_fatores_para_projetos():
 def run():
     Base.metadata.create_all(bind=engine)
     _migrar_colunas_faltantes()
+    _proteger_produtos_usuario()
     _migrar_fatores_para_projetos()
     db = SessionLocal()
     try:
@@ -232,6 +246,7 @@ def run():
             ]
             produtos.extend(graos_sementes)
             for p in produtos:
+                p["default"] = True
                 db.add(m.Produto(**p))
 
         # Produtos farmacêuticos/hemoderivados — adicionados mesmo em banco existente (por nome).
@@ -259,6 +274,7 @@ def run():
         ]
         _nomes_produto_existentes = {p.nome for p in db.query(m.Produto).all()}
         for p in _farmaceuticos:
+            p["default"] = True
             if p["nome"] not in _nomes_produto_existentes:
                 db.add(m.Produto(**p))
 
@@ -561,7 +577,7 @@ def atualizar_catalogos_master():
         try:
             _TABELAS_COM_DEFAULT = {
                 "fator_venda", "item_composicao_mestre", "vendedor", "empresa_faturamento",
-                "catalogo_comercial",
+                "catalogo_comercial", "cat_produtos",
             }
             atualizadas = 0
             falhas = []

@@ -211,6 +211,7 @@ class Produto(Base):
     calor_respiracao = Column(Float)
     classe = Column(Integer)
     fonte_status = Column(String)
+    default = Column(Boolean, default=False)
 
 
 class TipoEmbalagem(Base):
