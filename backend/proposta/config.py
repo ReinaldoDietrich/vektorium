@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Defaults/config da Proposta Comercial em arquivo JSON — NÃO usa banco de dados (regra do
-projeto: proibido gravar no banco). Guarda o "default por usuário" (após o 1º preenchimento vira
-padrão) dos campos manuais + caminhos dos arquivos base (papel de carta, logomarca)."""
+"""Defaults/config da Proposta Comercial. Defaults globais do usuário em JSON (nunca no banco).
+Config por projeto em Projeto.proposta_config_json (viaja com o .vek)."""
 import json
 import os
 from pathlib import Path
@@ -69,27 +68,45 @@ def carregar_defaults() -> dict:
     return dados
 
 
-def _projeto_config_path(projeto_id: int) -> Path:
-    return DADOS_DIR / f"proposta_projeto_{projeto_id}.json"
+def carregar_projeto_config(projeto_id: int, db=None) -> dict:
+    """Lê config da proposta do campo proposta_config_json no banco."""
+    if db is None:
+        from ..database import engine
+        from sqlalchemy.orm import Session
+        with Session(engine) as s:
+            return carregar_projeto_config(projeto_id, db=s)
+    from .. import models as m
+    proj = db.get(m.Projeto, projeto_id)
+    if not proj or not proj.proposta_config_json:
+        return {}
+    try:
+        return json.loads(proj.proposta_config_json)
+    except (json.JSONDecodeError, TypeError):
+        return {}
 
 
-def carregar_projeto_config(projeto_id: int) -> dict:
-    _garantir_dirs()
-    path = _projeto_config_path(projeto_id)
-    if path.exists():
+def salvar_projeto_config(projeto_id: int, dados: dict, db=None) -> dict:
+    """Merge e grava config da proposta no campo proposta_config_json do banco."""
+    if db is None:
+        from ..database import engine
+        from sqlalchemy.orm import Session
+        with Session(engine) as s:
+            resultado = salvar_projeto_config(projeto_id, dados, db=s)
+            s.commit()
+            return resultado
+    from .. import models as m
+    proj = db.get(m.Projeto, projeto_id)
+    if not proj:
+        return {}
+    atual = {}
+    if proj.proposta_config_json:
         try:
-            return json.loads(path.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError):
-            return {}
-    return {}
-
-
-def salvar_projeto_config(projeto_id: int, dados: dict) -> dict:
-    _garantir_dirs()
-    path = _projeto_config_path(projeto_id)
-    atual = carregar_projeto_config(projeto_id)
+            atual = json.loads(proj.proposta_config_json)
+        except (json.JSONDecodeError, TypeError):
+            pass
     atual.update(dados)
-    path.write_text(json.dumps(atual, ensure_ascii=False, indent=2), encoding="utf-8")
+    proj.proposta_config_json = json.dumps(atual, ensure_ascii=False)
+    db.flush()
     return atual
 
 

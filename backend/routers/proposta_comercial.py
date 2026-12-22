@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """API da Tela 13 — Proposta Comercial. Reúne o contexto do projeto (leitura), guarda os defaults
-do usuário em JSON (nunca no banco), recebe os arquivos base (papel de carta/logomarca/planta) e
-gera o .docx da proposta sobre o papel de carta."""
+do usuário em JSON e config por projeto no banco (viaja com o .vek), recebe os arquivos base
+(papel de carta/logomarca/planta) e gera o .docx da proposta sobre o papel de carta."""
 import uuid
 from io import BytesIO
 from pathlib import Path
@@ -72,7 +72,7 @@ def contexto(projeto_id: int, response: Response, db: Session = Depends(get_db))
     ids_projeto = set(str(x) for x in (memorial.get("ids_resolvidos") or []))
     itens_com_texto = {str(i.get("id_comercial")) for i in (memorial.get("itens") or [])}
 
-    proj_cfg = config.carregar_projeto_config(projeto_id)
+    proj_cfg = config.carregar_projeto_config(projeto_id, db=db)
     excecoes = proj_cfg.get("excecoes") or gerador._excecoes_linhas(None)
 
     disp = _disponibilidade_tabelas(db, projeto_id)
@@ -124,17 +124,18 @@ def salvar_defaults(payload: dict = Body(...)):
 
 
 @router.get("/projeto-config")
-def obter_projeto_config(projeto_id: int):
-    return config.carregar_projeto_config(projeto_id)
+def obter_projeto_config(projeto_id: int, db: Session = Depends(get_db)):
+    return config.carregar_projeto_config(projeto_id, db=db)
 
 
 @router.put("/projeto-config")
-def gravar_projeto_config(projeto_id: int, payload: dict = Body(...)):
-    return config.salvar_projeto_config(projeto_id, payload or {})
+def gravar_projeto_config(projeto_id: int, payload: dict = Body(...), db: Session = Depends(get_db)):
+    return config.salvar_projeto_config(projeto_id, payload or {}, db=db)
 
 
 @router.post("/upload")
-async def upload_arquivo(tipo: str, arquivo: UploadFile = File(...), projeto_id: int = None):
+async def upload_arquivo(tipo: str, arquivo: UploadFile = File(...), projeto_id: int = None,
+                         db: Session = Depends(get_db)):
     """Recebe papel de carta / logomarca / planta. Salva em uploads/proposta e devolve o caminho
     relativo. papel_carta e logo viram default do usuário; planta é salva na config do projeto."""
     if tipo not in ("papel_carta", "logo", "planta"):
@@ -147,7 +148,7 @@ async def upload_arquivo(tipo: str, arquivo: UploadFile = File(...), projeto_id:
     if tipo in ("papel_carta", "logo"):
         config.salvar_defaults({f"{tipo}_path": nome})
     elif tipo == "planta" and projeto_id:
-        config.salvar_projeto_config(projeto_id, {"planta_path": nome})
+        config.salvar_projeto_config(projeto_id, {"planta_path": nome}, db=db)
     return {"path": nome}
 
 

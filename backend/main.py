@@ -168,8 +168,46 @@ def _migrar_schema():
             conn.commit()
         except Exception:
             pass  # coluna já existe
+        try:
+            conn.execute(text("ALTER TABLE projetos ADD COLUMN proposta_config_json TEXT"))
+            conn.commit()
+        except Exception:
+            pass  # coluna já existe
 
 _migrar_schema()
+
+
+def _migrar_proposta_json_para_banco():
+    """SE-255: migra proposta_projeto_{id}.json para o campo proposta_config_json do banco."""
+    import json, re
+    from sqlalchemy import text
+    from .proposta.config import DADOS_DIR
+    if not DADOS_DIR.exists():
+        return
+    for arq in DADOS_DIR.glob("proposta_projeto_*.json"):
+        m_id = re.search(r"proposta_projeto_(\d+)\.json$", arq.name)
+        if not m_id:
+            continue
+        pid = int(m_id.group(1))
+        try:
+            conteudo = json.loads(arq.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            continue
+        if not isinstance(conteudo, dict) or not conteudo:
+            continue
+        with engine.connect() as conn:
+            row = conn.execute(text("SELECT proposta_config_json FROM projetos WHERE id = :pid"), {"pid": pid}).fetchone()
+            if row is None:
+                continue
+            if row[0]:
+                continue
+            conn.execute(
+                text("UPDATE projetos SET proposta_config_json = :cfg WHERE id = :pid"),
+                {"cfg": json.dumps(conteudo, ensure_ascii=False), "pid": pid},
+            )
+            conn.commit()
+
+_migrar_proposta_json_para_banco()
 
 from .workspace import migrar_projetos_legado, limpar_tabelas_projeto
 

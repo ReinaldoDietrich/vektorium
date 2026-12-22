@@ -95,6 +95,10 @@ class Projeto(Base):
     # SE-214: observações livres sobre a revisão — exibida como tooltip na sidebar
     observacoes_revisao = Column(Text)
 
+    # SE-255: config da Proposta Comercial por projeto (campos, exceções, ids_selecionados,
+    # vendedor_id, empresa_id, planta_path, etc.) — viaja com o .vek.
+    proposta_config_json = Column(Text)
+
     # SE-202: empresa de faturamento vinculada ao projeto (1 por projeto)
     empresa_id = Column(Integer, ForeignKey("empresa_faturamento.id"), nullable=True)
 
