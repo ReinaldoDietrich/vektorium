@@ -1,0 +1,471 @@
+# -*- coding: utf-8 -*-
+"""SE-258 — Gerenciador do Painel Comercial (.vkpc).
+
+O banco .vkpc é um SQLite dedicado em pasta de rede configurável.
+Mantém o histórico de propostas geradas, status, versões e snapshots financeiros.
+Independente do banco local (carga_termica.db) — dados NÃO viajam com .vek."""
+
+import json
+import os
+import sqlite3
+import logging
+from datetime import datetime
+from pathlib import Path
+
+_log = logging.getLogger(__name__)
+
+_APPDATA = os.environ.get("VEKTORIUM_APPDATA")
+_CONFIG_FILE = "painel_comercial_path"
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS config (
+    chave TEXT PRIMARY KEY,
+    valor TEXT
+);
+
+CREATE TABLE IF NOT EXISTS proposta_registro (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    codigo_base TEXT NOT NULL,
+    codigo_projeto TEXT,
+    cliente TEXT,
+    cidade TEXT,
+    vendedor_principal TEXT,
+    status TEXT DEFAULT 'Emitida',
+    probabilidade REAL DEFAULT 20,
+    data_criacao TEXT,
+    data_atualizacao TEXT,
+    data_fechamento TEXT,
+    motivo_perda TEXT,
+    desconto_pct REAL DEFAULT 0,
+    observacoes TEXT
+);
+
+CREATE TABLE IF NOT EXISTS proposta_versao (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    registro_id INTEGER NOT NULL REFERENCES proposta_registro(id),
+    codigo_revisao TEXT NOT NULL,
+    revisao INTEGER DEFAULT 0,
+    data_geracao TEXT,
+    valor_total REAL DEFAULT 0,
+    custo_total REAL DEFAULT 0,
+    margem_pct REAL DEFAULT 0,
+    impostos_total REAL DEFAULT 0,
+    comissao_total REAL DEFAULT 0,
+    soma_comissao_pct REAL DEFAULT 0,
+    receita_liquida REAL DEFAULT 0,
+    resultado REAL DEFAULT 0,
+    vendedores_json TEXT,
+    blocos_json TEXT,
+    comentario TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_registro_codigo ON proposta_registro(codigo_base);
+CREATE INDEX IF NOT EXISTS idx_versao_registro ON proposta_versao(registro_id);
+"""
+
+_PROBABILIDADE_STATUS = {
+    "Emitida": 20,
+    "Em Negociação": 40,
+    "Proposta Final": 70,
+    "Ganha": 100,
+    "Perdida": 0,
+    "Cancelada": 0,
+}
+
+STATUS_VALIDOS = list(_PROBABILIDADE_STATUS.keys())
+
+
+def _agora():
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def _caminho_config():
+    if _APPDATA:
+        return Path(_APPDATA) / _CONFIG_FILE
+    from .database import BASE_DIR
+    return BASE_DIR / _CONFIG_FILE
+
+
+class PainelComercialManager:
+    def __init__(self):
+        self._conn = None
+        self._pasta = None
+
+    @property
+    def configurado(self):
+        return self._conn is not None
+
+    def _ler_pasta_config(self):
+        p = _caminho_config()
+        if p.exists():
+            txt = p.read_text(encoding="utf-8").strip()
+            if txt:
+                return txt
+        return None
+
+    def _salvar_pasta_config(self, pasta: str):
+        p = _caminho_config()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(pasta, encoding="utf-8")
+
+    def configurar_pasta(self, pasta: str):
+        pasta = pasta.strip()
+        if not pasta:
+            raise ValueError("Pasta não pode ser vazia.")
+        self._salvar_pasta_config(pasta)
+        self.fechar()
+        self.abrir()
+
+    def abrir(self):
+        if self._conn:
+            return True
+        pasta = self._ler_pasta_config()
+        if not pasta:
+            return False
+        pasta_path = Path(pasta)
+        if not pasta_path.exists():
+            try:
+                pasta_path.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                _log.warning("Painel comercial: pasta %s inacessível.", pasta)
+                return False
+        db_path = pasta_path / "painel_comercial.vkpc"
+        try:
+            self._conn = sqlite3.connect(str(db_path), timeout=10)
+            self._conn.execute("PRAGMA journal_mode=WAL")
+            self._conn.execute("PRAGMA busy_timeout=5000")
+            self._conn.executescript(_SCHEMA)
+            self._conn.commit()
+            self._pasta = pasta
+            return True
+        except Exception as e:
+            _log.warning("Painel comercial: erro ao abrir %s: %s", db_path, e)
+            self._conn = None
+            return False
+
+    def fechar(self):
+        if self._conn:
+            try:
+                self._conn.close()
+            except Exception:
+                pass
+            self._conn = None
+            self._pasta = None
+
+    def status(self):
+        pasta = self._ler_pasta_config()
+        return {
+            "configurado": self._conn is not None,
+            "pasta": pasta or None,
+            "aberto": self._conn is not None,
+        }
+
+    def registrar_proposta(self, db_local, projeto_id: int):
+        if not self._conn:
+            if not self.abrir():
+                return None
+        from . import models as m
+        from . import composicao_preco as cp
+
+        proj = db_local.get(m.Projeto, projeto_id)
+        if not proj:
+            return None
+
+        codigo_base = proj.codigo_base or proj.codigo_projeto or ""
+        agora = _agora()
+
+        cur = self._conn.cursor()
+        cur.execute("SELECT id, status FROM proposta_registro WHERE codigo_base = ?", (codigo_base,))
+        row = cur.fetchone()
+
+        if row:
+            reg_id, status_atual = row
+            if status_atual in ("Ganha", "Perdida"):
+                cur.execute(
+                    "UPDATE proposta_registro SET status = 'Em Negociação', "
+                    "probabilidade = 40, data_atualizacao = ?, data_fechamento = NULL, "
+                    "motivo_perda = NULL WHERE id = ?",
+                    (agora, reg_id),
+                )
+            else:
+                cur.execute(
+                    "UPDATE proposta_registro SET data_atualizacao = ? WHERE id = ?",
+                    (agora, reg_id),
+                )
+        else:
+            vendedores = (
+                db_local.query(m.ComissaoVendedorProjeto)
+                .filter_by(projeto_id=projeto_id)
+                .all()
+            )
+            vendedor_principal = ""
+            if vendedores:
+                v = vendedores[0]
+                if v.vendedor:
+                    vendedor_principal = v.vendedor.nome or ""
+
+            cur.execute(
+                "INSERT INTO proposta_registro "
+                "(codigo_base, codigo_projeto, cliente, cidade, vendedor_principal, "
+                "status, probabilidade, data_criacao, data_atualizacao) "
+                "VALUES (?, ?, ?, ?, ?, 'Emitida', 20, ?, ?)",
+                (
+                    codigo_base,
+                    proj.codigo_projeto or "",
+                    proj.cliente or "",
+                    proj.cidade_instalacao or "",
+                    vendedor_principal,
+                    agora,
+                    agora,
+                ),
+            )
+            reg_id = cur.lastrowid
+
+        try:
+            dados_tudo = cp.obter_tudo(db_local, projeto_id, sincronizar=False)
+            dre = dados_tudo["dre"]
+            com = dados_tudo["comissionamento"]
+            resumo = dados_tudo["resumo"]
+        except Exception:
+            dre = {}
+            com = {"itens": [], "total_comissoes": 0}
+            resumo = {"total_geral": {}}
+
+        vendedores_list = []
+        for item in com.get("itens", []):
+            vendedores_list.append({
+                "nome": item.get("vendedor_nome", ""),
+                "percentual": item.get("percentual", 0),
+                "valor": item.get("comissao_r", 0),
+            })
+
+        blocos_dict = {}
+        for b in resumo.get("blocos", []):
+            nome = b.get("bloco", "")
+            sub = b.get("subtotal", {})
+            blocos_dict[nome] = sub.get("valor_venda_negociacao", 0)
+
+        receita_bruta = dre.get("receita_bruta", 0)
+        custo = dre.get("custo", 0)
+        margem_pct = dre.get("margem_liquida_pct", 0) or 0
+
+        soma_pct = sum(v.get("percentual", 0) for v in vendedores_list)
+
+        cur.execute(
+            "INSERT INTO proposta_versao "
+            "(registro_id, codigo_revisao, revisao, data_geracao, "
+            "valor_total, custo_total, margem_pct, impostos_total, "
+            "comissao_total, soma_comissao_pct, receita_liquida, resultado, "
+            "vendedores_json, blocos_json) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                reg_id,
+                f"{proj.codigo_projeto or ''}-R{proj.revisao or 0:02d}",
+                proj.revisao or 0,
+                agora,
+                receita_bruta,
+                custo,
+                margem_pct * 100,
+                dre.get("impostos", 0),
+                com.get("total_comissoes", 0),
+                soma_pct,
+                dre.get("receita_liquida", 0),
+                dre.get("resultado", 0),
+                json.dumps(vendedores_list, ensure_ascii=False),
+                json.dumps(blocos_dict, ensure_ascii=False),
+            ),
+        )
+
+        self._conn.commit()
+        return reg_id
+
+    def listar_registros(self, status=None, vendedor=None, dias=None):
+        if not self._conn:
+            if not self.abrir():
+                return []
+        sql = "SELECT * FROM proposta_registro WHERE 1=1"
+        params = []
+        if status:
+            sql += " AND status = ?"
+            params.append(status)
+        if vendedor:
+            sql += " AND vendedor_principal LIKE ?"
+            params.append(f"%{vendedor}%")
+        if dias:
+            from datetime import timedelta
+            corte = (datetime.now() - timedelta(days=int(dias))).isoformat(timespec="seconds")
+            sql += " AND data_criacao >= ?"
+            params.append(corte)
+        sql += " ORDER BY data_atualizacao DESC"
+        cur = self._conn.cursor()
+        cur.execute(sql, params)
+        cols = [d[0] for d in cur.description]
+        registros = [dict(zip(cols, row)) for row in cur.fetchall()]
+        for reg in registros:
+            cur.execute(
+                "SELECT valor_total, margem_pct FROM proposta_versao "
+                "WHERE registro_id = ? ORDER BY revisao DESC LIMIT 1",
+                (reg["id"],),
+            )
+            vrow = cur.fetchone()
+            reg["_valor_ultimo"] = vrow[0] if vrow else 0
+            reg["_margem_ultimo"] = vrow[1] if vrow else 0
+        return registros
+
+    def obter_registro(self, reg_id: int):
+        if not self._conn:
+            if not self.abrir():
+                return None
+        cur = self._conn.cursor()
+        cur.execute("SELECT * FROM proposta_registro WHERE id = ?", (reg_id,))
+        cols = [d[0] for d in cur.description]
+        row = cur.fetchone()
+        if not row:
+            return None
+        registro = dict(zip(cols, row))
+        cur.execute(
+            "SELECT * FROM proposta_versao WHERE registro_id = ? ORDER BY revisao DESC",
+            (reg_id,),
+        )
+        vcols = [d[0] for d in cur.description]
+        registro["versoes"] = [dict(zip(vcols, r)) for r in cur.fetchall()]
+        return registro
+
+    def atualizar_status(self, reg_id: int, novo_status: str, motivo_perda: str = None):
+        if not self._conn:
+            if not self.abrir():
+                return None
+        if novo_status not in STATUS_VALIDOS:
+            raise ValueError(f"Status inválido: {novo_status}")
+        agora = _agora()
+        prob = _PROBABILIDADE_STATUS.get(novo_status, 0)
+        data_fech = agora if novo_status in ("Ganha", "Perdida", "Cancelada") else None
+
+        cur = self._conn.cursor()
+        cur.execute(
+            "UPDATE proposta_registro SET status = ?, probabilidade = ?, "
+            "data_atualizacao = ?, data_fechamento = ?, motivo_perda = ? WHERE id = ?",
+            (novo_status, prob, agora, data_fech, motivo_perda, reg_id),
+        )
+        self._conn.commit()
+        return self.obter_registro(reg_id)
+
+    def atualizar_registro(self, reg_id: int, campos: dict):
+        if not self._conn:
+            if not self.abrir():
+                return None
+        permitidos = {"observacoes", "desconto_pct"}
+        updates = []
+        params = []
+        for k, v in campos.items():
+            if k in permitidos:
+                updates.append(f"{k} = ?")
+                params.append(v)
+        if not updates:
+            return self.obter_registro(reg_id)
+        updates.append("data_atualizacao = ?")
+        params.append(_agora())
+        params.append(reg_id)
+        self._conn.cursor().execute(
+            f"UPDATE proposta_registro SET {', '.join(updates)} WHERE id = ?", params
+        )
+        self._conn.commit()
+        return self.obter_registro(reg_id)
+
+    def dados_dashboard(self):
+        if not self._conn:
+            if not self.abrir():
+                return {}
+        cur = self._conn.cursor()
+
+        cur.execute(
+            "SELECT status, COUNT(*), SUM(COALESCE("
+            "(SELECT v.valor_total FROM proposta_versao v "
+            "WHERE v.registro_id = proposta_registro.id "
+            "ORDER BY v.revisao DESC LIMIT 1), 0)) "
+            "FROM proposta_registro GROUP BY status"
+        )
+        por_status = {}
+        total_pipeline = 0
+        total_forecast = 0
+        total_ganhas = 0
+        total_perdidas = 0
+        n_ganhas = 0
+        n_perdidas = 0
+        for status, count, valor in cur.fetchall():
+            prob = _PROBABILIDADE_STATUS.get(status, 0)
+            por_status[status] = {"count": count, "valor": valor or 0, "forecast": (valor or 0) * prob / 100}
+            if status not in ("Ganha", "Perdida", "Cancelada"):
+                total_pipeline += valor or 0
+                total_forecast += (valor or 0) * prob / 100
+            if status == "Ganha":
+                total_ganhas += valor or 0
+                n_ganhas += count
+            elif status == "Perdida":
+                n_perdidas += count
+
+        win_rate = (n_ganhas / (n_ganhas + n_perdidas) * 100) if (n_ganhas + n_perdidas) > 0 else 0
+
+        cur.execute(
+            "SELECT vendedor_principal, status, COUNT(*), "
+            "SUM(COALESCE("
+            "(SELECT v.valor_total FROM proposta_versao v "
+            "WHERE v.registro_id = proposta_registro.id "
+            "ORDER BY v.revisao DESC LIMIT 1), 0)) "
+            "FROM proposta_registro GROUP BY vendedor_principal, status"
+        )
+        por_vendedor = {}
+        for vendedor, status, count, valor in cur.fetchall():
+            if vendedor not in por_vendedor:
+                por_vendedor[vendedor] = {}
+            por_vendedor[vendedor][status] = {"count": count, "valor": valor or 0}
+
+        cur.execute("SELECT COUNT(*) FROM proposta_registro WHERE status NOT IN ('Ganha','Perdida','Cancelada')")
+        n_ativas = cur.fetchone()[0]
+
+        cur.execute(
+            "SELECT AVG(COALESCE("
+            "(SELECT v.valor_total FROM proposta_versao v "
+            "WHERE v.registro_id = proposta_registro.id "
+            "ORDER BY v.revisao DESC LIMIT 1), 0)) "
+            "FROM proposta_registro WHERE status NOT IN ('Cancelada')"
+        )
+        ticket_medio = cur.fetchone()[0] or 0
+
+        cur.execute(
+            "SELECT AVG(CAST(julianday(data_fechamento) - julianday(data_criacao) AS REAL)) "
+            "FROM proposta_registro WHERE data_fechamento IS NOT NULL AND data_criacao IS NOT NULL"
+        )
+        ciclo_medio = cur.fetchone()[0] or 45
+
+        velocity = (n_ativas * ticket_medio * win_rate / 100 / ciclo_medio) if ciclo_medio > 0 else 0
+
+        return {
+            "por_status": por_status,
+            "por_vendedor": por_vendedor,
+            "totais": {
+                "pipeline": total_pipeline,
+                "forecast": total_forecast,
+                "ganhas": total_ganhas,
+                "n_ativas": n_ativas,
+                "n_ganhas": n_ganhas,
+                "n_perdidas": n_perdidas,
+                "win_rate": round(win_rate, 1),
+                "ticket_medio": round(ticket_medio, 2),
+                "ciclo_medio": round(ciclo_medio, 1),
+                "velocity": round(velocity, 2),
+            },
+        }
+
+    def adicionar_comentario(self, versao_id: int, comentario: str):
+        if not self._conn:
+            if not self.abrir():
+                return None
+        self._conn.cursor().execute(
+            "UPDATE proposta_versao SET comentario = ? WHERE id = ?",
+            (comentario, versao_id),
+        )
+        self._conn.commit()
+
+
+painel_manager = PainelComercialManager()

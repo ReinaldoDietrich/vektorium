@@ -189,4 +189,10 @@ def gerar(projeto_id: int, opcoes: dict = Body(default=None), db: Session = Depe
     except Exception as e:
         raise HTTPException(500, f"Não foi possível abrir o documento: {e}")
 
+    try:
+        from ..painel_comercial_manager import painel_manager
+        painel_manager.registrar_proposta(db, projeto_id)
+    except Exception:
+        pass
+
     return {"aberto": True, "caminho": str(caminho)}

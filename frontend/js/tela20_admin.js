@@ -14,7 +14,7 @@
     'luminotecnico', 'comparativo_revisoes', 'proposta_comercial',
     'catalogo_forcadores', 'catalogo_uc', 'catalogo_condensadores',
     'catalogo_comercial', 'configuracoes',
-    'memorial_descritivo', 'administracao'
+    'memorial_descritivo', 'administracao', 'painel_comercial'
   ];
 
   window.telaShowHandlers[20] = async function () {

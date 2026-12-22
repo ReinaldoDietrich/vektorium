@@ -1,0 +1,104 @@
+# -*- coding: utf-8 -*-
+"""SE-258 — Router do Painel Comercial."""
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
+from typing import Optional
+
+from ..painel_comercial_manager import painel_manager, STATUS_VALIDOS
+
+router = APIRouter(prefix="/api/painel-comercial", tags=["painel-comercial"])
+
+
+class ConfigurarPastaBody(BaseModel):
+    pasta: str
+
+
+class AtualizarStatusBody(BaseModel):
+    status: str
+    motivo_perda: Optional[str] = None
+
+
+class AtualizarRegistroBody(BaseModel):
+    observacoes: Optional[str] = None
+    desconto_pct: Optional[float] = None
+
+
+class ComentarioBody(BaseModel):
+    comentario: str
+
+
+@router.get("/status")
+def get_status():
+    return painel_manager.status()
+
+
+@router.post("/configurar-pasta")
+def configurar_pasta(body: ConfigurarPastaBody):
+    try:
+        painel_manager.configurar_pasta(body.pasta)
+        return {"ok": True, **painel_manager.status()}
+    except Exception as e:
+        return {"ok": False, "erro": str(e)}
+
+
+@router.post("/abrir")
+def abrir_painel():
+    ok = painel_manager.abrir()
+    return {"ok": ok, **painel_manager.status()}
+
+
+@router.get("/registros")
+def listar_registros(
+    status: Optional[str] = Query(None),
+    vendedor: Optional[str] = Query(None),
+    dias: Optional[int] = Query(None),
+):
+    return painel_manager.listar_registros(status=status, vendedor=vendedor, dias=dias)
+
+
+@router.get("/registro/{reg_id}")
+def obter_registro(reg_id: int):
+    reg = painel_manager.obter_registro(reg_id)
+    if not reg:
+        return {"ok": False, "erro": "Registro não encontrado."}
+    return reg
+
+
+@router.put("/registro/{reg_id}/status")
+def atualizar_status(reg_id: int, body: AtualizarStatusBody):
+    if body.status not in STATUS_VALIDOS:
+        return {"ok": False, "erro": f"Status inválido. Válidos: {STATUS_VALIDOS}"}
+    reg = painel_manager.atualizar_status(reg_id, body.status, body.motivo_perda)
+    if not reg:
+        return {"ok": False, "erro": "Registro não encontrado."}
+    return reg
+
+
+@router.put("/registro/{reg_id}")
+def atualizar_registro(reg_id: int, body: AtualizarRegistroBody):
+    campos = {}
+    if body.observacoes is not None:
+        campos["observacoes"] = body.observacoes
+    if body.desconto_pct is not None:
+        campos["desconto_pct"] = body.desconto_pct
+    reg = painel_manager.atualizar_registro(reg_id, campos)
+    if not reg:
+        return {"ok": False, "erro": "Registro não encontrado."}
+    return reg
+
+
+@router.get("/dashboard")
+def dashboard():
+    return painel_manager.dados_dashboard()
+
+
+@router.get("/status-validos")
+def status_validos():
+    return STATUS_VALIDOS
+
+
+@router.post("/versao/{versao_id}/comentario")
+def adicionar_comentario(versao_id: int, body: ComentarioBody):
+    painel_manager.adicionar_comentario(versao_id, body.comentario)
+    return {"ok": True}

@@ -16,7 +16,7 @@ from .database import engine
 from . import seed
 from .calc_service import definir_token_usuario
 from .admin import registrar
-from .routers import projetos, catalogos, camaras_completo, camaras_simples, expositores, compilacao, forcadores, importacao, unidades_condensadoras, consumo, paineis_portas, catalogo_comercial, valvulas_import, valvulas_expansao, rack_paralelo, compilacao_geral, rack_import, polinomios_compressor, condensadores_remotos, tela10, composicao_preco, materiais_import, campos_sistema, luminotecnico, comparativo_revisoes, proposta_comercial, catalogo_sync, cloud_projetos, workspace
+from .routers import projetos, catalogos, camaras_completo, camaras_simples, expositores, compilacao, forcadores, importacao, unidades_condensadoras, consumo, paineis_portas, catalogo_comercial, valvulas_import, valvulas_expansao, rack_paralelo, compilacao_geral, rack_import, polinomios_compressor, condensadores_remotos, tela10, composicao_preco, materiais_import, campos_sistema, luminotecnico, comparativo_revisoes, proposta_comercial, catalogo_sync, cloud_projetos, workspace, painel_comercial
 from .routers import admin as admin_router
 
 _log = logging.getLogger(__name__)
@@ -248,6 +248,7 @@ app.include_router(proposta_comercial.router)
 app.include_router(catalogo_sync.router)
 app.include_router(cloud_projetos.router)
 app.include_router(workspace.router)
+app.include_router(painel_comercial.router)
 app.include_router(admin_router.router)
 
 app.mount("/css", StaticFiles(directory=FRONTEND_DIR / "css"), name="css")
