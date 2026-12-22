@@ -206,7 +206,8 @@ def _eletrica_forcador(camara, calculo, tensao_comando):
     e Gás quente não usam resistência de degelo (gás quente usa o próprio compressor pra isso)."""
     considerado = next((f for f in calculo.get("forcadores", []) if f.get("considerado") and f.get("modelo_resultante")), None)
     tipo_degelo = considerado.get("tipo_degelo_selecionado") if considerado else None
-    vazio = {"vent_w": None, "vent_a": None, "degelo_w": None, "degelo_a": None, "quantidade": 1, "tipo_degelo": tipo_degelo}
+    vazio = {"vent_w": None, "vent_a": None, "degelo_w": None, "degelo_a": None,
+             "degelo_w_catalogo": None, "quantidade": 1, "tipo_degelo": tipo_degelo}
     if not considerado:
         return vazio
     linha_id = next((row.linha_id for row in camara.forcadores if row.considerado), None)
@@ -227,6 +228,7 @@ def _eletrica_forcador(camara, calculo, tensao_comando):
     return {"vent_w": round((eletrica.motores_w or 0) * qtd, 1), "vent_a": round((eletrica.motores_a or 0) * qtd, 1),
             "degelo_w": eletrica.degelo_w if usa_resistencia_degelo else None,
             "degelo_a": eletrica.degelo_a if usa_resistencia_degelo else None,
+            "degelo_w_catalogo": eletrica.degelo_w,
             "quantidade": qtd, "tipo_degelo": tipo_degelo}
 
 

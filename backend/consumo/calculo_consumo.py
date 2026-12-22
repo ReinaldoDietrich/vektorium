@@ -211,7 +211,9 @@ def _forcadores_do_sistema(db, sistema, tensao_comando, v_equip, considerar_ilum
         # Iluminação AMBIENTE — Completo usa potencia_total_iluminacao_w (Q6), Simples usa
         # potencia_ilum_w (fórmula W/m² x lm/m² x potência da lâmpada); nunca afeta Expositor.
         ilum_w = calc.get("potencia_total_iluminacao_w") or calc.get("potencia_ilum_w")
-        return {"vent_w": eletrica["vent_w"], "degelo_w": eletrica["degelo_w"], "tipo_degelo": tipo_degelo,
+        return {"vent_w": eletrica["vent_w"], "degelo_w": eletrica["degelo_w"],
+                "degelo_w_catalogo": eletrica.get("degelo_w_catalogo"),
+                "tipo_degelo": tipo_degelo,
                 "horas": camara.tempo_func_compressores or 18,
                 "ilum_w": ilum_w if considerar_ilum else None,
                 "portas_drenos_w_real": (dp_real["portas_w"] or 0) + (dp_real["drenos_w"] or 0),
@@ -343,8 +345,9 @@ def calcular_consumo_sistema(db, sistema: m.SistemaRefrigeracao) -> dict:
                 horas_vent = max(f["horas"] - horas_degelo, 0) if usa_eletrico else f["horas"]
                 kwh_vent += (f["vent_w"] / 1000) * fator_carga * horas_vent * 30
             if usa_eletrico:
-                if f["degelo_w"]:
-                    kwh_degelo += (f["degelo_w"] / 1000) * horas_degelo * 30
+                deg_w = f["degelo_w"] or f.get("degelo_w_catalogo")
+                if deg_w:
+                    kwh_degelo += (deg_w / 1000) * horas_degelo * 30
                 else:
                     degelo_sem_dado = True
             # Gás quente / Natural: sem linha extra — o compressor já roda pra prover o degelo.
