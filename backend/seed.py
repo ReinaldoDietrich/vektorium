@@ -90,6 +90,7 @@ def _migrar_fatores_para_projetos():
                     pct_margem=fg.pct_margem,
                     tipo_faturamento=fg.tipo_faturamento,
                     ordem=fg.ordem,
+                    aplica_comissao=fg.aplica_comissao if fg.aplica_comissao is not None else True,
                 )
                 db.add(fp)
                 db.flush()

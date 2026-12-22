@@ -391,7 +391,7 @@ def salvar_margem_entidade(projeto_id: int, db: Session = Depends(get_db)):
 
 # ---------------- Fatores de Venda por Projeto (SE-202) ----------------
 
-CAMPOS_FATOR_PROJETO = {"codigo", "tipo", "descricao", "pct_margem", "tipo_faturamento", "ordem"}
+CAMPOS_FATOR_PROJETO = {"codigo", "tipo", "descricao", "pct_margem", "tipo_faturamento", "ordem", "aplica_comissao"}
 
 
 @router.get("/fatores-projeto")
@@ -459,7 +459,8 @@ def copiar_fatores_globais(projeto_id: int, db: Session = Depends(get_db)):
             db.add(m.FatorVendaProjeto(
                 projeto_id=projeto_id, codigo=fg.codigo, tipo=fg.tipo,
                 descricao=fg.descricao, pct_margem=fg.pct_margem,
-                tipo_faturamento=fg.tipo_faturamento, ordem=fg.ordem))
+                tipo_faturamento=fg.tipo_faturamento, ordem=fg.ordem,
+                aplica_comissao=fg.aplica_comissao if fg.aplica_comissao is not None else True))
             criados += 1
     db.commit()
     return {"criados": criados, "atualizados": atualizados}

@@ -104,7 +104,7 @@ def _fator_percentuais(fator, empresa: "m.EmpresaFaturamento | None" = None,
     if not fator:
         return 0.0, 0.0, 0.0, 1.0
     impostos = _resolver_impostos_pct(fator, empresa)
-    comissao = soma_comissao
+    comissao = soma_comissao if getattr(fator, 'aplica_comissao', True) is not False else 0.0
     margem = fator.pct_margem or 0
     total = impostos + comissao + margem
     fator_venda = 1 / (1 - total) if total < 1 else None
@@ -126,7 +126,8 @@ def _mapear_fator_global_para_projeto(db: Session, projeto_id: int, fator_global
     fp = m.FatorVendaProjeto(
         projeto_id=projeto_id, codigo=fg.codigo, tipo=fg.tipo,
         descricao=fg.descricao, pct_margem=fg.pct_margem,
-        tipo_faturamento=fg.tipo_faturamento, ordem=fg.ordem)
+        tipo_faturamento=fg.tipo_faturamento, ordem=fg.ordem,
+        aplica_comissao=fg.aplica_comissao if fg.aplica_comissao is not None else True)
     db.add(fp)
     db.flush()
     return fp.id

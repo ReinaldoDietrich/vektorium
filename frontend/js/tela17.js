@@ -227,12 +227,13 @@ async function t17_carregarFatoresProjeto() {
         <option value="Direto" ${f.tipo_faturamento === 'Direto' ? 'selected' : ''}>Direto</option>
       </select></td>
       <td><input data-campo="pct_margem" value="${((f.pct_margem || 0) * 100).toFixed(1)}" style="width:60px;"></td>
+      <td style="text-align:center;"><input type="checkbox" data-campo="aplica_comissao" ${f.aplica_comissao !== false ? 'checked' : ''}></td>
       <td><span class="btn-text danger" data-del-fator-proj>x</span></td>
     </tr>`).join('');
   tbody.querySelectorAll('[data-campo]').forEach(inp => inp.addEventListener('change', async (e) => {
     const tr = e.target.closest('tr');
     const campo = inp.dataset.campo;
-    let valor = inp.value;
+    let valor = inp.type === 'checkbox' ? inp.checked : inp.value;
     if (campo === 'pct_margem') valor = parseNumBR(valor) / 100;
     await api.put(`/api/composicao-preco/fatores-projeto/${tr.dataset.fatorProjId}`, { [campo]: valor });
     const tudo = await t17_carregarTudo(true);

@@ -1770,6 +1770,7 @@ class FatorVenda(Base):
     pct_margem = Column(Float, default=0)
     tipo_faturamento = Column(String, default='Próprio')  # 'Próprio' | 'Direto'
     ordem = Column(Integer, default=0)
+    aplica_comissao = Column(Boolean, default=True)
     default = Column(Boolean, default=False)
 
 
@@ -1810,6 +1811,7 @@ class FatorVendaProjeto(Base):
     pct_margem = Column(Float, default=0)
     tipo_faturamento = Column(String, default='Próprio')  # 'Próprio' | 'Direto'
     ordem = Column(Integer, default=0)
+    aplica_comissao = Column(Boolean, default=True)
 
     projeto = relationship("Projeto", backref="fatores_venda_projeto")
 

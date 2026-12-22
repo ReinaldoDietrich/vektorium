@@ -215,6 +215,7 @@ async function t13_carregarFatores() {
         <option value="Direto" ${f.tipo_faturamento === 'Direto' ? 'selected' : ''}>Direto</option>
       </select></td>
       <td><input data-campo="pct_margem" value="${((f.pct_margem || 0) * 100).toFixed(1)}" style="width:70px;"${_dis}></td>
+      <td style="text-align:center;"><input type="checkbox" data-campo="aplica_comissao" ${f.aplica_comissao !== false ? 'checked' : ''}${_dis}></td>
       <td style="text-align:center;">${_master ? `<input type="checkbox" data-campo="default" ${f.default ? 'checked' : ''}>` : ''}</td>
       <td>${_prot ? '' : '<span class="btn-text danger" data-del-fator>x</span>'}</td>
     </tr>`;

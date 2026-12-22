@@ -318,9 +318,9 @@ def gerar_excel_composicao_completa_formulas(projeto, composicao, resumo, orcame
     linha_margem_neg = linha
     linha += 2
 
-    barra(ws_p, linha, "FATORES DE VENDA DO PROJETO", 5)
+    barra(ws_p, linha, "FATORES DE VENDA DO PROJETO", 6)
     linha += 1
-    cabecalho_tabela(ws_p, linha, ["Código", "Tipo", "Margem %", "Tipo Faturamento", "Descrição"])
+    cabecalho_tabela(ws_p, linha, ["Código", "Tipo", "Margem %", "Tipo Faturamento", "Descrição", "Aplica Comissão"])
     linha += 1
     fator_linhas = {}
     for f in fatores:
@@ -330,14 +330,16 @@ def gerar_excel_composicao_completa_formulas(projeto, composicao, resumo, orcame
         margem = f.get("pct_margem") if isinstance(f, dict) else f.pct_margem
         tfat = f.get("tipo_faturamento") if isinstance(f, dict) else f.tipo_faturamento
         desc = f.get("descricao") if isinstance(f, dict) else f.descricao
+        ac = f.get("aplica_comissao") if isinstance(f, dict) else f.aplica_comissao
         _celula_editavel(ws_p, linha, 1, cod or "—")
         _celula_editavel(ws_p, linha, 2, tipo or "—")
         _celula_editavel(ws_p, linha, 3, margem or 0)
         _celula_editavel(ws_p, linha, 4, tfat or "Próprio")
         _celula_editavel(ws_p, linha, 5, desc or "—", alinhamento=ESQUERDA)
+        _celula_editavel(ws_p, linha, 6, 1 if ac is not False else 0)
         linha += 1
 
-    autosize(ws_p, 5)
+    autosize(ws_p, 6)
 
     ref_icms = f"'Parâmetros'!$B${linha_icms}"
     ref_iss = f"'Parâmetros'!$B${linha_iss}"
@@ -431,12 +433,15 @@ def gerar_excel_composicao_completa_formulas(projeto, composicao, resumo, orcame
                 f_linha = fator_linhas.get(fator_codigo)
                 if f_linha:
                     ref_margem_pct = f"'Parâmetros'!$C${f_linha}"
+                    ref_ac = f"'Parâmetros'!$F${f_linha}"
+                    ref_com = f"IF({ref_ac}=1,{ref_soma_comissao},0)"
                 else:
                     ref_margem_pct = "0"
+                    ref_com = "0"
                 _celula_formula(ws, r, 9, f"={col_ct}{r}*{ref_margem_pct}")
                 _celula_formula(ws, r, 10, f"={col_venda}{r}*{ref_iss}")
-                _celula_formula(ws, r, 11, f"={col_venda}{r}*{ref_soma_comissao}")
-                _celula_formula(ws, r, 12, f"=({col_ct}{r}+{col_margem}{r})/(1-{ref_iss}-{ref_soma_comissao})")
+                _celula_formula(ws, r, 11, f"={col_venda}{r}*{ref_com}")
+                _celula_formula(ws, r, 12, f"=({col_ct}{r}+{col_margem}{r})/(1-{ref_iss}-{ref_com})")
                 _celula_formula(ws, r, 13, f"={col_venda}{r}*(1+{ref_margem_neg})")
             else:
                 fator_codigo = item.get("fator_codigo")
@@ -445,15 +450,18 @@ def gerar_excel_composicao_completa_formulas(projeto, composicao, resumo, orcame
                     ref_margem_pct = f"'Parâmetros'!$C${f_linha}"
                     ref_tipo = f"'Parâmetros'!$B${f_linha}"
                     ref_imp = f'IF(OR(UPPER({ref_tipo})="VENDAS",UPPER({ref_tipo})="PEÇAS",UPPER({ref_tipo})="REVENDA"),{ref_icms},IF(UPPER({ref_tipo})="SERVIÇOS",{ref_iss},0))'
+                    ref_ac = f"'Parâmetros'!$F${f_linha}"
+                    ref_com = f"IF({ref_ac}=1,{ref_soma_comissao},0)"
                 else:
                     ref_margem_pct = "0"
                     ref_imp = "0"
+                    ref_com = "0"
 
                 _celula_formula(ws, r, 8, f"={col_qtd}{r}*{col_cu}{r}")
                 _celula_formula(ws, r, 9, f"={col_ct}{r}*{ref_margem_pct}")
-                _celula_formula(ws, r, 12, f"=({col_ct}{r}+{col_margem}{r})/(1-({ref_imp})-{ref_soma_comissao})")
+                _celula_formula(ws, r, 12, f"=({col_ct}{r}+{col_margem}{r})/(1-({ref_imp})-{ref_com})")
                 _celula_formula(ws, r, 10, f"={col_venda}{r}*({ref_imp})")
-                _celula_formula(ws, r, 11, f"={col_venda}{r}*{ref_soma_comissao}")
+                _celula_formula(ws, r, 11, f"={col_venda}{r}*{ref_com}")
                 _celula_formula(ws, r, 13, f"={col_venda}{r}*(1+{ref_margem_neg})")
 
             celula(ws, r, 14, item.get("observacao") or "", alinhamento=ESQUERDA)

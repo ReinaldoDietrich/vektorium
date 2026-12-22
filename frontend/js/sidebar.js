@@ -43,7 +43,7 @@ async function _preCarregarTelasProjeto() {
     [2, 'Câmaras completas'], [3, 'Câmaras simples'], [4, 'Expositores'],
     [5, 'Compilação de linhas'], [9, 'Consumo elétrico'], [10, 'Painéis e portas'],
     [11, 'Rack paralelo'], [12, 'Compilação geral'], [14, 'Memorial descritivo'],
-    [17, 'Resumo de materiais'],
+    [17, 'Composição de preços'],
     [18, 'Estudo luminotécnico'], [19, 'Proposta comercial']
   ];
   const msg = document.getElementById('overlayCarregamentoMsg');
@@ -92,7 +92,7 @@ const TELAS_PROJETO = [
   { tab: '10', nome: 'Painéis e Portas' },
   { tab: '12', nome: 'Compilação Geral' },
   { tab: '9', nome: 'Consumo Elétrico' },
-  { tab: '17', nome: 'Resumo Materiais' },
+  { tab: '17', nome: 'Composição de Preços' },
   { tab: '18', nome: 'Luminotécnico' },
   { tab: '19', nome: 'Proposta Comercial' },
 ];
