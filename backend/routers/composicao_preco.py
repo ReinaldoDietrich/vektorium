@@ -111,6 +111,34 @@ def atualizar_item(item_id: int, payload: dict = Body(...), db: Session = Depend
     return model_to_dict(item)
 
 
+@router.put("/itens/batch")
+def atualizar_itens_batch(payload: dict = Body(...), db: Session = Depends(get_db)):
+    items_data = payload.get("items", [])
+    if not items_data or not isinstance(items_data, list):
+        raise HTTPException(400, "items deve ser uma lista não vazia")
+    ids = [it["id"] for it in items_data if "id" in it]
+    itens = db.query(m.ComposicaoPrecoItem).filter(m.ComposicaoPrecoItem.id.in_(ids)).all()
+    mapa = {it.id: it for it in itens}
+    if len(mapa) != len(ids):
+        faltantes = set(ids) - set(mapa.keys())
+        raise HTTPException(404, f"itens não encontrados: {faltantes}")
+    for item in itens:
+        bp.verificar_projeto_da(item)
+        bf.verificar_entidade_aberta(item)
+    resultados = []
+    for item_data in items_data:
+        item = mapa[item_data["id"]]
+        dados = {k: v for k, v in item_data.items() if k in CAMPOS_ITEM}
+        if item.origem == "sistema":
+            dados.pop("descricao", None)
+            dados.pop("bloco", None)
+        for k, v in dados.items():
+            setattr(item, k, v)
+        resultados.append(item)
+    db.commit()
+    return [model_to_dict(it) for it in resultados]
+
+
 @router.delete("/item/{item_id}")
 def excluir_item(item_id: int, db: Session = Depends(get_db)):
     item = db.get(m.ComposicaoPrecoItem, item_id)

@@ -14,6 +14,7 @@ let t11_rackAtual = null;
 let t11_racks = [];              // todos os racks (opções) do sistema atual
 let t11_rackEditandoId = null;   // rack atualmente aberto no formulário
 let t11_fechada = false;
+let _t11_debounceTimer = null;
 
 function initTela11() {
   document.getElementById('t11_sistema_id').addEventListener('change', t11_trocarSistema);
@@ -40,20 +41,26 @@ function initTela11() {
 // Quantidade de Compressores e Folga Técnica recalculam a Seleção de Compressores inteira (número
 // de posições, capacidade mínima por posição, modelo automático) — salva e atualiza na hora, sem
 // esperar o botão "Salvar Informações Rack" (mesmo padrão já usado no % Sistema do master).
-async function t11_atualizarImediato() {
+function t11_atualizarImediato() {
   if (!t11_rackAtual) return;
   if (t11_fechada) return;
-  const filtroMotor = document.getElementById('t11_filtro_motor_compressor').value;
-  const payload = {
-    quantidade_compressores: parseNumBR(document.getElementById('t11_quantidade_compressores').value),
-    folga_tecnica_pct: parseNumBR(document.getElementById('t11_folga_tecnica_pct').value),
-    quantidade_paralelo: Math.max(parseInt(document.getElementById('t11_quantidade_paralelo').value, 10) || 1, 1),
-    filtro_motor_compressor: filtroMotor ? Number(filtroMotor) : null,
-  };
-  t11_rackAtual = await api.put(`/api/rack-paralelo/${t11_rackAtual.id}`, payload);
-  document.getElementById('t11_cargaRequerida').value = fmtNum(t11_rackAtual.carga_sistema_total_kcal_h ?? t11_rackAtual.carga_requerida_kcal_h);
-  document.getElementById('t11_modelo_comercial').value = t11_rackAtual.modelo_comercial ?? '—';
-  await t11_carregarCompressores();
+  clearTimeout(_t11_debounceTimer);
+  _t11_debounceTimer = setTimeout(async () => {
+    mostrarLoading('Atualizando rack...');
+    try {
+      const filtroMotor = document.getElementById('t11_filtro_motor_compressor').value;
+      const payload = {
+        quantidade_compressores: parseNumBR(document.getElementById('t11_quantidade_compressores').value),
+        folga_tecnica_pct: parseNumBR(document.getElementById('t11_folga_tecnica_pct').value),
+        quantidade_paralelo: Math.max(parseInt(document.getElementById('t11_quantidade_paralelo').value, 10) || 1, 1),
+        filtro_motor_compressor: filtroMotor ? Number(filtroMotor) : null,
+      };
+      t11_rackAtual = await api.put(`/api/rack-paralelo/${t11_rackAtual.id}`, payload);
+      document.getElementById('t11_cargaRequerida').value = fmtNum(t11_rackAtual.carga_sistema_total_kcal_h ?? t11_rackAtual.carga_requerida_kcal_h);
+      document.getElementById('t11_modelo_comercial').value = t11_rackAtual.modelo_comercial ?? '—';
+      await t11_carregarCompressores();
+    } finally { esconderLoading(); }
+  }, 250);
 }
 
 function t11_onProjetoChanged() {

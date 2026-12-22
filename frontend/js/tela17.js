@@ -12,6 +12,8 @@ let t17_centrosCusto = [];
 let t17_vendedores = [];
 let t17_composicaoAtual = null;
 let t17_activeSavePromises = [];
+let _t17_reloadTimer = null;
+let _t17_reloadResolve = null;
 async function t17_waitForSaves() {
   if (t17_activeSavePromises.length) await Promise.all(t17_activeSavePromises);
 }
@@ -673,13 +675,16 @@ async function t17_aplicarCCBloco(bloco) {
   if (!ccId) { avisoToast('Selecione um Centro de Custo antes de aplicar.'); return; }
   const itens = (t17_composicaoAtual?.blocos[bloco] || []);
   if (!itens.length) return;
-  for (const it of itens) await api.put(`/api/composicao-preco/item/${it.id}`, { centro_custo_id: ccId });
-  const tudo = await t17_carregarTudo(false);
-  t17_renderBlocos(tudo.composicao);
-  t17_renderResumo(tudo.resumo);
-  t17_renderTabelaOrcamento(tudo.composicao);
-  t17_renderComissionamento(tudo.comissionamento);
-  t17_renderDre(tudo.dre);
+  mostrarLoading('Aplicando Centro de Custo...');
+  try {
+    await api.put('/api/composicao-preco/itens/batch', { items: itens.map(it => ({ id: it.id, centro_custo_id: ccId })) });
+    const tudo = await t17_carregarTudo(false);
+    t17_renderBlocos(tudo.composicao);
+    t17_renderResumo(tudo.resumo);
+    t17_renderTabelaOrcamento(tudo.composicao);
+    t17_renderComissionamento(tudo.comissionamento);
+    t17_renderDre(tudo.dre);
+  } finally { esconderLoading(); }
 }
 
 async function t17_aplicarFVBloco(bloco) {
@@ -688,13 +693,16 @@ async function t17_aplicarFVBloco(bloco) {
   if (!fvId) { avisoToast('Selecione um Fator de Venda antes de aplicar.'); return; }
   const itens = (t17_composicaoAtual?.blocos[bloco] || []);
   if (!itens.length) return;
-  for (const it of itens) await api.put(`/api/composicao-preco/item/${it.id}`, { fator_id: fvId });
-  const tudo = await t17_carregarTudo(false);
-  t17_renderBlocos(tudo.composicao);
-  t17_renderResumo(tudo.resumo);
-  t17_renderTabelaOrcamento(tudo.composicao);
-  t17_renderComissionamento(tudo.comissionamento);
-  t17_renderDre(tudo.dre);
+  mostrarLoading('Aplicando Fator de Venda...');
+  try {
+    await api.put('/api/composicao-preco/itens/batch', { items: itens.map(it => ({ id: it.id, fator_id: fvId })) });
+    const tudo = await t17_carregarTudo(false);
+    t17_renderBlocos(tudo.composicao);
+    t17_renderResumo(tudo.resumo);
+    t17_renderTabelaOrcamento(tudo.composicao);
+    t17_renderComissionamento(tudo.comissionamento);
+    t17_renderDre(tudo.dre);
+  } finally { esconderLoading(); }
 }
 
 function t17_slug(s) { return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, '-'); }
@@ -762,23 +770,23 @@ async function t17_salvarItem(itemId, inp) {
     if (campo === 'custo_unitario' && valor != null) {
       inp.value = valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
-    // Sem sincronizar: editar custo/quantidade/fator/cc de um item não altera equipamentos nem
-    // comissões automáticas — as 4 sincronizações pesadas são desnecessárias aqui.
-    const tudo = await t17_carregarTudo(false);
-    t17_atualizarLinhaCalculada(Number(itemId), tudo.composicao);
-    // "Comissões por Indicação de Negócio" é 100% derivado (agregado por fabricante) — editar
-    // custo/quantidade/fator de QUALQUER item com Fator tipo Comissão recalcula esse bloco inteiro,
-    // não só a linha que foi editada (ficava estático até recarregar a página, bug real reportado
-    // 2026-08-05).
-    t17_atualizarBlocoDerivado(T17_BLOCO_COMISSOES, tudo.composicao);
-    t17_renderResumo(tudo.resumo);
-    t17_renderTabelaOrcamento(tudo.composicao);
-    // Comissionamento (comissão REAL do vendedor) também ficava com o valor antigo até recarregar
-    // a página inteira — esquecido nessa refatoração, bug real reportado 2026-08-05 ("como pode a
-    // comissão estar errada" — Reinaldo mostrando 1% de um total de 5 dígitos atrás enquanto o
-    // Total Geral já tinha mudado 30x).
-    t17_renderComissionamento(tudo.comissionamento);
-    t17_renderDre(tudo.dre);
+    clearTimeout(_t17_reloadTimer);
+    await new Promise(resolve => {
+      _t17_reloadResolve = resolve;
+      _t17_reloadTimer = setTimeout(async () => {
+        mostrarLoading('Atualizando...');
+        try {
+          const tudo = await t17_carregarTudo(false);
+          t17_atualizarLinhaCalculada(Number(itemId), tudo.composicao);
+          t17_atualizarBlocoDerivado(T17_BLOCO_COMISSOES, tudo.composicao);
+          t17_renderResumo(tudo.resumo);
+          t17_renderTabelaOrcamento(tudo.composicao);
+          t17_renderComissionamento(tudo.comissionamento);
+          t17_renderDre(tudo.dre);
+        } finally { esconderLoading(); }
+        resolve();
+      }, 250);
+    });
   })();
   t17_activeSavePromises.push(p);
   try { await p; } finally {
@@ -791,9 +799,7 @@ async function t17_selecionarTodosBloco(bloco, marcar) {
   if (!itens.length) return;
   mostrarLoading(marcar ? 'Selecionando todos...' : 'Desselecionando todos...');
   try {
-    for (const it of itens) {
-      await api.put(`/api/composicao-preco/item/${it.id}`, { incluir_orcamento: marcar });
-    }
+    await api.put('/api/composicao-preco/itens/batch', { items: itens.map(it => ({ id: it.id, incluir_orcamento: marcar })) });
     const tudo = await t17_carregarTudo(false);
     t17_renderBlocos(tudo.composicao);
     t17_renderResumo(tudo.resumo);

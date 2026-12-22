@@ -927,32 +927,36 @@ async function t7_carregarPolinomios() {
 }
 
 async function t7_carregar() {
-  await t7_carregarCentroCusto();
-  await t7_carregarIsolamentoParedeTeto();
-  await t7_carregarIsolamentoPiso();
-  await t7_tabelaGenerica.embalagens.carregar();
-  await t7_tabelaGenerica.protecaoPorta.carregar();
-  await t7_tabelaGenerica.insolacao.carregar();
-  await t7_tabelaGenerica.ambientesLuminotecnico.carregar();
-  await t7_tabelaGenerica.lampadas.carregar();
-  await t7_tabelaGenerica.tabela02.carregar();
-  await t7_carregarTabela02Faixas();
-  await t7_tabelaGenerica.classesEvapUR.carregar();
-  await t7_tabelaGenerica.equipamentos.carregar();
-  await t7_tabelaGenerica.produtos.carregar();
-  await t7_tabelaGenerica.paineisPortasLookup.carregar();
-  await t7_arvoreIdsComerciais.carregar();
-  await t7_carregarPolinomios();
-  await t7_tabelaGenerica.classificacaoSistema.carregar();
-  await t7_tabelaGenerica.lubrificanteCompressor.carregar();
-  await t7_tabelaGenerica.dadosFisicosBitzer.carregar();
-  await t7_tabelaGenerica.tabelaDisjuntorTermomagnetico.carregar();
-  await t7_tabelaGenerica.tabelaDisjuntorDdr.carregar();
-  await t7_tabelaGenerica.tabelaValvulaExpansao.carregar();
-  await t7_tabelaGenerica.tabelaControladorValvula.carregar();
-  await t7_tabelaGenerica.tabelaCompatibilidadeValvula.carregar();
-  await t7_tabelaGenerica.estadosBrasileiros.carregar();
-  await t7_tabelaGenerica.dadosClimatologicosInmet.carregar();
+  mostrarLoading('Carregando configurações...');
+  try {
+  await Promise.allSettled([
+    t7_carregarCentroCusto(),
+    t7_carregarIsolamentoParedeTeto(),
+    t7_carregarIsolamentoPiso(),
+    t7_tabelaGenerica.embalagens.carregar(),
+    t7_tabelaGenerica.protecaoPorta.carregar(),
+    t7_tabelaGenerica.insolacao.carregar(),
+    t7_tabelaGenerica.ambientesLuminotecnico.carregar(),
+    t7_tabelaGenerica.lampadas.carregar(),
+    t7_tabelaGenerica.tabela02.carregar(),
+    t7_carregarTabela02Faixas(),
+    t7_tabelaGenerica.classesEvapUR.carregar(),
+    t7_tabelaGenerica.equipamentos.carregar(),
+    t7_tabelaGenerica.produtos.carregar(),
+    t7_tabelaGenerica.paineisPortasLookup.carregar(),
+    t7_arvoreIdsComerciais.carregar(),
+    t7_carregarPolinomios(),
+    t7_tabelaGenerica.classificacaoSistema.carregar(),
+    t7_tabelaGenerica.lubrificanteCompressor.carregar(),
+    t7_tabelaGenerica.dadosFisicosBitzer.carregar(),
+    t7_tabelaGenerica.tabelaDisjuntorTermomagnetico.carregar(),
+    t7_tabelaGenerica.tabelaDisjuntorDdr.carregar(),
+    t7_tabelaGenerica.tabelaValvulaExpansao.carregar(),
+    t7_tabelaGenerica.tabelaControladorValvula.carregar(),
+    t7_tabelaGenerica.tabelaCompatibilidadeValvula.carregar(),
+    t7_tabelaGenerica.estadosBrasileiros.carregar(),
+    t7_tabelaGenerica.dadosClimatologicosInmet.carregar(),
+  ]);
   const itens = await api.get('/api/catalogos/configuracao-global');
   const el = document.getElementById('cfg_lista');
   el.innerHTML = '<table class="list"><tbody>' + itens.map(c => {
@@ -980,6 +984,7 @@ async function t7_carregar() {
   if (masterDiv) {
     masterDiv.style.display = (typeof state !== 'undefined' && state.isMaster === true) ? 'block' : 'none';
   }
+  } finally { esconderLoading(); }
 }
 
 
