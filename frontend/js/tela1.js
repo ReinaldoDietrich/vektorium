@@ -36,9 +36,13 @@ async function t1_renderAcoesProjetoAtivo() {
     `<span class="btn-text danger" id="apaExcluir">Excluir</span>`;
   document.getElementById('apaRevisar').addEventListener('click', async () => {
     if (!confirm('Gerar uma nova revisão (cópia editável) deste projeto? A revisão anterior é preservada e continua editável.')) return;
-    const novo = await api.post(`/api/projetos/${id}/revisao`, {});
-    if (window.refreshArvoreProjetos) window.refreshArvoreProjetos();
-    await t1_abrirProjeto(novo.id, [novo]);
+    mostrarLoading('Gerando revisão...');
+    try {
+      const novo = await api.post(`/api/projetos/${id}/revisao`, {});
+      if (window.refreshArvoreProjetos) await window.refreshArvoreProjetos();
+      await t1_abrirProjeto(novo.id, [novo]);
+    } catch (e) { avisoToast('Erro ao gerar revisão: ' + (e.message || e)); }
+    finally { esconderLoading(); }
   });
   document.getElementById('apaExportar').addEventListener('click', async (ev) => {
     const b = ev.currentTarget, original = b.textContent;
@@ -472,9 +476,13 @@ async function t1_carregarProjetos() {
   el.querySelectorAll('[data-revisar]').forEach(b => b.addEventListener('click', async (ev) => {
     ev.stopPropagation();   // não abrir o projeto ao clicar no botão dentro do card
     if (!confirm('Gerar uma nova revisão (cópia editável) deste projeto? A revisão anterior é preservada e continua editável.')) return;
-    const novo = await api.post(`/api/projetos/${b.dataset.revisar}/revisao`, {});
-    await t1_carregarProjetos();
-    await t1_abrirProjeto(novo.id, [novo]);
+    mostrarLoading('Gerando revisão...');
+    try {
+      const novo = await api.post(`/api/projetos/${b.dataset.revisar}/revisao`, {});
+      await t1_carregarProjetos();
+      await t1_abrirProjeto(novo.id, [novo]);
+    } catch (e) { avisoToast('Erro ao gerar revisão: ' + (e.message || e)); }
+    finally { esconderLoading(); }
   }));
   el.querySelectorAll('[data-exportar-tudo]').forEach(b => b.addEventListener('click', async (ev) => {
     ev.stopPropagation();
