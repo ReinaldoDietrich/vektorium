@@ -404,6 +404,15 @@ ipcMain.handle('escolher-arquivo-db', async () => {
   return result.canceled ? null : result.filePaths[0];
 });
 
+ipcMain.handle('escolher-arquivo-xml', async () => {
+  const result = await dialog.showOpenDialog(janelaPrincipal, {
+    title: 'Selecionar NF-e XML',
+    filters: [{ name: 'XML NF-e', extensions: ['xml'] }],
+    properties: ['openFile', 'multiSelections', 'dontAddToRecent']
+  });
+  return result.canceled ? null : result.filePaths;
+});
+
 ipcMain.handle('backup-pre-logout', async () => {
   try {
     const resp = await new Promise((resolve, reject) => {

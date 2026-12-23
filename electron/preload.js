@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('vektorium', {
   salvarArquivoComo: (opcoes) => ipcRenderer.invoke('salvar-arquivo-como', opcoes),
   sair: () => ipcRenderer.invoke('app-sair'),
   escolherArquivoDB: () => ipcRenderer.invoke('escolher-arquivo-db'),
+  escolherArquivoXML: () => ipcRenderer.invoke('escolher-arquivo-xml'),
   backupPreLogout: () => ipcRenderer.invoke('backup-pre-logout'),
   getHostname: () => ipcRenderer.invoke('get-hostname'),
   iniciarVerificacaoSessao: (dados) => ipcRenderer.invoke('iniciar-verificacao-sessao', dados),

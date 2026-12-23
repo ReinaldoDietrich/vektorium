@@ -1,9 +1,10 @@
-// SE-267 — Painel de Compras (Fase 1)
+// SE-267 — Painel de Compras (Fases 1-4)
 (function () {
   'use strict';
 
   let _projetos = [];
   let _dashboard = {};
+  let _chartLoaded = false;
 
   function _fmt(v) {
     if (v == null) return '—';
@@ -20,6 +21,15 @@
     var d = document.createElement('div');
     d.textContent = s;
     return d.innerHTML;
+  }
+
+  function _loadChartJs(cb) {
+    if (_chartLoaded || window.Chart) { _chartLoaded = true; cb(); return; }
+    var sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js';
+    sc.onload = function () { _chartLoaded = true; cb(); };
+    sc.onerror = function () { cb(); };
+    document.head.appendChild(sc);
   }
 
   async function _carregar() {
@@ -78,6 +88,7 @@
     var html = '';
     var d = _dashboard || {};
 
+    // Cards totalizadores
     html += '<div class="t21-cards">';
     html += _card('Projetos', d.n_projetos || 0, 'Propostas fechadas importadas');
     html += _card('Total Orçado', _fmt(d.total_orcado), 'Custo previsto');
@@ -86,7 +97,19 @@
     html += '<div class="t21-card"><div class="t21-card-titulo">Desvio</div><div class="t21-card-valor" style="' + desvioClass + '">' + _fmt(d.desvio) + '</div><div class="t21-card-sub">' + _fmtPct(d.desvio_pct) + '</div></div>';
     html += '</div>';
 
-    html += '<div style="overflow-x:auto;margin-top:12px">';
+    // Dashboard Chart.js (Fase 4)
+    html += '<div style="display:flex;gap:16px;margin:12px 0;flex-wrap:wrap">';
+    html += '<div style="flex:1;min-width:300px;max-width:600px"><canvas id="t22_chartBar" height="200"></canvas></div>';
+    html += '<div style="flex:1;min-width:200px;max-width:300px"><canvas id="t22_chartPie" height="200"></canvas></div>';
+    html += '</div>';
+
+    // Botão relatório consolidado
+    html += '<div style="margin:8px 0;display:flex;gap:8px;align-items:center">';
+    html += '<button class="btn-text" onclick="window._t22_exportarConsolidado()" style="font-size:11px">Exportar Consolidado (Excel)</button>';
+    html += '</div>';
+
+    // Tabela de projetos
+    html += '<div style="overflow-x:auto;margin-top:8px">';
     html += '<table class="list" style="width:100%">';
     html += '<thead><tr>';
     html += '<th>Código</th><th>Cliente</th><th>Cidade</th><th>Vendedor</th>';
@@ -108,27 +131,128 @@
       html += '<td>' + _fmt(realizado) + '</td>';
       html += '<td' + desvCls + '>' + _fmt(desvio) + '</td>';
       html += '<td style="font-size:11px">' + (p.data_importacao || '—').substring(0, 10) + '</td>';
-      html += '<td><button class="btn-text" onclick="window._t22_verDetalhe(' + p.id + ')" style="font-size:11px">Ver</button></td>';
+      html += '<td>';
+      html += '<button class="btn-text" onclick="window._t22_verDetalhe(' + p.id + ')" style="font-size:11px">Ver</button> ';
+      html += '<button class="btn-text" onclick="window._t22_importarNFe(' + p.id + ')" style="font-size:11px">NF-e</button>';
+      html += '</td>';
       html += '</tr>';
     });
 
     html += '</tbody></table></div>';
     corpo.innerHTML = html;
+
+    _loadChartJs(function () { _renderCharts(); });
   }
 
   function _card(titulo, valor, sub) {
     return '<div class="t21-card"><div class="t21-card-titulo">' + titulo + '</div><div class="t21-card-valor">' + valor + '</div><div class="t21-card-sub">' + sub + '</div></div>';
   }
 
+  // Fase 4: Dashboard Charts
+  function _renderCharts() {
+    if (!window.Chart || !_projetos.length) return;
+    var labels = [];
+    var orcados = [];
+    var realizados = [];
+    _projetos.forEach(function (p) {
+      labels.push(p.codigo_projeto || p.codigo_base || '?');
+      orcados.push(p.custo_total || 0);
+      realizados.push(p._realizado_total || 0);
+    });
+
+    var barEl = document.getElementById('t22_chartBar');
+    if (barEl) {
+      new Chart(barEl, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [
+            { label: 'Orçado', data: orcados, backgroundColor: '#3b82f6' },
+            { label: 'Realizado', data: realizados, backgroundColor: '#10b981' }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: { title: { display: true, text: 'Orçado vs Realizado por Projeto' } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+    }
+
+    var pieEl = document.getElementById('t22_chartPie');
+    if (pieEl) {
+      var d = _dashboard || {};
+      var orc = d.total_orcado || 0;
+      var real = d.total_realizado || 0;
+      var restante = Math.max(0, orc - real);
+      new Chart(pieEl, {
+        type: 'doughnut',
+        data: {
+          labels: ['Realizado', 'Restante'],
+          datasets: [{ data: [real, restante], backgroundColor: ['#10b981', '#e5e7eb'] }]
+        },
+        options: {
+          responsive: true,
+          plugins: { title: { display: true, text: 'Execução do Orçamento' } }
+        }
+      });
+    }
+  }
+
+  // Fase 2: NF-e XML Import
+  window._t22_importarNFe = async function (projId) {
+    var files = null;
+    if (window.vektorium && window.vektorium.escolherArquivoXML) {
+      files = await window.vektorium.escolherArquivoXML();
+    }
+    if (!files || !files.length) {
+      var input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.xml';
+      input.multiple = true;
+      input.onchange = async function () {
+        for (var i = 0; i < input.files.length; i++) {
+          await _uploadNFe(projId, input.files[i]);
+        }
+        _carregar();
+      };
+      input.click();
+      return;
+    }
+    for (var i = 0; i < files.length; i++) {
+      try {
+        var resp = await fetch(files[i]);
+        var blob = await resp.blob();
+        var file = new File([blob], files[i].split(/[\\/]/).pop(), { type: 'text/xml' });
+        await _uploadNFe(projId, file);
+      } catch (e) {
+        alert('Erro ao ler arquivo: ' + files[i]);
+      }
+    }
+    _carregar();
+  };
+
+  async function _uploadNFe(projId, file) {
+    try {
+      var res = await api.upload('/api/painel-compras/projeto/' + projId + '/importar-nfe', file);
+      if (res && res.ok === false) {
+        alert('Erro NF-e: ' + (res.erro || 'Falha'));
+      }
+    } catch (e) {
+      alert('Erro ao importar NF-e: ' + (e.message || e));
+    }
+  }
+
+  // Fase 3: Relatórios
   window._t22_verDetalhe = async function (id) {
     try {
       var proj = await api.get('/api/painel-compras/projeto/' + id);
       if (!proj || proj.ok === false) { alert(proj.erro || 'Não encontrado'); return; }
 
       var html = '<div class="t21-modal-overlay" onclick="this.remove()">';
-      html += '<div class="t21-modal t21-modal-lg" onclick="event.stopPropagation()">';
+      html += '<div class="t21-modal t21-modal-lg" onclick="event.stopPropagation()" style="max-height:90vh;overflow-y:auto">';
       html += '<h3 style="margin:0 0 4px">' + _esc(proj.codigo_projeto || proj.codigo_base) + '</h3>';
-      html += '<p style="font-size:12px;color:var(--muted);margin:0 0 16px">' + _esc(proj.cliente) + (proj.cidade ? ' — ' + _esc(proj.cidade) : '') + '</p>';
+      html += '<p style="font-size:12px;color:var(--muted);margin:0 0 12px">' + _esc(proj.cliente) + (proj.cidade ? ' — ' + _esc(proj.cidade) : '') + '</p>';
 
       var orcado = proj.custo_total || 0;
       var realizado = proj._realizado_total || 0;
@@ -141,6 +265,20 @@
       html += '<div class="t21-card"><div class="t21-card-titulo">Desvio</div><div class="t21-card-valor" style="' + devCls + '">' + _fmt(desvio) + '</div><div class="t21-card-sub">' + (orcado ? _fmtPct(desvio / orcado * 100) : '—') + '</div></div>';
       html += '</div>';
 
+      // Botões de ação
+      html += '<div style="margin-bottom:12px;display:flex;gap:6px;flex-wrap:wrap">';
+      html += '<button class="btn-text" onclick="window._t22_importarNFe(' + id + ')" style="font-size:11px">Importar NF-e XML</button>';
+      html += '<button class="btn-text" onclick="window._t22_exportar(' + id + ',\'orcamento\')" style="font-size:11px">Excel Orçamento</button>';
+      html += '<button class="btn-text" onclick="window._t22_exportar(' + id + ',\'compras\')" style="font-size:11px">Excel Compras</button>';
+      html += '<button class="btn-text" onclick="window._t22_exportar(' + id + ',\'comparativo\')" style="font-size:11px">Excel Comparativo</button>';
+      html += '<button class="btn-text" onclick="window._t22_exportar(' + id + ',\'nfe\')" style="font-size:11px">Excel NF-e</button>';
+      html += '<button class="btn-text" onclick="window._t22_exportar(' + id + ',\'blocos\')" style="font-size:11px">Excel Blocos</button>';
+      html += '<button class="btn-text" onclick="window._t22_imprimirPDF(' + id + ',\'orcamento\')" style="font-size:11px">PDF Orçamento</button>';
+      html += '<button class="btn-text" onclick="window._t22_imprimirPDF(' + id + ',\'compras\')" style="font-size:11px">PDF Compras</button>';
+      html += '<button class="btn-text" onclick="window._t22_imprimirPDF(' + id + ',\'comparativo\')" style="font-size:11px">PDF Comparativo</button>';
+      html += '</div>';
+
+      // Tabela orçamento
       html += '<div class="sec-title">Orçamento (Itens previstos)</div>';
       if (proj.orcamento && proj.orcamento.length) {
         html += '<table class="list" style="width:100%;font-size:12px">';
@@ -160,6 +298,7 @@
         html += '<p style="font-size:12px;color:var(--muted)">Nenhum item de orçamento importado.</p>';
       }
 
+      // Tabela compras
       html += '<div class="sec-title" style="margin-top:16px">Compras Registradas</div>';
       if (proj.compras && proj.compras.length) {
         html += '<table class="list" style="width:100%;font-size:12px">';
@@ -185,6 +324,33 @@
       html += '</div>';
       html += '</div></div>';
       document.body.insertAdjacentHTML('beforeend', html);
+    } catch (e) {
+      alert('Erro: ' + (e.message || e));
+    }
+  };
+
+  // Fase 3: Excel export
+  window._t22_exportar = function (projId, tipo) {
+    api.baixarOuSalvar('/api/painel-compras/projeto/' + projId + '/relatorio/' + tipo);
+  };
+
+  window._t22_exportarConsolidado = function () {
+    api.baixarOuSalvar('/api/painel-compras/relatorio/consolidado');
+  };
+
+  // Fase 3: PDF via impressão
+  window._t22_imprimirPDF = async function (projId, tipo) {
+    try {
+      var dados = await api.get('/api/painel-compras/projeto/' + projId + '/relatorio-html/' + tipo);
+      if (!dados || !dados.html) { alert('Erro ao gerar relatório.'); return; }
+      if (window.vektorium && window.vektorium.abrirImpressao) {
+        window.vektorium.abrirImpressao(dados.html);
+      } else {
+        var win = window.open('', '_blank');
+        win.document.write('<html><head><title>Relatório</title></head><body>' + dados.html + '</body></html>');
+        win.document.close();
+        win.print();
+      }
     } catch (e) {
       alert('Erro: ' + (e.message || e));
     }
