@@ -150,6 +150,9 @@ def _modelo_para_calculo(modelo: m.ModeloForcador) -> dict:
         "num_ventiladores": modelo.num_ventiladores,
         "motores_w": modelo.eletricas[0].motores_w if modelo.eletricas else None,
         "peso_liquido_kg": modelo.fisicos.peso_liquido_kg if modelo.fisicos else None,
+        "comprimento_mm": modelo.dimensionais.comprimento_mm if modelo.dimensionais else None,
+        "largura_mm": modelo.dimensionais.largura_mm if modelo.dimensionais else None,
+        "altura_mm": modelo.dimensionais.altura_mm if modelo.dimensionais else None,
     }
 
 
@@ -356,6 +359,9 @@ def calcular_camara_completo_de_dados(db: Session, dados: dict) -> dict:
     _mat_evap = _config(db, "material_evaporador", 1)
     _temp_fim_degelo = _config(db, "temp_final_degelo", 10)
     _qtd_degelo_dia = dados.get("sistema_quantidade_degelo_dia", 4)
+    _tempo_deg_gq = _config(db, "tempo_degelo_gas_quente_min", 5)
+    _fator_cubico = _config(db, "fator_cubico_serpentina_pct", 60)
+    _dens_gelo = _config(db, "densidade_gelo_kgm3", 300)
 
     for row in dados["forcadores"]:
         qtd = row["quantidade"] or 1
@@ -419,20 +425,14 @@ def calcular_camara_completo_de_dados(db: Session, dados: dict) -> dict:
                 "fpi": escolhido["fpi"],
                 "coletores_por_forcador": escolhido["coletores_por_forcador"],
             })
-            if deg and row["tipo_degelo"] == "Gás quente" and escolhido.get("peso_liquido_kg"):
-                _dg = deg.calor_degelo_gas_quente(escolhido["peso_liquido_kg"], _mat_evap,
-                    dados["temp_interna"], _temp_fim_degelo, _qtd_degelo_dia)
+            if deg and row["tipo_degelo"] == "Gás quente" and escolhido.get("comprimento_mm") and escolhido.get("largura_mm") and escolhido.get("altura_mm"):
+                _dg = deg.calor_degelo_gas_quente(escolhido["comprimento_mm"], escolhido["largura_mm"],
+                    escolhido["altura_mm"], _fator_cubico, _dens_gelo, _tempo_deg_gq)
                 if _dg:
                     item["carga_degelo_kcal_ciclo"] = _dg["kcal_ciclo"]
-                    item["carga_degelo_kcal_dia"] = _dg["kcal_dia"]
                     item["carga_degelo_kcal_h"] = _dg["kcal_h"]
-                else:
-                    if dados["temp_interna"] is not None and _temp_fim_degelo is not None and _temp_fim_degelo <= dados["temp_interna"]:
-                        alertas.append("Degelo gás quente — linha %s: temp. interna (%.1f°C) >= temp. final degelo (%.1f°C), dt inválido" % (linha.nome, dados["temp_interna"], _temp_fim_degelo))
-                    elif dados["temp_interna"] is None:
-                        alertas.append("Degelo gás quente — linha %s: temperatura interna da câmara não definida" % linha.nome)
-            elif row["tipo_degelo"] == "Gás quente" and not escolhido.get("peso_liquido_kg"):
-                alertas.append("Degelo gás quente — linha %s: peso do evaporador não cadastrado na grade do forçador" % linha.nome)
+            elif row["tipo_degelo"] == "Gás quente" and not (escolhido.get("comprimento_mm") and escolhido.get("largura_mm") and escolhido.get("altura_mm")):
+                alertas.append("Degelo gás quente — linha %s: dimensões do evaporador não cadastradas na grade do forçador" % linha.nome)
             if escolhido["flecha_ar_m"] and (dados["comprimento"] or 0) > escolhido["flecha_ar_m"]:
                 alertas.append("Flecha de ar do forçador (%.1fm) insuficiente para o comprimento da câmara (%.1fm) — linha %s" % (
                     escolhido["flecha_ar_m"], dados["comprimento"] or 0, linha.nome))
@@ -692,6 +692,9 @@ def calcular_camara_completo(db: Session, camara: m.CamaraCompleto) -> dict:
     _mat_evap = _config(db, "material_evaporador", 1)
     _temp_fim_degelo = _config(db, "temp_final_degelo", 10)
     _qtd_degelo_dia = sistema.quantidade_degelo_dia if sistema and sistema.quantidade_degelo_dia else 4
+    _tempo_deg_gq = _config(db, "tempo_degelo_gas_quente_min", 5)
+    _fator_cubico = _config(db, "fator_cubico_serpentina_pct", 60)
+    _dens_gelo = _config(db, "densidade_gelo_kgm3", 300)
 
     for row in camara.forcadores:
         qtd = row.quantidade or 1
@@ -755,20 +758,14 @@ def calcular_camara_completo(db: Session, camara: m.CamaraCompleto) -> dict:
                 "fpi": escolhido["fpi"],
                 "coletores_por_forcador": escolhido["coletores_por_forcador"],
             })
-            if deg and row.tipo_degelo == "Gás quente" and escolhido.get("peso_liquido_kg"):
-                _dg = deg.calor_degelo_gas_quente(escolhido["peso_liquido_kg"], _mat_evap,
-                    camara.temp_interna, _temp_fim_degelo, _qtd_degelo_dia)
+            if deg and row.tipo_degelo == "Gás quente" and escolhido.get("comprimento_mm") and escolhido.get("largura_mm") and escolhido.get("altura_mm"):
+                _dg = deg.calor_degelo_gas_quente(escolhido["comprimento_mm"], escolhido["largura_mm"],
+                    escolhido["altura_mm"], _fator_cubico, _dens_gelo, _tempo_deg_gq)
                 if _dg:
                     item["carga_degelo_kcal_ciclo"] = _dg["kcal_ciclo"]
-                    item["carga_degelo_kcal_dia"] = _dg["kcal_dia"]
                     item["carga_degelo_kcal_h"] = _dg["kcal_h"]
-                else:
-                    if camara.temp_interna is not None and _temp_fim_degelo is not None and _temp_fim_degelo <= camara.temp_interna:
-                        alertas.append("Degelo gás quente — linha %s: temp. interna (%.1f°C) >= temp. final degelo (%.1f°C), dt inválido" % (row.linha.nome, camara.temp_interna, _temp_fim_degelo))
-                    elif camara.temp_interna is None:
-                        alertas.append("Degelo gás quente — linha %s: temperatura interna da câmara não definida" % row.linha.nome)
-            elif row.tipo_degelo == "Gás quente" and not escolhido.get("peso_liquido_kg"):
-                alertas.append("Degelo gás quente — linha %s: peso do evaporador não cadastrado na grade do forçador" % row.linha.nome)
+            elif row.tipo_degelo == "Gás quente" and not (escolhido.get("comprimento_mm") and escolhido.get("largura_mm") and escolhido.get("altura_mm")):
+                alertas.append("Degelo gás quente — linha %s: dimensões do evaporador não cadastradas na grade do forçador" % row.linha.nome)
             # A flecha de ar é comparada com o COMPRIMENTO da câmara (direção do lançamento do ar
             # do forçador), não com a maior dimensão.
             if escolhido["flecha_ar_m"] and (camara.comprimento or 0) > escolhido["flecha_ar_m"]:
@@ -931,6 +928,9 @@ def calcular_camara_simples_de_dados(db: Session, dados: dict) -> dict:
     _mat_evap_s = _config(db, "material_evaporador", 1)
     _temp_fim_degelo_s = _config(db, "temp_final_degelo", 10)
     _qtd_degelo_dia_s = dados.get("sistema_quantidade_degelo_dia", 4)
+    _tempo_deg_gq_s = _config(db, "tempo_degelo_gas_quente_min", 5)
+    _fator_cubico_s = _config(db, "fator_cubico_serpentina_pct", 60)
+    _dens_gelo_s = _config(db, "densidade_gelo_kgm3", 300)
 
     for row in dados["forcadores"]:
         qtd = row["quantidade"] or 1
@@ -989,20 +989,14 @@ def calcular_camara_simples_de_dados(db: Session, dados: dict) -> dict:
                 "pdl_referencia_m": escolhido["pdl_referencia_m"], "num_ventiladores": escolhido["num_ventiladores"],
                 "fpi": escolhido["fpi"],
             })
-            if deg and row["tipo_degelo"] == "Gás quente" and escolhido.get("peso_liquido_kg"):
-                _dg = deg.calor_degelo_gas_quente(escolhido["peso_liquido_kg"], _mat_evap_s,
-                    dados["temp_interna"], _temp_fim_degelo_s, _qtd_degelo_dia_s)
+            if deg and row["tipo_degelo"] == "Gás quente" and escolhido.get("comprimento_mm") and escolhido.get("largura_mm") and escolhido.get("altura_mm"):
+                _dg = deg.calor_degelo_gas_quente(escolhido["comprimento_mm"], escolhido["largura_mm"],
+                    escolhido["altura_mm"], _fator_cubico_s, _dens_gelo_s, _tempo_deg_gq_s)
                 if _dg:
                     item["carga_degelo_kcal_ciclo"] = _dg["kcal_ciclo"]
-                    item["carga_degelo_kcal_dia"] = _dg["kcal_dia"]
                     item["carga_degelo_kcal_h"] = _dg["kcal_h"]
-                else:
-                    if dados["temp_interna"] is not None and _temp_fim_degelo_s is not None and _temp_fim_degelo_s <= dados["temp_interna"]:
-                        alertas.append("Degelo gás quente — linha %s: temp. interna (%.1f°C) >= temp. final degelo (%.1f°C), dt inválido" % (linha.nome, dados["temp_interna"], _temp_fim_degelo_s))
-                    elif dados["temp_interna"] is None:
-                        alertas.append("Degelo gás quente — linha %s: temperatura interna da câmara não definida" % linha.nome)
-            elif row["tipo_degelo"] == "Gás quente" and not escolhido.get("peso_liquido_kg"):
-                alertas.append("Degelo gás quente — linha %s: peso do evaporador não cadastrado na grade do forçador" % linha.nome)
+            elif row["tipo_degelo"] == "Gás quente" and not (escolhido.get("comprimento_mm") and escolhido.get("largura_mm") and escolhido.get("altura_mm")):
+                alertas.append("Degelo gás quente — linha %s: dimensões do evaporador não cadastradas na grade do forçador" % linha.nome)
             if trocas and (trocas < 30 or trocas > 60):
                 alertas.append("Trocas de ar/hora fora da faixa recomendada (30-60/h) na linha %s" % linha.nome)
             if escolhido["pdl_referencia_m"] and dados["pedireito"] and dados["pedireito"] > escolhido["pdl_referencia_m"]:
@@ -1085,6 +1079,9 @@ def calcular_camara_simples(db: Session, camara: m.CamaraSimples) -> dict:
     _mat_evap_s2 = _config(db, "material_evaporador", 1)
     _temp_fim_degelo_s2 = _config(db, "temp_final_degelo", 10)
     _qtd_degelo_dia_s2 = sistema.quantidade_degelo_dia if sistema and sistema.quantidade_degelo_dia else 4
+    _tempo_deg_gq_s2 = _config(db, "tempo_degelo_gas_quente_min", 5)
+    _fator_cubico_s2 = _config(db, "fator_cubico_serpentina_pct", 60)
+    _dens_gelo_s2 = _config(db, "densidade_gelo_kgm3", 300)
 
     for row in camara.forcadores:
         qtd = row.quantidade or 1
@@ -1141,20 +1138,14 @@ def calcular_camara_simples(db: Session, camara: m.CamaraSimples) -> dict:
                 "pdl_referencia_m": escolhido["pdl_referencia_m"], "num_ventiladores": escolhido["num_ventiladores"],
                 "fpi": escolhido["fpi"],
             })
-            if deg and row.tipo_degelo == "Gás quente" and escolhido.get("peso_liquido_kg"):
-                _dg = deg.calor_degelo_gas_quente(escolhido["peso_liquido_kg"], _mat_evap_s2,
-                    camara.temp_interna, _temp_fim_degelo_s2, _qtd_degelo_dia_s2)
+            if deg and row.tipo_degelo == "Gás quente" and escolhido.get("comprimento_mm") and escolhido.get("largura_mm") and escolhido.get("altura_mm"):
+                _dg = deg.calor_degelo_gas_quente(escolhido["comprimento_mm"], escolhido["largura_mm"],
+                    escolhido["altura_mm"], _fator_cubico_s2, _dens_gelo_s2, _tempo_deg_gq_s2)
                 if _dg:
                     item["carga_degelo_kcal_ciclo"] = _dg["kcal_ciclo"]
-                    item["carga_degelo_kcal_dia"] = _dg["kcal_dia"]
                     item["carga_degelo_kcal_h"] = _dg["kcal_h"]
-                else:
-                    if camara.temp_interna is not None and _temp_fim_degelo_s2 is not None and _temp_fim_degelo_s2 <= camara.temp_interna:
-                        alertas.append("Degelo gás quente — linha %s: temp. interna (%.1f°C) >= temp. final degelo (%.1f°C), dt inválido" % (row.linha.nome, camara.temp_interna, _temp_fim_degelo_s2))
-                    elif camara.temp_interna is None:
-                        alertas.append("Degelo gás quente — linha %s: temperatura interna da câmara não definida" % row.linha.nome)
-            elif row.tipo_degelo == "Gás quente" and not escolhido.get("peso_liquido_kg"):
-                alertas.append("Degelo gás quente — linha %s: peso do evaporador não cadastrado na grade do forçador" % row.linha.nome)
+            elif row.tipo_degelo == "Gás quente" and not (escolhido.get("comprimento_mm") and escolhido.get("largura_mm") and escolhido.get("altura_mm")):
+                alertas.append("Degelo gás quente — linha %s: dimensões do evaporador não cadastradas na grade do forçador" % row.linha.nome)
             if trocas and (trocas < 30 or trocas > 60):
                 alertas.append("Trocas de ar/hora fora da faixa recomendada (30-60/h) na linha %s" % row.linha.nome)
             if escolhido["pdl_referencia_m"] and camara.pedireito and camara.pedireito > escolhido["pdl_referencia_m"]:

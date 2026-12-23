@@ -462,7 +462,13 @@ def run():
             ("material_evaporador", 1,
              "Material do evaporador: 1 = Alumínio (cp 0,22 kcal/kg·°C), 2 = Cobre (cp 0,09 kcal/kg·°C)"),
             ("temp_final_degelo", 10,
-             "Temperatura final de degelo (°C) — usada no cálculo informativo de carga de degelo a gás quente"),
+             "Temperatura final de degelo (°C) — legado, não mais usado no cálculo de degelo"),
+            ("tempo_degelo_gas_quente_min", 5,
+             "Tempo de degelo a gás quente por ciclo (minutos) — usado para calcular a potência (kcal/h) de dimensionamento de tubulação"),
+            ("fator_cubico_serpentina_pct", 60,
+             "Fator cúbico da serpentina (%) — percentual do volume do forçador considerado como gelo acumulado por ciclo de degelo"),
+            ("densidade_gelo_kgm3", 300,
+             "Densidade do gelo na serpentina (kg/m³) — gelo sólido industrial (default 300)"),
         ]:
             if not db.query(m.ConfiguracaoGlobal).filter_by(chave=chave).first():
                 db.add(m.ConfiguracaoGlobal(chave=chave, valor=valor, descricao=descricao))

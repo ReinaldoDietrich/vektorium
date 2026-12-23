@@ -2,44 +2,34 @@
 NÃO faz parte do cálculo de carga térmica (Q1-Q9).
 """
 
-# Constantes de material (kcal/kg·°C)
-_CP_MATERIAL = {1: 0.22, 2: 0.09}  # 1=Alumínio, 2=Cobre
-_LABEL_MATERIAL = {1: "Alumínio", 2: "Cobre"}
-
-# Calor latente de fusão do gelo (kcal/kg)
-_L_FUSAO_GELO = 80.0
-
-# Fração do peso do evaporador que acumula como gelo por ciclo (regra prática)
-_FATOR_GELO = 0.02
+_L_FUSAO_GELO = 80.0  # kcal/kg
 
 
-def calor_degelo_gas_quente(peso_liquido_kg, material_evaporador, temp_interna,
-                             temp_final_degelo, quantidade_degelo_dia):
-    """Calcula carga de degelo a gás quente (kcal/ciclo e kcal/dia).
+def calor_degelo_gas_quente(comprimento_mm, largura_mm, altura_mm,
+                             fator_cubico_pct, densidade_gelo_kgm3,
+                             tempo_degelo_min):
+    """Calcula carga de degelo a gás quente (kcal/ciclo e kcal/h potência).
 
-    Retorna dict {kcal_ciclo, kcal_dia} ou None se dados insuficientes.
+    Volume do forçador × fator cúbico = volume de gelo.
+    Massa de gelo = volume × densidade.
+    kcal/ciclo = massa × calor latente de fusão.
+    Potência (kcal/h) = kcal/ciclo / (tempo / 60).
+
+    Retorna dict {kcal_ciclo, kcal_h} ou None se dados insuficientes.
     """
-    if not peso_liquido_kg or peso_liquido_kg <= 0:
+    if not comprimento_mm or not largura_mm or not altura_mm:
         return None
-    if temp_interna is None or temp_final_degelo is None:
+    if not fator_cubico_pct or fator_cubico_pct <= 0:
         return None
-
-    cp = _CP_MATERIAL.get(int(material_evaporador or 1), 0.22)
-    qtd_degelo = quantidade_degelo_dia if quantidade_degelo_dia and quantidade_degelo_dia > 0 else 4
-    dt = temp_final_degelo - temp_interna
-
-    if dt <= 0:
+    if not densidade_gelo_kgm3 or densidade_gelo_kgm3 <= 0:
+        return None
+    if not tempo_degelo_min or tempo_degelo_min <= 0:
         return None
 
-    q_metal = peso_liquido_kg * cp * dt
+    volume_forcador_m3 = (comprimento_mm * largura_mm * altura_mm) / 1_000_000_000
+    volume_gelo_m3 = volume_forcador_m3 * (fator_cubico_pct / 100)
+    massa_gelo_kg = volume_gelo_m3 * densidade_gelo_kgm3
+    kcal_ciclo = massa_gelo_kg * _L_FUSAO_GELO
+    kcal_h = kcal_ciclo / (tempo_degelo_min / 60)
 
-    q_gelo = 0.0
-    if temp_interna < 0:
-        m_gelo = peso_liquido_kg * _FATOR_GELO
-        q_gelo = m_gelo * _L_FUSAO_GELO
-
-    kcal_ciclo = q_gelo + q_metal
-    kcal_dia = kcal_ciclo * qtd_degelo
-
-    return {"kcal_ciclo": round(kcal_ciclo, 1), "kcal_dia": round(kcal_dia, 1),
-            "kcal_h": round(kcal_dia / 24, 1)}
+    return {"kcal_ciclo": round(kcal_ciclo, 1), "kcal_h": round(kcal_h, 1)}
