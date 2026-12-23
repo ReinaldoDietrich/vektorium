@@ -350,6 +350,14 @@ class PainelComercialManager:
             (novo_status, prob, agora, data_fech, motivo_perda, reg_id),
         )
         self._conn.commit()
+        if novo_status == "Fechada":
+            try:
+                from .routers.painel_compras import importar_projeto_fechado
+                reg = self.obter_registro(reg_id)
+                if reg:
+                    importar_projeto_fechado(reg)
+            except Exception:
+                pass
         return self.obter_registro(reg_id)
 
     def atualizar_registro(self, reg_id: int, campos: dict):

@@ -554,7 +554,7 @@ const _MODULO_TAB = {
   rack_paralelo: '11', compilacao_geral: '12', catalogo_comercial: '13',
   memorial_descritivo: '14', catalogo_condensadores: '15', comparativo_revisoes: '16',
   resumo_materiais: '17', luminotecnico: '18', proposta_comercial: '19',
-  administracao: '20', painel_comercial: '21'
+  administracao: '20', painel_comercial: '21', painel_compras: '22'
 };
 
 function _aplicarPermissoesDados(dados) {
