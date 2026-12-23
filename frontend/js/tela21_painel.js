@@ -381,7 +381,7 @@
       html += '<div class="sec-title" style="margin-top:8px">Versões / Revisões</div>';
       if (reg.versoes && reg.versoes.length) {
         html += '<table class="list" style="width:100%;font-size:12px">';
-        html += '<thead><tr><th>Revisão</th><th>Data</th><th>Valor</th><th>Custo</th><th>Margem</th><th>Comissão</th></tr></thead><tbody>';
+        html += '<thead><tr><th>Revisão</th><th>Data</th><th>Valor</th><th>Custo</th><th>Margem</th><th>Comissão</th><th>Observação</th></tr></thead><tbody>';
         reg.versoes.forEach(function (v) {
           html += '<tr>';
           html += '<td>' + _esc(v.codigo_revisao) + '</td>';
@@ -390,6 +390,7 @@
           html += '<td>' + _fmt(v.custo_total) + '</td>';
           html += '<td>' + _fmtPct(v.margem_pct) + '</td>';
           html += '<td>' + _fmt(v.comissao_total) + '</td>';
+          html += '<td style="max-width:180px;word-break:break-word">' + (v.comentario ? _esc(v.comentario) : '<span style="color:var(--muted)">—</span>') + ' <a href="#" style="font-size:10px;margin-left:4px" onclick="event.preventDefault();window._t21_editarComentario(' + v.id + ',' + JSON.stringify(_esc(v.comentario || '')) + ',' + reg.id + ')">editar</a></td>';
           html += '</tr>';
         });
         html += '</tbody></table>';
@@ -405,6 +406,19 @@
       document.body.insertAdjacentHTML('beforeend', html);
     } catch (e) {
       alert('Erro: ' + (e.message || e));
+    }
+  };
+
+  window._t21_editarComentario = async function (versaoId, atual, regId) {
+    var texto = prompt('Observação da versão:', atual || '');
+    if (texto === null) return;
+    try {
+      await api.post('/api/painel-comercial/versao/' + versaoId + '/comentario', { comentario: texto });
+      var modal = document.querySelector('.t21-modal-overlay');
+      if (modal) modal.remove();
+      window._t21_verDetalhe(regId);
+    } catch (e) {
+      alert('Erro ao salvar: ' + (e.message || e));
     }
   };
 
