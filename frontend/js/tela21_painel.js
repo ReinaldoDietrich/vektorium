@@ -118,13 +118,19 @@
 
     // Totalizadores
     const t = (_dashboard && _dashboard.totais) || {};
+    const ps = (_dashboard && _dashboard.por_status) || {};
+    var _ps = function (st) { return ps[st] || {count: 0, valor: 0}; };
     html += '<div class="t21-cards">';
-    html += _card('Pipeline', _fmt(t.pipeline), 'Propostas ativas');
-    html += _card('Forecast', _fmt(t.forecast), 'Ponderado por probabilidade');
-    html += _card('Fechado', _fmt(t.ganhas), t.n_ganhas + ' proposta(s) ganha(s)');
-    html += _card('Win Rate', _fmtPct(t.win_rate), (t.n_ganhas || 0) + 'G / ' + (t.n_perdidas || 0) + 'P');
-    html += _card('Velocity', _fmt(t.velocity) + '/dia', 'Ciclo médio: ' + (t.ciclo_medio || 0).toFixed(0) + 'd');
-    html += _card('Ticket Médio', _fmt(t.ticket_medio), (t.n_ativas || 0) + ' ativa(s)');
+    html += _card('Em Aberto', (t.n_ativas || 0) + ' proposta(s)', _fmt(t.pipeline));
+    html += _card('Previsão', _fmt(t.forecast), 'Ponderado por probabilidade');
+    html += _card('Ganhas', (t.n_ganhas || 0) + ' proposta(s)', _fmt(t.ganhas));
+    html += _card('Perdidas', (t.n_perdidas || 0) + ' proposta(s)', _fmt(_ps('Perdida').valor));
+    html += '</div>';
+    html += '<div class="t21-cards">';
+    html += _card('Emitidas', _ps('Emitida').count + ' proposta(s)', _fmt(_ps('Emitida').valor));
+    html += _card('Em Negociação', _ps('Em Negociação').count + ' proposta(s)', _fmt(_ps('Em Negociação').valor));
+    html += _card('Proposta Final', _ps('Proposta Final').count + ' proposta(s)', _fmt(_ps('Proposta Final').valor));
+    html += _card('Taxa de Conversão', _fmtPct(t.win_rate), (t.n_ganhas || 0) + 'G / ' + (t.n_perdidas || 0) + 'P');
     html += '</div>';
 
     // Filtros
