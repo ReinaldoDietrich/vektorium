@@ -431,6 +431,7 @@ def calcular_camara_completo_de_dados(db: Session, dados: dict) -> dict:
                 if _dg:
                     item["carga_degelo_kcal_ciclo"] = _dg["kcal_ciclo"]
                     item["carga_degelo_kcal_h"] = _dg["kcal_h"]
+                    item["carga_degelo_tempo_min"] = _tempo_deg_gq
             elif row["tipo_degelo"] == "Gás quente" and not (escolhido.get("comprimento_mm") and escolhido.get("largura_mm") and escolhido.get("altura_mm")):
                 alertas.append("Degelo gás quente — linha %s: dimensões do evaporador não cadastradas na grade do forçador" % linha.nome)
             if escolhido["flecha_ar_m"] and (dados["comprimento"] or 0) > escolhido["flecha_ar_m"]:
@@ -764,6 +765,7 @@ def calcular_camara_completo(db: Session, camara: m.CamaraCompleto) -> dict:
                 if _dg:
                     item["carga_degelo_kcal_ciclo"] = _dg["kcal_ciclo"]
                     item["carga_degelo_kcal_h"] = _dg["kcal_h"]
+                    item["carga_degelo_tempo_min"] = _tempo_deg_gq
             elif row.tipo_degelo == "Gás quente" and not (escolhido.get("comprimento_mm") and escolhido.get("largura_mm") and escolhido.get("altura_mm")):
                 alertas.append("Degelo gás quente — linha %s: dimensões do evaporador não cadastradas na grade do forçador" % row.linha.nome)
             # A flecha de ar é comparada com o COMPRIMENTO da câmara (direção do lançamento do ar
@@ -995,6 +997,7 @@ def calcular_camara_simples_de_dados(db: Session, dados: dict) -> dict:
                 if _dg:
                     item["carga_degelo_kcal_ciclo"] = _dg["kcal_ciclo"]
                     item["carga_degelo_kcal_h"] = _dg["kcal_h"]
+                    item["carga_degelo_tempo_min"] = _tempo_deg_gq_s
             elif row["tipo_degelo"] == "Gás quente" and not (escolhido.get("comprimento_mm") and escolhido.get("largura_mm") and escolhido.get("altura_mm")):
                 alertas.append("Degelo gás quente — linha %s: dimensões do evaporador não cadastradas na grade do forçador" % linha.nome)
             if trocas and (trocas < 30 or trocas > 60):
@@ -1144,6 +1147,7 @@ def calcular_camara_simples(db: Session, camara: m.CamaraSimples) -> dict:
                 if _dg:
                     item["carga_degelo_kcal_ciclo"] = _dg["kcal_ciclo"]
                     item["carga_degelo_kcal_h"] = _dg["kcal_h"]
+                    item["carga_degelo_tempo_min"] = _tempo_deg_gq_s2
             elif row.tipo_degelo == "Gás quente" and not (escolhido.get("comprimento_mm") and escolhido.get("largura_mm") and escolhido.get("altura_mm")):
                 alertas.append("Degelo gás quente — linha %s: dimensões do evaporador não cadastradas na grade do forçador" % row.linha.nome)
             if trocas and (trocas < 30 or trocas > 60):
