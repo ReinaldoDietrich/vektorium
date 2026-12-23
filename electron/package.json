@@ -49,7 +49,6 @@
           "!**/__pycache__/**",
           "__pycache__/**",
           "calculos/__pycache__/**",
-          "!scripts/**",
           "!calc_remoto_client.py",
           "!routers/calc_remoto.py"
         ]
