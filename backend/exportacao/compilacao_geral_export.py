@@ -97,12 +97,18 @@ def gerar_excel_compilacao_geral(projeto, dados: dict) -> bytes:
                alinhamento=ESQUERDA_LONGO, borda=False)
         ws.merge_cells(start_row=linha, start_column=1, end_row=linha, end_column=ncols)
         linha += 1
-    _nota_degelo = ("Nota: A carga de degelo a gás quente é estimativa psicrométrica para "
-                    "dimensionamento preliminar de tubulação. O valor deve ser conferido pelo "
-                    "engenheiro responsável pelo projeto.")
-    celula(ws, linha, 1, _nota_degelo, tamanho=9, alinhamento=ESQUERDA_LONGO, borda=False)
-    ws.merge_cells(start_row=linha, start_column=1, end_row=linha, end_column=ncols)
-    linha += 2
+    _tem_degelo_gq = any(
+        (c.get("memorial") or {}).get("carga_degelo_kcal_h")
+        for s in sistemas for c in s["camaras"]
+    )
+    if _tem_degelo_gq:
+        _nota_degelo = ("Nota: A carga de degelo a gás quente é estimativa psicrométrica para "
+                        "dimensionamento preliminar de tubulação. O valor deve ser conferido pelo "
+                        "engenheiro responsável pelo projeto.")
+        celula(ws, linha, 1, _nota_degelo, tamanho=9, alinhamento=ESQUERDA_LONGO, borda=False)
+        ws.merge_cells(start_row=linha, start_column=1, end_row=linha, end_column=ncols)
+        linha += 1
+    linha += 1
 
     def _secao(titulo, n):
         # Cabeçalho de seção — largura do sistema atual (1 + n câmaras), cinza-escuro centralizado.
