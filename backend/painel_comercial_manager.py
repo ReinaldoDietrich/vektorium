@@ -132,7 +132,7 @@ class PainelComercialManager:
                 return False
         db_path = pasta_path / "painel_comercial.vkpc"
         try:
-            self._conn = sqlite3.connect(str(db_path), timeout=10)
+            self._conn = sqlite3.connect(str(db_path), timeout=10, check_same_thread=False)
             self._conn.execute("PRAGMA journal_mode=WAL")
             self._conn.execute("PRAGMA busy_timeout=5000")
             self._conn.executescript(_SCHEMA)
