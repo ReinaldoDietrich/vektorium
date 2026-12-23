@@ -256,7 +256,7 @@ def deploy_para_program_files():
             "node_modules", "venv", ".venv", ".git", ".claude",
             "Documentos*", "Instalação*", "Instalacao*", "A - Backup*",
             "mockups", "_tmp_proposta", "_reversao_*", "*.log",
-            "scripts", "calc_remoto_client.py", "calc_remoto.py"
+            "calc_remoto_client.py", "calc_remoto.py"
         )
 
         for pasta in ["backend", "frontend", "dados"]:
