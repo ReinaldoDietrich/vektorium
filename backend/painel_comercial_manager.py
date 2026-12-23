@@ -67,7 +67,7 @@ _PROBABILIDADE_STATUS = {
     "Emitida": 20,
     "Em Negociação": 40,
     "Proposta Final": 70,
-    "Ganha": 100,
+    "Fechada": 100,
     "Perdida": 0,
     "Cancelada": 0,
 }
@@ -136,6 +136,7 @@ class PainelComercialManager:
             self._conn.execute("PRAGMA journal_mode=WAL")
             self._conn.execute("PRAGMA busy_timeout=5000")
             self._conn.executescript(_SCHEMA)
+            self._conn.execute("UPDATE proposta_registro SET status='Fechada' WHERE status='Ganha'")
             self._conn.commit()
             self._pasta = pasta
             return True
@@ -181,7 +182,7 @@ class PainelComercialManager:
 
         if row:
             reg_id, status_atual = row
-            if status_atual in ("Ganha", "Perdida"):
+            if status_atual in ("Fechada", "Perdida"):
                 cur.execute(
                     "UPDATE proposta_registro SET status = 'Em Negociação', "
                     "probabilidade = 40, data_atualizacao = ?, data_fechamento = NULL, "
@@ -340,7 +341,7 @@ class PainelComercialManager:
             raise ValueError(f"Status inválido: {novo_status}")
         agora = _agora()
         prob = _PROBABILIDADE_STATUS.get(novo_status, 0)
-        data_fech = agora if novo_status in ("Ganha", "Perdida", "Cancelada") else None
+        data_fech = agora if novo_status in ("Fechada", "Perdida", "Cancelada") else None
 
         cur = self._conn.cursor()
         cur.execute(
@@ -389,23 +390,23 @@ class PainelComercialManager:
         por_status = {}
         total_pipeline = 0
         total_forecast = 0
-        total_ganhas = 0
+        total_fechadas = 0
         total_perdidas = 0
-        n_ganhas = 0
+        n_fechadas = 0
         n_perdidas = 0
         for status, count, valor in cur.fetchall():
             prob = _PROBABILIDADE_STATUS.get(status, 0)
             por_status[status] = {"count": count, "valor": valor or 0, "forecast": (valor or 0) * prob / 100}
-            if status not in ("Ganha", "Perdida", "Cancelada"):
+            if status not in ("Fechada", "Perdida", "Cancelada"):
                 total_pipeline += valor or 0
                 total_forecast += (valor or 0) * prob / 100
-            if status == "Ganha":
-                total_ganhas += valor or 0
-                n_ganhas += count
+            if status == "Fechada":
+                total_fechadas += valor or 0
+                n_fechadas += count
             elif status == "Perdida":
                 n_perdidas += count
 
-        win_rate = (n_ganhas / (n_ganhas + n_perdidas) * 100) if (n_ganhas + n_perdidas) > 0 else 0
+        win_rate = (n_fechadas / (n_fechadas + n_perdidas) * 100) if (n_fechadas + n_perdidas) > 0 else 0
 
         cur.execute(
             "SELECT vendedor_principal, status, COUNT(*), "
@@ -421,7 +422,7 @@ class PainelComercialManager:
                 por_vendedor[vendedor] = {}
             por_vendedor[vendedor][status] = {"count": count, "valor": valor or 0}
 
-        cur.execute("SELECT COUNT(*) FROM proposta_registro WHERE status NOT IN ('Ganha','Perdida','Cancelada')")
+        cur.execute("SELECT COUNT(*) FROM proposta_registro WHERE status NOT IN ('Fechada','Perdida','Cancelada')")
         n_ativas = cur.fetchone()[0]
 
         cur.execute(
@@ -447,9 +448,9 @@ class PainelComercialManager:
             "totais": {
                 "pipeline": total_pipeline,
                 "forecast": total_forecast,
-                "ganhas": total_ganhas,
+                "fechadas": total_fechadas,
                 "n_ativas": n_ativas,
-                "n_ganhas": n_ganhas,
+                "n_fechadas": n_fechadas,
                 "n_perdidas": n_perdidas,
                 "win_rate": round(win_rate, 1),
                 "ticket_medio": round(ticket_medio, 2),

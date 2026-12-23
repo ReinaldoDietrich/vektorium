@@ -2,16 +2,16 @@
 (function () {
   'use strict';
 
-  const STATUS_COLS = ['Emitida', 'Em Negociação', 'Proposta Final', 'Ganha', 'Perdida'];
+  const STATUS_COLS = ['Emitida', 'Em Negociação', 'Proposta Final', 'Fechada', 'Perdida'];
   const STATUS_CORES = {
     'Emitida': '#3b82f6',
     'Em Negociação': '#f59e0b',
     'Proposta Final': '#8b5cf6',
-    'Ganha': '#10b981',
+    'Fechada': '#10b981',
     'Perdida': '#ef4444',
     'Cancelada': '#6b7280'
   };
-  const PROB = { 'Emitida': 20, 'Em Negociação': 40, 'Proposta Final': 70, 'Ganha': 100, 'Perdida': 0, 'Cancelada': 0 };
+  const PROB = { 'Emitida': 20, 'Em Negociação': 40, 'Proposta Final': 70, 'Fechada': 100, 'Perdida': 0, 'Cancelada': 0 };
 
   let _registros = [];
   let _dashboard = {};
@@ -123,14 +123,14 @@
     html += '<div class="t21-cards">';
     html += _card('Em Aberto', (t.n_ativas || 0) + ' proposta(s)', _fmt(t.pipeline));
     html += _card('Previsão', _fmt(t.forecast), 'Ponderado por probabilidade');
-    html += _card('Ganhas', (t.n_ganhas || 0) + ' proposta(s)', _fmt(t.ganhas));
+    html += _card('Fechadas', (t.n_fechadas || 0) + ' proposta(s)', _fmt(t.fechadas));
     html += _card('Perdidas', (t.n_perdidas || 0) + ' proposta(s)', _fmt(_ps('Perdida').valor));
     html += '</div>';
     html += '<div class="t21-cards">';
     html += _card('Emitidas', _ps('Emitida').count + ' proposta(s)', _fmt(_ps('Emitida').valor));
     html += _card('Em Negociação', _ps('Em Negociação').count + ' proposta(s)', _fmt(_ps('Em Negociação').valor));
     html += _card('Proposta Final', _ps('Proposta Final').count + ' proposta(s)', _fmt(_ps('Proposta Final').valor));
-    html += _card('Taxa de Conversão', _fmtPct(t.win_rate), (t.n_ganhas || 0) + 'G / ' + (t.n_perdidas || 0) + 'P');
+    html += _card('Taxa de Conversão', _fmtPct(t.win_rate), (t.n_fechadas || 0) + 'F / ' + (t.n_perdidas || 0) + 'P');
     html += '</div>';
 
     // Filtros
@@ -189,11 +189,11 @@
 
       regs.forEach(function (r) {
         var dias = _diasDesde(r.data_atualizacao);
-        var agCls = (st !== 'Ganha' && st !== 'Perdida') ? _agingClass(dias) : '';
+        var agCls = (st !== 'Fechada' && st !== 'Perdida') ? _agingClass(dias) : '';
         html += '<div class="t21-deal' + (agCls ? ' ' + agCls : '') + '" draggable="true" data-id="' + r.id + '">';
         html += '<div class="t21-deal-top">';
         html += '<span class="t21-deal-code">' + _esc(r.codigo_projeto || r.codigo_base) + '</span>';
-        if (agCls && st !== 'Ganha' && st !== 'Perdida') {
+        if (agCls && st !== 'Fechada' && st !== 'Perdida') {
           html += '<span class="t21-deal-aging">' + _agingLabel(dias) + '</span>';
         }
         html += '</div>';
@@ -223,7 +223,7 @@
 
     _registros.forEach(function (r) {
       var dias = _diasDesde(r.data_atualizacao);
-      var agCls = (r.status !== 'Ganha' && r.status !== 'Perdida' && r.status !== 'Cancelada') ? _agingClass(dias) : '';
+      var agCls = (r.status !== 'Fechada' && r.status !== 'Perdida' && r.status !== 'Cancelada') ? _agingClass(dias) : '';
       var cor = STATUS_CORES[r.status] || '#6b7280';
 
       html += '<tr>';
