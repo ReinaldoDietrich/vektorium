@@ -246,7 +246,7 @@ def sincronizar_equipamentos(db: Session, projeto_id: int):
     Gás Refrigerante é sincronizado separadamente em sincronizar_gas (bloco Materiais Mecânicos)."""
     from .routers.tela10 import _gerar_equipamentos
     _, equipamentos = _gerar_equipamentos(db, projeto_id)
-    equipamentos_sem_gas = [eq for eq in equipamentos if not eq.get("is_gas")]
+    equipamentos_sem_gas = [eq for eq in equipamentos if not eq.get("is_gas") and not eq.get("is_valvula")]
     existentes = {i.chave_sistema: i for i in
                   db.query(m.ComposicaoPrecoItem)
                   .filter_by(projeto_id=projeto_id, bloco="Equipamentos", origem="sistema").all()}
@@ -389,6 +389,66 @@ def sincronizar_gas(db: Session, projeto_id: int):
                 db.delete(item)
             else:
                 item.quantidade = 0
+                item.incluir_orcamento = False
+    db.commit()
+
+
+def sincronizar_valvulas(db: Session, projeto_id: int):
+    """Sincroniza Válvulas de Expansão no bloco "Materiais Mecânicos" (antes ficavam em
+    "Equipamentos" — migração automática preserva custo já digitado)."""
+    from .routers.tela10 import _gerar_equipamentos
+    _, equipamentos = _gerar_equipamentos(db, projeto_id)
+    itens_valv = [eq for eq in equipamentos if eq.get("is_valvula")]
+    chaves_valv = {eq.get("chave") or eq["descricao"] for eq in itens_valv}
+    for item in (db.query(m.ComposicaoPrecoItem)
+                 .filter_by(projeto_id=projeto_id, bloco="Equipamentos", origem="sistema")
+                 .all()):
+        if item.chave_sistema in chaves_valv or (item.descricao or "").startswith("Válvula de Expansão"):
+            item.bloco = "Materiais Mecânicos"
+    db.flush()
+    existentes = {i.chave_sistema: i for i in
+                  db.query(m.ComposicaoPrecoItem)
+                  .filter_by(projeto_id=projeto_id, bloco="Materiais Mecânicos", origem="sistema")
+                  .filter(m.ComposicaoPrecoItem.chave_sistema.isnot(None)).all()
+                  if (i.descricao or "").startswith("Válvula de Expansão")}
+    desc_excluidas = {i.descricao for i in existentes.values() if i.incluir_orcamento is False}
+    ordem_max = db.query(m.ComposicaoPrecoItem).filter_by(projeto_id=projeto_id, bloco="Materiais Mecânicos").count()
+    chaves_atuais = set()
+    for eq in itens_valv:
+        chave = eq.get("chave") or eq["descricao"]
+        chaves_atuais.add(chave)
+        if chave in existentes:
+            existentes[chave].quantidade = eq["quantidade"]
+            existentes[chave].fabricante = eq.get("fabricante")
+            existentes[chave].descricao = eq["descricao"]
+            if not eq["quantidade"] and existentes[chave].custo_unitario:
+                existentes[chave].incluir_orcamento = False
+            if not existentes[chave].unidade:
+                existentes[chave].unidade = "un"
+            if existentes[chave].centro_custo_id is None or existentes[chave].fator_id is None:
+                cc_id, fator_id_global = _cc_fator_de_idc(db, eq.get("id_comercial"))
+                if existentes[chave].centro_custo_id is None and cc_id:
+                    existentes[chave].centro_custo_id = cc_id
+                if existentes[chave].fator_id is None and fator_id_global:
+                    existentes[chave].fator_id = _mapear_fator_global_para_projeto(db, projeto_id, fator_id_global)
+        else:
+            cc_id, fator_id_global = _cc_fator_de_idc(db, eq.get("id_comercial"))
+            fid = _mapear_fator_global_para_projeto(db, projeto_id, fator_id_global) if fator_id_global else None
+            herdar_excluido = eq["descricao"] in desc_excluidas
+            db.add(m.ComposicaoPrecoItem(
+                projeto_id=projeto_id, bloco="Materiais Mecânicos", descricao=eq["descricao"],
+                fabricante=eq.get("fabricante"), unidade="un",
+                quantidade=eq["quantidade"], custo_unitario=0, origem="sistema",
+                chave_sistema=chave, ordem=ordem_max,
+                centro_custo_id=cc_id, fator_id=fid,
+                incluir_orcamento=not herdar_excluido))
+            ordem_max += 1
+    for chave, item in existentes.items():
+        if chave not in chaves_atuais:
+            item.quantidade = 0
+            if not item.custo_unitario:
+                db.delete(item)
+            else:
                 item.incluir_orcamento = False
     db.commit()
 
@@ -772,6 +832,7 @@ def atualizar_cc_fv_arvore(db: Session, projeto_id: int) -> dict:
 def montar_composicao(db: Session, projeto_id: int, sincronizar: bool = True) -> dict:
     if sincronizar:
         sincronizar_equipamentos(db, projeto_id)
+        sincronizar_valvulas(db, projeto_id)
         sincronizar_gas(db, projeto_id)
         sincronizar_paineis_portas(db, projeto_id)
         sincronizar_luminarias(db, projeto_id)

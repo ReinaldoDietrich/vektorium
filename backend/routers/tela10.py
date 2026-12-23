@@ -63,6 +63,7 @@ def _gerar_equipamentos(db: Session, projeto_id: int):
                         f'Válvula de Expansão {_t(tipo_expansao_nome)} - {_t(f.get("fabricante_valvula"))} - {_t(f.get("modelo_valvula_base"))}',
                         f.get("fabricante_valvula"), qtd_forcadores * qtd_valv_unit,
                         id_comercial=sistema.tipo_expansao if sistema else None)
+                    raw[-1]["is_valvula"] = True
 
         ru = s["rack_uc"]
         if ru.get("fonte") == "uc":
@@ -128,7 +129,7 @@ def _gerar_equipamentos(db: Session, projeto_id: int):
 
     # Agrupa por `chave` (identidade estável), não por `descricao` (que pro Rack Paralelo muda a
     # cada recálculo) — mantém a última descrição vista pra exibição/sincronização.
-    agrupado = defaultdict(lambda: {"quantidade": 0, "fabricante": None, "tipo": None, "descricao": None, "id_comercial": None, "unidade": "un", "is_gas": False})
+    agrupado = defaultdict(lambda: {"quantidade": 0, "fabricante": None, "tipo": None, "descricao": None, "id_comercial": None, "unidade": "un", "is_gas": False, "is_valvula": False})
     for item in raw:
         k = item["chave"]
         qtd = item["quantidade"]
@@ -145,6 +146,8 @@ def _gerar_equipamentos(db: Session, projeto_id: int):
             agrupado[k]["unidade"] = item["unidade"]
         if item.get("is_gas"):
             agrupado[k]["is_gas"] = True
+        if item.get("is_valvula"):
+            agrupado[k]["is_valvula"] = True
 
     resultado = []
     for chave in sorted(agrupado.keys()):
@@ -158,6 +161,7 @@ def _gerar_equipamentos(db: Session, projeto_id: int):
             "quantidade": g["quantidade"],
             "id_comercial": g.get("id_comercial"),
             "is_gas": g["is_gas"],
+            "is_valvula": g["is_valvula"],
         })
     return projeto, resultado
 

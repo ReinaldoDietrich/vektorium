@@ -204,7 +204,7 @@ def _bloco_forcadores(db, camara, calc, tensao_comando):
         "fabricante_valvula": (valv or {}).get("fabricante") or camara.sistema.fabricante_valvula,
         "modelo_valvula": rotulo_valv if rotulo_valv != "—" else None,
         "modelo_valvula_base": rotulo_valv_base if rotulo_valv_base != "—" else None,
-        "valvula_qtd_unit": (valv or {}).get("quantidade") or 1,
+        "valvula_qtd_unit": considerado.get("coletores_por_forcador") or 1,
         "gas_refrigerante": idc.gas_nome(db, camara.sistema.gas_refrigerante),
         "capacidade_unit_kcal_h": considerado.get("capacidade_corrigida_unitaria"),
         "diametro_ventilador_mm": considerado.get("diametro_ventilador_mm"),

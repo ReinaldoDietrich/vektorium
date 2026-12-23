@@ -495,6 +495,17 @@ def run():
                 db.add(m.CatalogoVersao(tabela=tabela, versao=1))
 
         db.commit()
+
+        from .scripts.migrar_campos_sistema import SEED as _CAMPOS_SEED
+        existentes = {c.campo_id for c in db.query(m.CampoSistema).all()}
+        for campo_id, tela, rotulo, seletor_html, ordem in _CAMPOS_SEED:
+            if campo_id in existentes:
+                db.query(m.CampoSistema).filter_by(campo_id=campo_id).update(
+                    {"tela": tela, "rotulo": rotulo, "seletor_html": seletor_html, "ordem": ordem})
+            else:
+                db.add(m.CampoSistema(campo_id=campo_id, tela=tela, rotulo=rotulo,
+                                       seletor_html=seletor_html, ordem=ordem))
+        db.commit()
     finally:
         db.close()
 
