@@ -77,36 +77,29 @@
     const corpo = document.getElementById('t21_corpo');
     if (!corpo) return;
     let html = '<div style="max-width:500px;margin:40px auto;text-align:center">';
-    html += '<p style="font-size:14px;color:var(--muted);margin-bottom:20px">O Painel Comercial armazena dados em um arquivo compartilhado (.vkpc) em uma pasta de rede.</p>';
+    html += '<p style="font-size:14px;color:var(--muted);margin-bottom:20px">O Painel Comercial armazena dados em um arquivo compartilhado (.vkpc).</p>';
     if (st.pasta) {
-      html += '<p style="font-size:13px;margin-bottom:8px">Pasta configurada: <strong>' + _esc(st.pasta) + '</strong></p>';
-      html += '<button class="btn-text" onclick="window._t21_abrir()">Conectar</button> ';
+      html += '<p style="font-size:13px;margin-bottom:8px">Pasta atual: <strong>' + _esc(st.pasta) + '</strong></p>';
     }
-    html += '<div style="margin-top:16px">';
-    html += '<label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Pasta do Painel Comercial:</label>';
-    html += '<input type="text" id="t21_pastaInput" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:4px;font-size:13px" value="' + _esc(st.pasta || '') + '" placeholder="Ex: \\\\servidor\\compartilhado\\comercial">';
-    html += '<button class="btn-text" style="margin-top:8px" onclick="window._t21_configurar()">Configurar Pasta</button>';
-    html += '</div></div>';
+    html += '<button class="btn-text" style="margin-top:8px" onclick="window._t21_configurar()">' + (st.pasta ? 'Alterar Pasta' : 'Escolher Pasta') + '</button>';
+    html += '</div>';
     corpo.innerHTML = html;
   }
 
   window._t21_configurar = async function () {
-    const inp = document.getElementById('t21_pastaInput');
-    if (!inp || !inp.value.trim()) return;
-    try {
-      await api.post('/api/painel-comercial/configurar-pasta', { pasta: inp.value.trim() });
-      _carregar();
-    } catch (e) {
-      alert('Erro: ' + (e.message || e));
+    var pasta = null;
+    if (window.vektorium && window.vektorium.escolherPasta) {
+      pasta = await window.vektorium.escolherPasta({ titulo: 'Pasta do Painel Comercial' });
+    } else {
+      pasta = prompt('Caminho da pasta do Painel Comercial:');
     }
-  };
-
-  window._t21_abrir = async function () {
+    if (!pasta) return;
     try {
-      await api.post('/api/painel-comercial/abrir', {});
+      var res = await api.post('/api/painel-comercial/configurar-pasta', { pasta: pasta });
+      if (res && res.ok === false) { alert('Erro: ' + (res.erro || 'Não foi possível acessar a pasta.')); return; }
       _carregar();
     } catch (e) {
-      alert('Erro: ' + (e.message || e));
+      alert('Erro ao configurar pasta: ' + (e.message || e));
     }
   };
 

@@ -114,7 +114,8 @@ class PainelComercialManager:
             raise ValueError("Pasta não pode ser vazia.")
         self._salvar_pasta_config(pasta)
         self.fechar()
-        self.abrir()
+        if not self.abrir():
+            raise RuntimeError(f"Não foi possível acessar ou criar o arquivo na pasta: {pasta}")
 
     def abrir(self):
         if self._conn:
