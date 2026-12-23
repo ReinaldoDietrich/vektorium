@@ -518,6 +518,9 @@ def _montar_compilacao_geral(db: Session, projeto_id: int):
     return projeto, {
         "sistemas": saida_sistemas,
         "responsabilidade_dados_entrada": projeto.observacao_dados_entrada or RESPONSABILIDADE_DADOS_ENTRADA_PADRAO,
+        "nota_degelo": ("A carga de degelo a gás quente é estimativa psicrométrica para "
+                        "dimensionamento preliminar de tubulação. O valor deve ser conferido "
+                        "pelo engenheiro responsável pelo projeto."),
         "totais": {
             "carga_termica_por_sistema": carga_por_sistema,
         },
