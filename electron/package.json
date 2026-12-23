@@ -47,8 +47,6 @@
         "filter": [
           "**/*",
           "!**/__pycache__/**",
-          "__pycache__/**",
-          "calculos/__pycache__/**",
           "!calc_remoto_client.py",
           "!routers/calc_remoto.py"
         ]
@@ -61,7 +59,7 @@
       {
         "from": "../python-embed",
         "to": "python-embed",
-        "filter": ["**/*"]
+        "filter": ["**/*", "!**/__pycache__/**"]
       },
       {
         "from": "../database",
