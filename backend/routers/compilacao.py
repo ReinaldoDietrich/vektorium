@@ -134,7 +134,7 @@ def _eletrica_dreno_portas(db, camara, v_equip, tem_vao_porta, qtd_forcadores, t
     """Res. Dreno e Res. Portas só existem se a linha tem alguma resistência de degelo ligada —
     Natural não tem resistência nenhuma; Elétrico e Gás quente têm (a de degelo em si é só do
     Elétrico, tratada à parte em _eletrica_forcador)."""
-    if tipo_degelo == "Natural":
+    if tipo_degelo in ("Natural", "Ar Forçado"):
         return {"portas_w": None, "portas_a": None, "drenos_w": None, "drenos_a": None}
 
     pot_dreno_wm = _config(db, "potencia_dreno_wm")
@@ -200,10 +200,39 @@ def _valvula_considerada_str(calc):
     return _rotulo_valvula(valv)
 
 
+_TIPOS_COM_DEGELO_ELETRICO = {"Elétrico", "Gás Quente Parcial", "Gás quente"}
+
+
+def _pot_efetivo_degelo(tipo_degelo, modelo_obj, eletrica_fallback_w=None):
+    """Potência efetiva de degelo elétrica baseada no tipo selecionado.
+    Elétrico = total, Gás Quente Parcial = fração bandeja, demais = 0.
+    eletrica_fallback_w: valor legado de DadosEletricosForcador.degelo_w (catálogos antigos
+    que ainda não têm pot_resistencia_degelo_w preenchido no ModeloForcador)."""
+    if not modelo_obj or not tipo_degelo:
+        return None
+    pot_total = modelo_obj.pot_resistencia_degelo_w
+    if not pot_total:
+        pot_total = eletrica_fallback_w
+    if not pot_total:
+        return None
+    if tipo_degelo == "Elétrico":
+        return pot_total
+    if tipo_degelo == "Gás Quente Parcial":
+        nucleo = modelo_obj.degelo_nucleo_qty or 0
+        bandeja = modelo_obj.degelo_bandeja_qty or 0
+        total_res = nucleo + bandeja
+        if total_res > 0:
+            return round((pot_total / total_res) * bandeja, 1)
+        return None
+    if tipo_degelo == "Gás quente":
+        return pot_total
+    return None
+
+
 def _eletrica_forcador(camara, calculo, tensao_comando):
     """Ventilação e Degelo (W,A) da linha de forçador 'considerada' (x Quantidade), na tensão de
-    comando do projeto. Degelo só é retornado se o Tipo de Degelo escolhido for Elétrico — Natural
-    e Gás quente não usam resistência de degelo (gás quente usa o próprio compressor pra isso)."""
+    comando do projeto. Watts vêm do ModeloForcador (global), Amperes do DadosEletricosForcador
+    (por tensão). Degelo efetivo depende do tipo selecionado."""
     considerado = next((f for f in calculo.get("forcadores", []) if f.get("considerado") and f.get("modelo_resultante")), None)
     tipo_degelo = considerado.get("tipo_degelo_selecionado") if considerado else None
     vazio = {"vent_w": None, "vent_a": None, "degelo_w": None, "degelo_a": None,
@@ -222,13 +251,14 @@ def _eletrica_forcador(camara, calculo, tensao_comando):
     eletrica = next((e for e in modelo_obj.eletricas if e.tensao == tensao_comando), None)
     if not eletrica:
         eletrica = modelo_obj.eletricas[0] if modelo_obj.eletricas else None
-    if not eletrica:
-        return {**vazio, "quantidade": qtd}
-    usa_resistencia_degelo = tipo_degelo == "Elétrico"
-    return {"vent_w": round((eletrica.motores_w or 0) * qtd, 1), "vent_a": round((eletrica.motores_a or 0) * qtd, 1),
-            "degelo_w": eletrica.degelo_w if usa_resistencia_degelo else None,
-            "degelo_a": eletrica.degelo_a if usa_resistencia_degelo else None,
-            "degelo_w_catalogo": eletrica.degelo_w,
+    motores_w_global = modelo_obj.motores_total_w if modelo_obj.motores_total_w is not None else (eletrica.motores_w if eletrica else 0)
+    eletrica_fallback_w = eletrica.degelo_w if eletrica else None
+    pot_efetivo = _pot_efetivo_degelo(tipo_degelo, modelo_obj, eletrica_fallback_w)
+    return {"vent_w": round((motores_w_global or 0) * qtd, 1),
+            "vent_a": round((eletrica.motores_a or 0) * qtd, 1) if eletrica else None,
+            "degelo_w": round(pot_efetivo * qtd, 1) if pot_efetivo else None,
+            "degelo_a": round((eletrica.degelo_a or 0) * qtd, 1) if eletrica and pot_efetivo else None,
+            "degelo_w_catalogo": modelo_obj.pot_resistencia_degelo_w or eletrica_fallback_w,
             "quantidade": qtd, "tipo_degelo": tipo_degelo}
 
 
@@ -246,7 +276,7 @@ def _potencia_sistema(db, sistema, itens_sistema, fator_potencia, tensao_equip_s
     manual em cima.
 
     kVA (das duas): só conversão de unidade via Fator de Potência, não é fator de demanda."""
-    linhas_eletrico = [it for it in itens_sistema if it.get("tipo_degelo_selecionado") == "Elétrico" and it.get("degelo_w")]
+    linhas_eletrico = [it for it in itens_sistema if it.get("tipo_degelo_selecionado") in _TIPOS_COM_DEGELO_ELETRICO and it.get("degelo_w")]
     f1 = len(linhas_eletrico)
     qtd_degelo_dia = sistema.quantidade_degelo_dia or 4
     tempo_degelo_min = sistema.tempo_degelo_min or 60
@@ -263,7 +293,7 @@ def _potencia_sistema(db, sistema, itens_sistema, fator_potencia, tensao_equip_s
     corrente_total_a = 0.0
     for it in itens_sistema:
         base = (it.get("portas_w") or 0) + (it.get("drenos_w") or 0) + (it.get("ilum_w") or 0)
-        eh_eletrico = it.get("tipo_degelo_selecionado") == "Elétrico" and it.get("degelo_w")
+        eh_eletrico = it.get("tipo_degelo_selecionado") in _TIPOS_COM_DEGELO_ELETRICO and it.get("degelo_w")
         potencia_total += base + ((it.get("degelo_w") or 0) if eh_eletrico else (it.get("vent_w") or 0))
         # Pot. Total Instalada — soma crua, sem a exclusão mútua ventilação x degelo (referência
         # "se somasse literalmente tudo que está instalado", maior que a Pot. Máxima).

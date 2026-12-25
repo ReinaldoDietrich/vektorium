@@ -46,7 +46,8 @@ def exportar_bd_opcoes(db: Session = Depends(get_db)):
     return {"fabricantes": fabricantes, "linhas": linha_nomes, "fpis": fpis, "pdls": pdls}
 
 CAMPOS_MODELO = {"modelo", "fpi", "num_ventiladores", "diametro_ventilador_mm", "tipo_degelo", "carga_gas_kg",
-                  "pot_resistencia_degelo_w", "vazao_ar_m3h", "dt_referencia_c", "pdl_referencia_m",
+                  "pot_resistencia_degelo_w", "degelo_nucleo_qty", "degelo_bandeja_qty", "motores_total_w",
+                  "vazao_ar_m3h", "dt_referencia_c", "pdl_referencia_m",
                   "flecha_ar_m", "altura_max_instalacao_m", "coletores_por_forcador", "nomenclatura_compra",
                   "descricao_comercial", "imagem_path"}
 

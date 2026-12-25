@@ -30,7 +30,9 @@ LINHA_DADOS_INICIO = 15
 BC_PERFIL = ["Baixo", "Médio", "Alto", "Túnel", "Duplo Fluxo"]
 BC_OPERACAO = ["Salas de Preparo", "Resfriados", "Congelados", "Congelamento Rápido",
                "Resfriados + Congelados", "Todos (Exceção Túnel)"]
-BC_TIPO_DEGELO = ["Ar Forçado", "Elétrico", "Gás Quente", "Ar Forçado + Elétrico"]
+BC_TIPO_DEGELO = ["Ar Forçado", "Elétrico", "Gás Quente Total", "Gás Quente Parcial",
+                  "Ar Forçado + Elétrico", "Ar Forçado + Elétrico + Gás Quente Total",
+                  "Ar Forçado + Elétrico + Gás Quente Parcial", "Todos"]
 BC_NOME_CARD = ["Modelo Pesquisa", "Acabamento", "Acessórios", "Conexões", "Degelo",
                 "Embalagem", "Espaçamento aletas", "Glicó", "Orifício", "Qtd. Ventiladores",
                 "Tensão Elétrica", "Tipo Motor", "Tubos", "Versão"]
@@ -52,7 +54,8 @@ _THIN_BORDER = Border(left=Side("thin", color="4B5563"), right=Side("thin", colo
                       top=Side("thin", color="4B5563"), bottom=Side("thin", color="4B5563"))
 
 CAMPOS_COMPARAVEIS_MODELO = ["fpi", "num_ventiladores", "diametro_ventilador_mm", "tipo_degelo",
-                              "carga_gas_kg", "pot_resistencia_degelo_w", "vazao_ar_m3h",
+                              "carga_gas_kg", "pot_resistencia_degelo_w", "degelo_nucleo_qty",
+                              "degelo_bandeja_qty", "motores_total_w", "vazao_ar_m3h",
                               "dt_referencia_c", "pdl_referencia_m", "flecha_ar_m", "coletores_por_forcador"]
 
 
@@ -267,7 +270,7 @@ def _modelo_completo_identico(existente: m.ModeloForcador, novo: dict) -> bool:
         return False
     for tensao, e_novo in elet_novas.items():
         e_velho = elet_existentes[tensao]
-        for campo in ["degelo_w", "degelo_a", "motores_w", "motores_a"]:
+        for campo in ["degelo_a", "motores_a"]:
             valor_novo = e_novo.get(campo)
             if valor_novo is not None and not _valores_iguais(getattr(e_velho, campo), valor_novo):
                 return False
@@ -329,14 +332,17 @@ def _ler_dados_forcador(ws, cabecalho):
             cap_val = v(2 + ti)
             if cap_val is not None:
                 caps.append({"temp_evaporacao_c": temp, "capacidade_kcal_h": cap_val})
+        degelo_nucleo_qty = v(18)
+        degelo_bandeja_qty = v(19)
+        pot_resistencia_degelo_w_planilha = v(20)
+        motores_total_w_planilha = v(21)
         eletricas = []
-        col_e = 18
+        col_e = 22
         for tensao in TENSOES_PADRAO:
-            dw, da, mw, ma = v(col_e), v(col_e + 1), v(col_e + 2), v(col_e + 3)
-            if any(x is not None for x in [dw, da, mw, ma]):
-                eletricas.append({"tensao": tensao, "degelo_w": dw, "degelo_a": da,
-                                  "motores_w": mw, "motores_a": ma})
-            col_e += 4
+            da, ma = v(col_e), v(col_e + 1)
+            if any(x is not None for x in [da, ma]):
+                eletricas.append({"tensao": tensao, "degelo_a": da, "motores_a": ma})
+            col_e += 2
         fisicos = {
             "linha_liquido": v(34), "linha_succao": v(35), "linha_gas_quente": v(36),
             "equalizador": v(37), "dreno": v(38), "peso_liquido_kg": v(39),
@@ -353,7 +359,10 @@ def _ler_dados_forcador(ws, cabecalho):
             "diametro_ventilador_mm": v(16),
             "tipo_degelo": None,
             "carga_gas_kg": v(41),
-            "pot_resistencia_degelo_w": None,
+            "pot_resistencia_degelo_w": pot_resistencia_degelo_w_planilha,
+            "degelo_nucleo_qty": degelo_nucleo_qty,
+            "degelo_bandeja_qty": degelo_bandeja_qty,
+            "motores_total_w": motores_total_w_planilha,
             "vazao_ar_m3h": v(17),
             "dt_referencia_c": cabecalho["dt_referencia_c"],
             "pdl_referencia_m": cabecalho["pdl_referencia_m"],

@@ -158,7 +158,7 @@ def _modelo_para_calculo(modelo: m.ModeloForcador) -> dict:
         "pot_resistencia_degelo_w": modelo.pot_resistencia_degelo_w,
         "diametro_ventilador_mm": modelo.diametro_ventilador_mm,
         "num_ventiladores": modelo.num_ventiladores,
-        "motores_w": modelo.eletricas[0].motores_w if modelo.eletricas else None,
+        "motores_w": modelo.motores_total_w if modelo.motores_total_w is not None else (modelo.eletricas[0].motores_w if modelo.eletricas else None),
         "peso_liquido_kg": modelo.fisicos.peso_liquido_kg if modelo.fisicos else None,
         "comprimento_mm": modelo.dimensionais.comprimento_mm if modelo.dimensionais else None,
         "largura_mm": modelo.dimensionais.largura_mm if modelo.dimensionais else None,
@@ -445,7 +445,7 @@ def calcular_camara_completo_de_dados(db: Session, dados: dict) -> dict:
                 "fpi": escolhido["fpi"],
                 "coletores_por_forcador": escolhido["coletores_por_forcador"],
             })
-            if deg and row["tipo_degelo"] == "Gás quente" and escolhido.get("vazao_ar_m3h"):
+            if deg and row["tipo_degelo"] in ("Gás quente", "Gás Quente Total", "Gás Quente Parcial") and escolhido.get("vazao_ar_m3h"):
                 _dg = deg.calor_degelo_gas_quente(
                     dados["temp_interna"], _ur_degelo, temp_evap,
                     escolhido["vazao_ar_m3h"], _qtd_degelo_dia,
@@ -455,7 +455,7 @@ def calcular_camara_completo_de_dados(db: Session, dados: dict) -> dict:
                     item["carga_degelo_kcal_h"] = _dg["kcal_h"]
                     item["carga_degelo_tempo_min"] = _tempo_deg_gq
                     alertas.append("Carga de degelo a gás quente (linha %s) é estimativa psicrométrica para dimensionamento preliminar de tubulação — deve ser conferida pelo engenheiro responsável" % linha.nome)
-            elif row["tipo_degelo"] == "Gás quente" and not escolhido.get("vazao_ar_m3h"):
+            elif row["tipo_degelo"] in ("Gás quente", "Gás Quente Total", "Gás Quente Parcial") and not escolhido.get("vazao_ar_m3h"):
                 alertas.append("Degelo gás quente — linha %s: vazão de ar não cadastrada na grade do forçador" % linha.nome)
             if escolhido["flecha_ar_m"] and (dados["comprimento"] or 0) > escolhido["flecha_ar_m"]:
                 alertas.append("Flecha de ar do forçador (%.1fm) insuficiente para o comprimento da câmara (%.1fm) — linha %s" % (
@@ -791,7 +791,7 @@ def calcular_camara_completo(db: Session, camara: m.CamaraCompleto) -> dict:
                 "fpi": escolhido["fpi"],
                 "coletores_por_forcador": escolhido["coletores_por_forcador"],
             })
-            if deg and row.tipo_degelo == "Gás quente" and escolhido.get("vazao_ar_m3h"):
+            if deg and row.tipo_degelo in ("Gás quente", "Gás Quente Total", "Gás Quente Parcial") and escolhido.get("vazao_ar_m3h"):
                 _dg = deg.calor_degelo_gas_quente(
                     camara.temp_interna, _ur_degelo, temp_evap,
                     escolhido["vazao_ar_m3h"], _qtd_degelo_dia,
@@ -801,7 +801,7 @@ def calcular_camara_completo(db: Session, camara: m.CamaraCompleto) -> dict:
                     item["carga_degelo_kcal_h"] = _dg["kcal_h"]
                     item["carga_degelo_tempo_min"] = _tempo_deg_gq
                     alertas.append("Carga de degelo a gás quente (linha %s) é estimativa psicrométrica para dimensionamento preliminar de tubulação — deve ser conferida pelo engenheiro responsável" % row.linha.nome)
-            elif row.tipo_degelo == "Gás quente" and not escolhido.get("vazao_ar_m3h"):
+            elif row.tipo_degelo in ("Gás quente", "Gás Quente Total", "Gás Quente Parcial") and not escolhido.get("vazao_ar_m3h"):
                 alertas.append("Degelo gás quente — linha %s: vazão de ar não cadastrada na grade do forçador" % row.linha.nome)
             # A flecha de ar é comparada com o COMPRIMENTO da câmara (direção do lançamento do ar
             # do forçador), não com a maior dimensão.
@@ -1028,7 +1028,7 @@ def calcular_camara_simples_de_dados(db: Session, dados: dict) -> dict:
                 "pdl_referencia_m": escolhido["pdl_referencia_m"], "num_ventiladores": escolhido["num_ventiladores"],
                 "fpi": escolhido["fpi"],
             })
-            if deg and row["tipo_degelo"] == "Gás quente" and escolhido.get("vazao_ar_m3h"):
+            if deg and row["tipo_degelo"] in ("Gás quente", "Gás Quente Total", "Gás Quente Parcial") and escolhido.get("vazao_ar_m3h"):
                 _dg = deg.calor_degelo_gas_quente(
                     dados["temp_interna"], _ur_degelo_s, temp_evap,
                     escolhido["vazao_ar_m3h"], _qtd_degelo_dia_s,
@@ -1038,7 +1038,7 @@ def calcular_camara_simples_de_dados(db: Session, dados: dict) -> dict:
                     item["carga_degelo_kcal_h"] = _dg["kcal_h"]
                     item["carga_degelo_tempo_min"] = _tempo_deg_gq_s
                     alertas.append("Carga de degelo a gás quente (linha %s) é estimativa psicrométrica para dimensionamento preliminar de tubulação — deve ser conferida pelo engenheiro responsável" % linha.nome)
-            elif row["tipo_degelo"] == "Gás quente" and not escolhido.get("vazao_ar_m3h"):
+            elif row["tipo_degelo"] in ("Gás quente", "Gás Quente Total", "Gás Quente Parcial") and not escolhido.get("vazao_ar_m3h"):
                 alertas.append("Degelo gás quente — linha %s: vazão de ar não cadastrada na grade do forçador" % linha.nome)
             if trocas and (trocas < 30 or trocas > 60):
                 alertas.append("Trocas de ar/hora fora da faixa recomendada (30-60/h) na linha %s" % linha.nome)
@@ -1183,7 +1183,7 @@ def calcular_camara_simples(db: Session, camara: m.CamaraSimples) -> dict:
                 "pdl_referencia_m": escolhido["pdl_referencia_m"], "num_ventiladores": escolhido["num_ventiladores"],
                 "fpi": escolhido["fpi"],
             })
-            if deg and row.tipo_degelo == "Gás quente" and escolhido.get("vazao_ar_m3h"):
+            if deg and row.tipo_degelo in ("Gás quente", "Gás Quente Total", "Gás Quente Parcial") and escolhido.get("vazao_ar_m3h"):
                 _dg = deg.calor_degelo_gas_quente(
                     camara.temp_interna, _ur_degelo_s2, temp_evap,
                     escolhido["vazao_ar_m3h"], _qtd_degelo_dia_s2,
@@ -1193,7 +1193,7 @@ def calcular_camara_simples(db: Session, camara: m.CamaraSimples) -> dict:
                     item["carga_degelo_kcal_h"] = _dg["kcal_h"]
                     item["carga_degelo_tempo_min"] = _tempo_deg_gq_s2
                     alertas.append("Carga de degelo a gás quente (linha %s) é estimativa psicrométrica para dimensionamento preliminar de tubulação — deve ser conferida pelo engenheiro responsável" % row.linha.nome)
-            elif row.tipo_degelo == "Gás quente" and not escolhido.get("vazao_ar_m3h"):
+            elif row.tipo_degelo in ("Gás quente", "Gás Quente Total", "Gás Quente Parcial") and not escolhido.get("vazao_ar_m3h"):
                 alertas.append("Degelo gás quente — linha %s: vazão de ar não cadastrada na grade do forçador" % row.linha.nome)
             if trocas and (trocas < 30 or trocas > 60):
                 alertas.append("Trocas de ar/hora fora da faixa recomendada (30-60/h) na linha %s" % row.linha.nome)

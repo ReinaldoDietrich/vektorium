@@ -5,7 +5,8 @@ de confirmar a importação."""
 
 CAMPOS_ESCALARES_MODELO = [
     "fpi", "num_ventiladores", "diametro_ventilador_mm", "tipo_degelo", "carga_gas_kg",
-    "pot_resistencia_degelo_w", "vazao_ar_m3h", "dt_referencia_c", "pdl_referencia_m",
+    "pot_resistencia_degelo_w", "degelo_nucleo_qty", "degelo_bandeja_qty", "motores_total_w",
+    "vazao_ar_m3h", "dt_referencia_c", "pdl_referencia_m",
     "flecha_ar_m", "altura_max_instalacao_m", "coletores_por_forcador", "descricao_comercial",
 ]
 CAMPOS_FISICOS = ["linha_liquido", "linha_succao", "linha_gas_quente", "equalizador", "dreno", "peso_liquido_kg", "carga_refrigerante_kg"]

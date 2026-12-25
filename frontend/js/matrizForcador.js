@@ -17,7 +17,7 @@ function mf_renderMatriz(container, matriz, opts) {
   opts = opts || {};
   const temps = (matriz.temps || []).slice();
   const tensoes = (matriz.tensoes || []).slice();
-  const eletLabels = [['Degelo W', 'degelo_w'], ['Degelo A', 'degelo_a'], ['Motor W', 'motores_w'], ['Motor A', 'motores_a']];
+  const eletLabels = [['Degelo A', 'degelo_a'], ['Motor A', 'motores_a']];
 
   const stickyColStyle = 'position:sticky;left:0;';
 
@@ -57,7 +57,9 @@ function mf_renderMatriz(container, matriz, opts) {
       tds += `<td><span class="btn-text danger mf-excluir-linha" data-r="${ri}">Excluir</span></td>`;
     }
     const orig = { id: md.id, fpi: md.fpi, tipo_degelo: md.tipo_degelo, carga_refrigerante_kg: md.carga_refrigerante_kg,
-      pot_resistencia_degelo_w: md.pot_resistencia_degelo_w, dt_referencia_c: md.dt_referencia_c,
+      pot_resistencia_degelo_w: md.pot_resistencia_degelo_w, degelo_nucleo_qty: md.degelo_nucleo_qty,
+      degelo_bandeja_qty: md.degelo_bandeja_qty, motores_total_w: md.motores_total_w,
+      dt_referencia_c: md.dt_referencia_c,
       pdl_referencia_m: md.pdl_referencia_m, coletores_por_forcador: md.coletores_por_forcador,
       altura_max_instalacao_m: md.altura_max_instalacao_m, descricao_comercial: md.descricao_comercial };
     return `<tr data-row="${ri}" data-orig='${JSON.stringify(orig).replace(/'/g, "&#39;")}'>${tds}</tr>`;
@@ -110,7 +112,7 @@ function mf_coletarMatriz(container, matrizBase) {
       if (t === '') return;
       const grupo = eletInputs.slice(ti * camposEletPorTensao, ti * camposEletPorTensao + camposEletPorTensao);
       const obj = {};
-      const campos = ['degelo_w', 'degelo_a', 'motores_w', 'motores_a'];
+      const campos = ['degelo_a', 'motores_a'];
       grupo.forEach((el, gi) => { obj[campos[gi]] = el.value === '' ? null : parseNumBR(el.value); });
       eletricas[t] = obj;
     });
@@ -124,7 +126,9 @@ function mf_coletarMatriz(container, matrizBase) {
       largura_mm: num('largura_mm'), altura_mm: num('altura_mm'), num_fixacoes: num('num_fixacoes'),
       capacidades, eletricas,
       fpi: original.fpi, tipo_degelo: original.tipo_degelo, carga_refrigerante_kg: original.carga_refrigerante_kg,
-      pot_resistencia_degelo_w: original.pot_resistencia_degelo_w, dt_referencia_c: original.dt_referencia_c,
+      pot_resistencia_degelo_w: original.pot_resistencia_degelo_w, degelo_nucleo_qty: original.degelo_nucleo_qty,
+      degelo_bandeja_qty: original.degelo_bandeja_qty, motores_total_w: original.motores_total_w,
+      dt_referencia_c: original.dt_referencia_c,
       pdl_referencia_m: original.pdl_referencia_m, coletores_por_forcador: original.coletores_por_forcador,
       altura_max_instalacao_m: original.altura_max_instalacao_m,
       descricao_comercial: original.descricao_comercial || null,

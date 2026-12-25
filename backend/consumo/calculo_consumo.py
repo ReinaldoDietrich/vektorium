@@ -206,7 +206,7 @@ def _forcadores_do_sistema(db, sistema, tensao_comando, v_equip, considerar_ilum
         # Quente) viram Elétrico simulado — uma linha Natural nunca teria resistência de degelo/
         # portas/drenos em nenhum design realista (não é uma "otimização", é ausência de
         # necessidade), então fica de fora do baseline "sem otimização" também.
-        tipo_simulado = "Elétrico" if tipo_degelo in ("Elétrico", "Gás quente") else tipo_degelo
+        tipo_simulado = "Elétrico" if tipo_degelo in ("Elétrico", "Gás quente", "Gás Quente Total", "Gás Quente Parcial") else tipo_degelo
         dp_forcado = _eletrica_dreno_portas(db, camara, v_equip, True, eletrica["quantidade"], tipo_simulado)
         # Iluminação AMBIENTE — Completo usa potencia_total_iluminacao_w (Q6), Simples usa
         # potencia_ilum_w (fórmula W/m² x lm/m² x potência da lâmpada); nunca afeta Expositor.
@@ -336,7 +336,7 @@ def calcular_consumo_sistema(db, sistema: m.SistemaRefrigeracao) -> dict:
             # atende a própria câmara (diferente do compressor, que é único/compartilhado).
             # Natural nunca vira Elétrico simulado (não é otimização, é ausência de necessidade de
             # degelo ativo) — só Gás Quente é "promovido" a Elétrico no cenário Simples.
-            usa_eletrico = f["tipo_degelo"] == "Elétrico" or (forcar_degelo_eletrico and f["tipo_degelo"] == "Gás quente")
+            usa_eletrico = f["tipo_degelo"] in ("Elétrico", "Gás Quente Parcial") or (forcar_degelo_eletrico and f["tipo_degelo"] in ("Gás quente", "Gás Quente Total", "Gás Quente Parcial"))
             if f["vent_w"]:
                 # Fan delay thermostat (prática padrão de refrigeração comercial): o ventilador do
                 # evaporador desliga durante o degelo elétrico (e no atraso pós-degelo) pra não

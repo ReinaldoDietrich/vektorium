@@ -66,16 +66,18 @@ def _preencher_dados_forcador(ws, modelos):
         ws.cell(ri, 15, md.num_ventiladores)
         ws.cell(ri, 16, md.diametro_ventilador_mm)
         ws.cell(ri, 17, md.vazao_ar_m3h)
+        ws.cell(ri, 18, md.degelo_nucleo_qty)
+        ws.cell(ri, 19, md.degelo_bandeja_qty)
+        ws.cell(ri, 20, md.pot_resistencia_degelo_w)
+        ws.cell(ri, 21, md.motores_total_w)
         elet = {_norm_tensao(e.tensao): e for e in md.eletricas}
-        col_e = 18
+        col_e = 22
         for tensao in TENSOES_PADRAO:
             e = elet.get(tensao)
             if e:
-                ws.cell(ri, col_e, e.degelo_w)
-                ws.cell(ri, col_e + 1, e.degelo_a)
-                ws.cell(ri, col_e + 2, e.motores_w)
-                ws.cell(ri, col_e + 3, e.motores_a)
-            col_e += 4
+                ws.cell(ri, col_e, e.degelo_a)
+                ws.cell(ri, col_e + 1, e.motores_a)
+            col_e += 2
         dim = md.dimensionais
         ws.cell(ri, 30, dim.num_fixacoes if dim else None)
         ws.cell(ri, 31, dim.comprimento_mm if dim else None)

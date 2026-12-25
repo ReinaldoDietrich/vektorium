@@ -26,7 +26,9 @@ router = APIRouter(prefix="/api", tags=["compilacao-geral"])
 # componentes.js:_carregarPainelNomenclaturaForcador, portada pro backend porque a Tela F precisa
 # do valor pronto (não interativo) pra exibir/exportar. ----
 _DEGELO_PALAVRAS = {"Natural": ["degelo a ar", "degelo natural"], "Elétrico": ["degelo elétrico", "degelo eletrico"],
-                     "Gás quente": ["gás quente", "gas quente"]}
+                     "Gás quente": ["gás quente", "gas quente"],
+                     "Gás Quente Total": ["gás quente total", "gas quente total"],
+                     "Gás Quente Parcial": ["gás quente parcial", "gas quente parcial"]}
 
 
 def _parse_opcoes(texto):
