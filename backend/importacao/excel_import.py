@@ -1,11 +1,13 @@
-"""Importação de catálogo de forçadores via planilha Excel — substitui colar texto / PDF / imagem
-por ser 100% determinístico (lê célula por célula, sem nenhuma adivinhação de texto/formato).
-Estrutura fixa de 5 abas, espelhando exatamente as tabelas do banco (padrão FBA-6 fechado com
-o usuário)."""
+"""Importação de catálogo de forçadores via planilha Excel — formato padrão de 4 abas
+(Forçador, Nomenclatura, Fator Correção, BC) idêntico à planilha de referência do usuário.
+SE-276: reformulação completa do formato antigo de 7 abas normalizadas."""
 import io
 from datetime import datetime
 import openpyxl
-from openpyxl.styles import Font, PatternFill
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.datavalidation import DataValidation
+from openpyxl.workbook.defined_name import DefinedName
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from .. import models as m
@@ -13,71 +15,200 @@ from .matriz import modelos_para_matriz
 from .. import campo_catalogo as cc
 from .. import id_comercial
 
-ABA_MODELOS = "Modelos"
-ABA_CAPACIDADES = "Capacidades"
-ABA_ELETRICA = "Eletrica"
-ABA_FISICOS = "Fisicos"
-ABA_DIMENSIONAIS = "Dimensionais"
-ABA_FATORES_GAS = "Fatores_Gas"
-ABA_CAMPOS = "Campos"
+ABA_FORCADOR = "Forçador"
+ABA_NOMENCLATURA = "Nomenclatura"
+ABA_FATOR_CORRECAO = "Fator Correção"
+ABA_BC = "BC"
 
-COLUNAS_MODELOS = ["Fabricante", "Linha", "Versao_Catalogo", "Modelo", "FPI", "Num_Ventiladores",
-                    "Diametro_Ventilador_mm", "Tipo_Degelo", "Carga_Gas_kg", "Pot_Resistencia_Degelo_W",
-                    "Vazao_Ar_m3h", "DT_Referencia_C", "PDL_Referencia_m", "Flecha_Ar_m", "Coletores_Por_Forcador",
-                    "Descricao_Comercial"]
-COLUNAS_CAPACIDADES = ["Modelo", "Temp_Evaporacao_C", "Capacidade_kcal_h"]
-COLUNAS_ELETRICA = ["Modelo", "Tensao", "Degelo_W", "Degelo_A", "Motores_W", "Motores_A"]
-COLUNAS_FISICOS = ["Modelo", "Linha_Liquido", "Linha_Succao", "Equalizador", "Dreno", "Peso_Liquido_kg",
-                    "Carga_Refrigerante_kg"]
-COLUNAS_DIMENSIONAIS = ["Modelo", "Comprimento_mm", "Largura_mm", "Altura_mm", "Num_Fixacoes"]
-# Estrutura do código comercial (Automático/Fixo/Manual/Ignorar, ver campo_catalogo.py) —
-# Fabricante/Linha identificam a qual linha cada bloco de Campo pertence (um xlsx pode trazer
-# mais de uma linha).
-COLUNAS_CAMPOS_FORCADOR = ["Fabricante", "Linha"] + cc.COLUNAS_CAMPOS
-# Fator de correção de capacidade por gás refrigerante — cada fabricante publica o seu, por linha.
-COLUNAS_FATORES_GAS = ["Fabricante", "Linha", "Gas", "Fator"]
+TEMPS_PADRAO = [15, 10, 5, 0, -5, -10, -15, -20, -25, -30, -35, -40, -45]
+TENSOES_PADRAO = ["220V/1F", "220V/3F", "380V/3F"]
+TENSAO_ROTULOS = {"220V/1F": "Tensão: 220V - 1F", "220V/3F": "Tensão: 220V - 3F",
+                  "380V/3F": "Tensão: 380V - 3F"}
+
+LINHA_DADOS_INICIO = 15
+
+BC_PERFIL = ["Baixo", "Médio", "Alto", "Túnel", "Duplo Fluxo"]
+BC_OPERACAO = ["Salas de Preparo", "Resfriados", "Congelados", "Congelamento Rápido",
+               "Resfriados + Congelados", "Todos (Exceção Túnel)"]
+BC_TIPO_DEGELO = ["Ar Forçado", "Elétrico", "Gás Quente", "Ar Forçado + Elétrico"]
+BC_NOME_CARD = ["Modelo Pesquisa", "Acabamento", "Acessórios", "Conexões", "Degelo",
+                "Embalagem", "Espaçamento aletas", "Glicó", "Orifício", "Qtd. Ventiladores",
+                "Tensão Elétrica", "Tipo Motor", "Tubos", "Versão"]
+BC_MODO = ["Automático", "Fixo", "Manual", "Ignorar Campo", "Modelo Pesquisa"]
+BC_MODO_AUTO = ["Tipo Degelo", "Tensão Comando", "Tensão Equipamento", "Gás Refrigerante",
+                "Qtd. Ventiladores (catálogo)", "Diâmetro Ventilador (catálogo)",
+                "FPI / Aletas por Polegada (catálogo)", "-"]
+BC_TIPO_MOTOR = ["AC", "EC"]
+
+GASES_PADRAO = ["R-134a", "R-22", "R-404A", "R-407A", "R-407C", "R-410A",
+                "R-417A", "R-448A", "R-449A", "R-452A", "R-454C", "R-507A"]
+
+_HDR_FILL = PatternFill("solid", fgColor="1F2937")
+_HDR_FONT = Font(name="Arial Narrow", size=10, bold=True, color="FFFFFF")
+_HDR_FONT_11 = Font(name="Arial Narrow", size=11, bold=True, color="FFFFFF")
+_HDR_ALIGN_C = Alignment(horizontal="center", vertical="center", wrap_text=True)
+_HDR_ALIGN_L = Alignment(horizontal="left", vertical="center")
+_THIN_BORDER = Border(left=Side("thin", color="4B5563"), right=Side("thin", color="4B5563"),
+                      top=Side("thin", color="4B5563"), bottom=Side("thin", color="4B5563"))
 
 CAMPOS_COMPARAVEIS_MODELO = ["fpi", "num_ventiladores", "diametro_ventilador_mm", "tipo_degelo",
                               "carga_gas_kg", "pot_resistencia_degelo_w", "vazao_ar_m3h",
                               "dt_referencia_c", "pdl_referencia_m", "flecha_ar_m", "coletores_por_forcador"]
 
 
+def _cel_hdr(ws, row, col, valor, font=None, align=None):
+    c = ws.cell(row=row, column=col, value=valor)
+    c.fill = _HDR_FILL
+    c.font = font or _HDR_FONT
+    c.alignment = align or _HDR_ALIGN_C
+    c.border = _THIN_BORDER
+    return c
+
+
+def _preencher_bc(wb):
+    ws = wb.create_sheet(ABA_BC)
+    cabecalhos = ["Perfil", "Operação Sugerida", "Tipo Degelo", "Nome Card", "Modo",
+                  "Modo Automático Card", "Tipo de Motor"]
+    listas = [BC_PERFIL, BC_OPERACAO, BC_TIPO_DEGELO, BC_NOME_CARD, BC_MODO, BC_MODO_AUTO, BC_TIPO_MOTOR]
+    for ci, titulo in enumerate(cabecalhos, 1):
+        _cel_hdr(ws, 1, ci, titulo)
+        ws.column_dimensions[get_column_letter(ci)].width = 28
+    for ci, lista in enumerate(listas, 1):
+        for ri, val in enumerate(lista, 2):
+            ws.cell(row=ri, column=ci, value=val)
+    dn_auto = DefinedName("Automático",
+                          attr_text="'{}'!$F$2:$F${}".format(ABA_BC, 1 + len(BC_MODO_AUTO) - 1))
+    dn_outro = DefinedName("Outro",
+                           attr_text="'{}'!$F${}".format(ABA_BC, 1 + len(BC_MODO_AUTO)))
+    wb.defined_names.add(dn_auto)
+    wb.defined_names.add(dn_outro)
+    return ws
+
+
+def _cabecalho_forcador(ws):
+    rotulos = ["Versão Catálogo:", "Fabricante:", "Linha:", "Espaçamento Aletas:",
+               "Pé Direito Sugerido:", "Delta de Catálogo:", "Tipo de Motor:",
+               "Tipo de Perfil:", "Operação Sugerida:", "Tipo Degelo:"]
+    for ri, rotulo in enumerate(rotulos, 1):
+        _cel_hdr(ws, ri, 1, rotulo, font=_HDR_FONT_11, align=_HDR_ALIGN_L)
+        ws.merge_cells(start_row=ri, start_column=2, end_row=ri, end_column=6)
+        for ci in range(2, 7):
+            c = ws.cell(row=ri, column=ci)
+            c.border = _THIN_BORDER
+    _cel_hdr(ws, 1, 9, "Descrição Comercial:", font=_HDR_FONT_11, align=_HDR_ALIGN_L)
+    ws.merge_cells(start_row=1, start_column=9, end_row=1, end_column=11)
+    ws.merge_cells(start_row=2, start_column=9, end_row=10, end_column=28)
+    for ri in range(2, 11):
+        for ci in range(9, 29):
+            c = ws.cell(row=ri, column=ci)
+            c.border = _THIN_BORDER
+
+
+def _colunas_dados_forcador(ws):
+    r12, r13, r14 = 12, 13, 14
+    ws.merge_cells(start_row=r12, start_column=1, end_row=r14, end_column=1)
+    _cel_hdr(ws, r12, 1, "MODELO PESQUISA", font=_HDR_FONT_11)
+    ws.merge_cells(start_row=r12, start_column=2, end_row=r12, end_column=14)
+    _cel_hdr(ws, r12, 2, "Temperaturas de Evaporação")
+    ws.merge_cells(start_row=r13, start_column=2, end_row=r13, end_column=14)
+    _cel_hdr(ws, r13, 2, "(kcal/h)")
+    for ti, temp in enumerate(TEMPS_PADRAO):
+        _cel_hdr(ws, r14, 2 + ti, temp)
+    ws.merge_cells(start_row=r12, start_column=15, end_row=r12, end_column=16)
+    _cel_hdr(ws, r12, 15, "Ventiladores")
+    ws.merge_cells(start_row=r13, start_column=15, end_row=r14, end_column=15)
+    _cel_hdr(ws, r13, 15, "Nº Ventiladores")
+    ws.merge_cells(start_row=r13, start_column=16, end_row=r14, end_column=16)
+    _cel_hdr(ws, r13, 16, "Diam. Ventilador (mm)")
+    ws.merge_cells(start_row=r12, start_column=17, end_row=r13, end_column=17)
+    _cel_hdr(ws, r12, 17, "VAZÃO DE AR")
+    _cel_hdr(ws, r14, 17, "m³/h")
+    col_elet = 18
+    for tensao in TENSOES_PADRAO:
+        ws.merge_cells(start_row=r12, start_column=col_elet, end_row=r12, end_column=col_elet + 3)
+        _cel_hdr(ws, r12, col_elet, TENSAO_ROTULOS[tensao])
+        ws.merge_cells(start_row=r13, start_column=col_elet, end_row=r13, end_column=col_elet + 1)
+        _cel_hdr(ws, r13, col_elet, "DEGELO")
+        ws.merge_cells(start_row=r13, start_column=col_elet + 2, end_row=r13, end_column=col_elet + 3)
+        _cel_hdr(ws, r13, col_elet + 2, "MOTORES")
+        _cel_hdr(ws, r14, col_elet, "(Watts)")
+        _cel_hdr(ws, r14, col_elet + 1, "(A)")
+        _cel_hdr(ws, r14, col_elet + 2, "(Watts)")
+        _cel_hdr(ws, r14, col_elet + 3, "(A)")
+        col_elet += 4
+    ws.merge_cells(start_row=r12, start_column=30, end_row=r12, end_column=42)
+    _cel_hdr(ws, r12, 30, "DIMENSÕES em mm")
+    dim_labels = [("Nº Fixações", 30), ("Comp. (mm)", 31), ("Larg. (mm)", 32), ("Alt. (mm)", 33),
+                  ("Linha Líq. (pol.)", 34), ("Linha Sucção  (pol.)", 35),
+                  ("Linha Gás Quente  (pol.)", 36), ("Válv. Equalização (pol.)", 37),
+                  ("Dreno (po.)", 38), ("Peso Líq. (Kg)", 39), ("Nº de Coletores", 40),
+                  ("Carga de Gás (Kg)", 41), ("Flecha de ar (m)", 42)]
+    for label, col in dim_labels:
+        ws.merge_cells(start_row=r13, start_column=col, end_row=r14, end_column=col)
+        _cel_hdr(ws, r13, col, label)
+    for ri in range(r12, r15 := r14 + 1):
+        for ci in range(1, 43):
+            ws.cell(row=ri, column=ci).border = _THIN_BORDER
+    ws.column_dimensions["A"].width = 20
+    for ci in range(2, 15):
+        ws.column_dimensions[get_column_letter(ci)].width = 8
+    for ci in range(15, 17):
+        ws.column_dimensions[get_column_letter(ci)].width = 14
+    ws.column_dimensions[get_column_letter(17)].width = 10
+    for ci in range(18, 30):
+        ws.column_dimensions[get_column_letter(ci)].width = 10
+    for ci in range(30, 43):
+        ws.column_dimensions[get_column_letter(ci)].width = 14
+
+
+def _validacoes_forcador(ws):
+    for rng, formula in [("B7:F7", "'{}'!$G$2:$G${}".format(ABA_BC, 1 + len(BC_TIPO_MOTOR))),
+                         ("B8:F8", "'{}'!$A$2:$A${}".format(ABA_BC, 1 + len(BC_PERFIL))),
+                         ("B9:F9", "'{}'!$B$2:$B${}".format(ABA_BC, 1 + len(BC_OPERACAO))),
+                         ("B10:F10", "'{}'!$C$2:$C${}".format(ABA_BC, 1 + len(BC_TIPO_DEGELO)))]:
+        dv = DataValidation(type="list", formula1=formula, allow_blank=True)
+        dv.sqref = rng
+        ws.add_data_validation(dv)
+
+
 def gerar_template() -> bytes:
-    """Gera o arquivo .xlsx modelo (vazio, só cabeçalhos + 1 linha de exemplo) para download."""
+    """Gera o .xlsx modelo no formato padrão de 4 abas (Forçador, Nomenclatura, Fator Correção, BC)."""
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
-    exemplos = {
-        ABA_MODELOS: (COLUNAS_MODELOS, [["Heatcraft", "FLA", "2026", "FLA022", 4, 1, 400, "Ar forçado",
-                                          1.5, 3100, 2895, 6, 4.0, 9, 2, None]]),
-        ABA_CAPACIDADES: (COLUNAS_CAPACIDADES, [["FLA022", 10, 14800], ["FLA022", 0, 13000], ["FLA022", -30, 6700]]),
-        ABA_ELETRICA: (COLUNAS_ELETRICA, [["FLA022", "220V/1F/60Hz", 3100, 24.3, 813, 3.69]]),
-        ABA_FISICOS: (COLUNAS_FISICOS, [["FLA022", "3/8", "7/8", "1/4", "1 BSP", 44, 2.4]]),
-        ABA_DIMENSIONAIS: (COLUNAS_DIMENSIONAIS, [["FLA022", 1558, 721, 840, None]]),
-        ABA_FATORES_GAS: (COLUNAS_FATORES_GAS, [["Heatcraft", "FLA", "R-404A", 1.0], ["Heatcraft", "FLA", "R-134a", 0.95]]),
-        ABA_CAMPOS: (COLUNAS_CAMPOS_FORCADOR, [
-            # "Modelo Pesquisa": card especial, no máximo 1 por linha — valor = o próprio texto da
-            # coluna Modelo (aba Modelos) do modelo técnico, ex.: "022" ou "FLA*022" se o fabricante
-            # já usa coringa '*' dentro do código do modelo. NÃO editável pelo usuário depois — só a
-            # POSIÇÃO na nomenclatura é livre (ordem cadastrada aqui é só o ponto de partida, o
-            # usuário pode arrastar em Configurações/Tela A). Padrão único do sistema — nunca criar
-            # um Campo "prefixo fixo" tentando simular isso, ver montar_codigo em campo_catalogo.py.
-            ["Heatcraft", "FLA", 0, "Modelo Pesquisa", "modelo_pesquisa", None, 0, None, None, None],
-            ["Heatcraft", "FLA", 1, "Tensão", "manual", None, 0, None, "220V/1F", "B"],
-            ["Heatcraft", "FLA", 1, "Tensão", "manual", None, 0, None, "220V/3F", "C"],
-        ]),
-    }
-    for nome_aba, (colunas, linhas_exemplo) in exemplos.items():
-        ws = wb.create_sheet(nome_aba)
-        for c, titulo in enumerate(colunas, start=1):
-            cell = ws.cell(row=1, column=c, value=titulo)
-            cell.font = Font(bold=True)
-            cell.fill = PatternFill("solid", fgColor="111827")
-            cell.font = Font(bold=True, color="FFFFFF")
-        for r, linha in enumerate(linhas_exemplo, start=2):
-            for c, valor in enumerate(linha, start=1):
-                ws.cell(row=r, column=c, value=valor)
-        for c, _ in enumerate(colunas, start=1):
-            ws.column_dimensions[openpyxl.utils.get_column_letter(c)].width = 18
+    ws_bc = _preencher_bc(wb)
+    ws = wb.create_sheet(ABA_FORCADOR, 0)
+    _cabecalho_forcador(ws)
+    _colunas_dados_forcador(ws)
+    _validacoes_forcador(ws)
+    ws_nom = wb.create_sheet(ABA_NOMENCLATURA, 1)
+    for ci, titulo in enumerate(["Nome Card", "Modo", "Fonte Automática",
+                                  "Seleção (Busca do Sistema)", "Código Nomenclatura",
+                                  'Substitui "*"'], 1):
+        _cel_hdr(ws_nom, 1, ci, titulo)
+        ws_nom.column_dimensions[get_column_letter(ci)].width = 25
+    dv_card = DataValidation(type="list",
+                             formula1="'{}'!$D$2:$D${}".format(ABA_BC, 1 + len(BC_NOME_CARD)),
+                             allow_blank=True)
+    dv_card.sqref = "A2:A101"
+    ws_nom.add_data_validation(dv_card)
+    dv_modo = DataValidation(type="list",
+                             formula1="'{}'!$E$2:$E${}".format(ABA_BC, 1 + len(BC_MODO)),
+                             allow_blank=True)
+    dv_modo.sqref = "B2:B101"
+    ws_nom.add_data_validation(dv_modo)
+    dv_fonte = DataValidation(type="list",
+                              formula1='IF(B2="Automático",Automático,Outro)',
+                              allow_blank=True)
+    dv_fonte.sqref = "C2:C101"
+    ws_nom.add_data_validation(dv_fonte)
+    ws_bc.sheet_state = "hidden"
+    ws_fat = wb.create_sheet(ABA_FATOR_CORRECAO, 2)
+    _cel_hdr(ws_fat, 1, 1, "Gás Refrigerante")
+    _cel_hdr(ws_fat, 1, 2, "Fator Correção Catálogo")
+    ws_fat.column_dimensions["A"].width = 20
+    ws_fat.column_dimensions["B"].width = 22
+    for ri, gas in enumerate(GASES_PADRAO, 2):
+        ws_fat.cell(row=ri, column=1, value=gas)
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -145,7 +276,7 @@ def _modelo_completo_identico(existente: m.ModeloForcador, novo: dict) -> bool:
         fis_velho = existente.fisicos
         if not fis_velho:
             return False
-        for campo in ["linha_liquido", "linha_succao", "equalizador", "dreno", "peso_liquido_kg", "carga_refrigerante_kg"]:
+        for campo in ["linha_liquido", "linha_succao", "linha_gas_quente", "equalizador", "dreno", "peso_liquido_kg", "carga_refrigerante_kg"]:
             valor_novo = fis_novo.get(campo)
             if valor_novo is not None and not _valores_iguais(getattr(fis_velho, campo), valor_novo):
                 return False
@@ -161,74 +292,185 @@ def _modelo_completo_identico(existente: m.ModeloForcador, novo: dict) -> bool:
     return True
 
 
-def ler_grupos(conteudo: bytes) -> tuple:
-    """Lê o .xlsx e devolve (grupos, fatores_gas_por_linha, campos_por_linha) sem tocar no banco.
-    grupos: {(fabricante, linha, versao): [item, ...]}
-    campos_por_linha: {(fabricante, linha): [Campo, ...]} — estrutura do código comercial (ver
-      campo_catalogo.py), importação automática, sem cadastro manual depois (cada fabricante tem
-      sua própria estrutura)."""
-    wb = openpyxl.load_workbook(io.BytesIO(conteudo), data_only=True)
-    modelos_raw = _ler_aba(wb, ABA_MODELOS, COLUNAS_MODELOS)
-    capacidades_raw = _ler_aba(wb, ABA_CAPACIDADES, COLUNAS_CAPACIDADES)
-    eletrica_raw = _ler_aba(wb, ABA_ELETRICA, COLUNAS_ELETRICA)
-    fisicos_raw = _ler_aba(wb, ABA_FISICOS, COLUNAS_FISICOS)
-    dimensionais_raw = _ler_aba(wb, ABA_DIMENSIONAIS, COLUNAS_DIMENSIONAIS)
-    fatores_gas_raw = _ler_aba(wb, ABA_FATORES_GAS, COLUNAS_FATORES_GAS)
-    campos_raw = _ler_aba(wb, ABA_CAMPOS, COLUNAS_CAMPOS_FORCADOR)
+def _ler_cabecalho_forcador(ws):
+    """Lê os campos de cabeçalho (linhas 1-10) da aba Forçador."""
+    def val(row, col):
+        v = ws.cell(row=row, column=col).value
+        return str(v).strip() if v is not None else None
+    return {
+        "versao_catalogo": val(1, 2),
+        "fabricante": val(2, 2),
+        "linha": val(3, 2),
+        "fpi": ws.cell(row=4, column=2).value,
+        "pdl_referencia_m": ws.cell(row=5, column=2).value,
+        "dt_referencia_c": ws.cell(row=6, column=2).value,
+        "tipo_motor_ventilador": val(7, 2),
+        "tipo_perfil": val(8, 2),
+        "operacao_sugerida": val(9, 2),
+        "tipo_degelo_linha": val(10, 2),
+        "descricao_comercial": val(2, 9),
+    }
 
-    if not modelos_raw:
-        return {}, {}, {}
 
-    por_modelo_cap, por_modelo_elet, por_modelo_fis, por_modelo_dim = {}, {}, {}, {}
-    for c in capacidades_raw:
-        por_modelo_cap.setdefault(c["Modelo"], []).append(
-            {"temp_evaporacao_c": c["Temp_Evaporacao_C"], "capacidade_kcal_h": c["Capacidade_kcal_h"]})
-    for e in eletrica_raw:
-        por_modelo_elet.setdefault(e["Modelo"], []).append(
-            {"tensao": e["Tensao"], "degelo_w": e["Degelo_W"], "degelo_a": e["Degelo_A"],
-             "motores_w": e["Motores_W"], "motores_a": e["Motores_A"]})
-    for f in fisicos_raw:
-        por_modelo_fis[f["Modelo"]] = {"linha_liquido": f["Linha_Liquido"], "linha_succao": f["Linha_Succao"],
-                                        "equalizador": f["Equalizador"], "dreno": f["Dreno"],
-                                        "peso_liquido_kg": f["Peso_Liquido_kg"],
-                                        "carga_refrigerante_kg": f["Carga_Refrigerante_kg"]}
-    for d in dimensionais_raw:
-        por_modelo_dim[d["Modelo"]] = {"comprimento_mm": d["Comprimento_mm"], "largura_mm": d["Largura_mm"],
-                                        "altura_mm": d["Altura_mm"], "num_fixacoes": d["Num_Fixacoes"]}
-
-    grupos = {}
-    for mr in modelos_raw:
-        chave = (mr["Fabricante"], mr["Linha"], str(mr["Versao_Catalogo"]) if mr["Versao_Catalogo"] else None)
-        nome_modelo = mr["Modelo"]
-        item = {
-            "modelo": nome_modelo, "fpi": mr["FPI"], "num_ventiladores": mr["Num_Ventiladores"],
-            "diametro_ventilador_mm": mr["Diametro_Ventilador_mm"], "tipo_degelo": mr["Tipo_Degelo"],
-            "carga_gas_kg": mr["Carga_Gas_kg"], "pot_resistencia_degelo_w": mr["Pot_Resistencia_Degelo_W"],
-            "vazao_ar_m3h": mr["Vazao_Ar_m3h"], "dt_referencia_c": mr["DT_Referencia_C"],
-            "pdl_referencia_m": mr["PDL_Referencia_m"], "flecha_ar_m": mr["Flecha_Ar_m"],
-            "coletores_por_forcador": mr["Coletores_Por_Forcador"],
-            "descricao_comercial": mr.get("Descricao_Comercial"),
-            "capacidades": por_modelo_cap.get(nome_modelo, []),
-            "eletricas": por_modelo_elet.get(nome_modelo, []),
-            "fisicos": por_modelo_fis.get(nome_modelo),
-            "dimensionais": por_modelo_dim.get(nome_modelo),
+def _ler_dados_forcador(ws, cabecalho):
+    """Lê as linhas de dados (a partir da linha 15) da aba Forçador."""
+    modelos = []
+    for row in ws.iter_rows(min_row=LINHA_DADOS_INICIO, values_only=False):
+        vals = [c.value for c in row]
+        if not vals or vals[0] is None:
+            continue
+        nome_modelo = str(vals[0]).strip() if vals[0] else None
+        if not nome_modelo:
+            continue
+        def v(col_idx):
+            return vals[col_idx - 1] if col_idx - 1 < len(vals) else None
+        caps = []
+        for ti, temp in enumerate(TEMPS_PADRAO):
+            cap_val = v(2 + ti)
+            if cap_val is not None:
+                caps.append({"temp_evaporacao_c": temp, "capacidade_kcal_h": cap_val})
+        eletricas = []
+        col_e = 18
+        for tensao in TENSOES_PADRAO:
+            dw, da, mw, ma = v(col_e), v(col_e + 1), v(col_e + 2), v(col_e + 3)
+            if any(x is not None for x in [dw, da, mw, ma]):
+                eletricas.append({"tensao": tensao, "degelo_w": dw, "degelo_a": da,
+                                  "motores_w": mw, "motores_a": ma})
+            col_e += 4
+        fisicos = {
+            "linha_liquido": v(34), "linha_succao": v(35), "linha_gas_quente": v(36),
+            "equalizador": v(37), "dreno": v(38), "peso_liquido_kg": v(39),
+            "carga_refrigerante_kg": None,
         }
-        grupos.setdefault(chave, []).append(item)
+        dimensionais = {
+            "comprimento_mm": v(31), "largura_mm": v(32), "altura_mm": v(33),
+            "num_fixacoes": v(30),
+        }
+        item = {
+            "modelo": nome_modelo,
+            "fpi": cabecalho["fpi"],
+            "num_ventiladores": v(15),
+            "diametro_ventilador_mm": v(16),
+            "tipo_degelo": None,
+            "carga_gas_kg": v(41),
+            "pot_resistencia_degelo_w": None,
+            "vazao_ar_m3h": v(17),
+            "dt_referencia_c": cabecalho["dt_referencia_c"],
+            "pdl_referencia_m": cabecalho["pdl_referencia_m"],
+            "flecha_ar_m": v(42),
+            "coletores_por_forcador": v(40),
+            "descricao_comercial": cabecalho["descricao_comercial"],
+            "tipo_motor_ventilador": cabecalho["tipo_motor_ventilador"],
+            "tipo_perfil": cabecalho["tipo_perfil"],
+            "operacao_sugerida": cabecalho["operacao_sugerida"],
+            "tipo_degelo_linha": cabecalho["tipo_degelo_linha"],
+            "capacidades": caps,
+            "eletricas": eletricas,
+            "fisicos": fisicos if any(fisicos.values()) else None,
+            "dimensionais": dimensionais if any(dimensionais.values()) else None,
+        }
+        modelos.append(item)
+    return modelos
 
+
+def _ler_nomenclatura(wb):
+    """Lê a aba Nomenclatura e converte para o formato interno de Campos."""
+    if ABA_NOMENCLATURA not in wb.sheetnames:
+        return []
+    ws = wb[ABA_NOMENCLATURA]
+    linhas_raw = []
+    for row in ws.iter_rows(min_row=2, values_only=True):
+        if not row or all(v is None for v in row):
+            continue
+        nome_card = row[0] if len(row) > 0 else None
+        if not nome_card:
+            continue
+        modo_plan = str(row[1]).strip() if len(row) > 1 and row[1] else None
+        fonte_auto = str(row[2]).strip() if len(row) > 2 and row[2] else None
+        selecao = str(row[3]).strip() if len(row) > 3 and row[3] else None
+        codigo = str(row[4]).strip() if len(row) > 4 and row[4] else None
+        subst_coringa_raw = str(row[5]).strip() if len(row) > 5 and row[5] else None
+        subst_coringa = subst_coringa_raw == "*"
+        modo_map = {"Automático": "automatico", "Fixo": "fixo", "Manual": "manual",
+                    "Ignorar Campo": "ignorar", "Modelo Pesquisa": "modelo_pesquisa"}
+        modo_interno = modo_map.get(modo_plan, "manual") if modo_plan else "manual"
+        campo_busca = None
+        if modo_interno == "automatico" and fonte_auto:
+            fonte_map = {"Tipo Degelo": "tipo_degelo", "Tensão Comando": "tensao_comando",
+                         "Tensão Equipamento": "tensao_equipamento",
+                         "Gás Refrigerante": "gas_refrigerante",
+                         "Qtd. Ventiladores (catálogo)": "qtd_ventiladores",
+                         "Diâmetro Ventilador (catálogo)": "diametro_ventilador",
+                         "FPI / Aletas por Polegada (catálogo)": "fpi"}
+            campo_busca = fonte_map.get(fonte_auto)
+        codigo_fixo = None
+        if modo_interno == "fixo" and codigo:
+            codigo_fixo = codigo
+        linhas_raw.append({
+            "Nome_Campo": str(nome_card).strip(),
+            "Modo": modo_interno,
+            "Campo_Busca_Sistema": campo_busca,
+            "Substitui_Coringa": subst_coringa,
+            "Codigo_Fixo": codigo_fixo,
+            "Valor": selecao,
+            "Codigo": codigo,
+        })
+    if not linhas_raw:
+        return []
+    por_campo = {}
+    ordem_campos = []
+    for lr in linhas_raw:
+        nome = lr["Nome_Campo"]
+        if nome not in por_campo:
+            ordem_campos.append(nome)
+            por_campo[nome] = {
+                "nome_campo": nome,
+                "modo": lr["Modo"],
+                "campo_busca_sistema": lr["Campo_Busca_Sistema"],
+                "codigo_fixo": lr["Codigo_Fixo"],
+                "substitui_coringa_modelo": bool(lr.get("Substitui_Coringa")),
+                "opcoes": [],
+            }
+        valor = lr.get("Valor")
+        if valor is not None and str(valor).strip() != "":
+            por_campo[nome]["opcoes"].append({
+                "valor": str(valor).strip(),
+                "codigo": str(lr.get("Codigo") or "").strip()})
+    return [por_campo[n] for n in ordem_campos]
+
+
+def ler_grupos(conteudo: bytes) -> tuple:
+    """Lê o .xlsx no formato de 4 abas e devolve (grupos, fatores_gas_por_linha, campos_por_linha).
+    grupos: {(fabricante, linha, versao): [item, ...]}
+    campos_por_linha: {(fabricante, linha): [Campo, ...]}"""
+    wb = openpyxl.load_workbook(io.BytesIO(conteudo), data_only=True)
+    if ABA_FORCADOR not in wb.sheetnames:
+        return {}, {}, {}
+    ws = wb[ABA_FORCADOR]
+    cabecalho = _ler_cabecalho_forcador(ws)
+    if not cabecalho["fabricante"] or not cabecalho["linha"]:
+        return {}, {}, {}
+    modelos = _ler_dados_forcador(ws, cabecalho)
+    if not modelos:
+        return {}, {}, {}
+    chave = (cabecalho["fabricante"], cabecalho["linha"],
+             str(cabecalho["versao_catalogo"]) if cabecalho["versao_catalogo"] else None)
+    grupos = {chave: modelos}
     fatores_gas_por_linha = {}
-    for gr in fatores_gas_raw:
-        if not gr["Fabricante"] or not gr["Linha"] or not gr["Gas"]:
-            continue
-        chave_gas = (gr["Fabricante"], gr["Linha"])
-        fatores_gas_por_linha.setdefault(chave_gas, []).append({"gas": gr["Gas"], "fator": gr["Fator"]})
-
-    campos_raw_por_linha = {}
-    for cr in campos_raw:
-        if not cr.get("Fabricante") or not cr.get("Linha") or not cr.get("Nome_Campo"):
-            continue
-        campos_raw_por_linha.setdefault((cr["Fabricante"], cr["Linha"]), []).append(cr)
-    campos_por_linha = {chave: cc.campos_de_linhas_planilha(linhas) for chave, linhas in campos_raw_por_linha.items()}
-
+    if ABA_FATOR_CORRECAO in wb.sheetnames:
+        ws_fat = wb[ABA_FATOR_CORRECAO]
+        chave_gas = (cabecalho["fabricante"], cabecalho["linha"])
+        for row in ws_fat.iter_rows(min_row=2, values_only=True):
+            if not row or not row[0]:
+                continue
+            gas = str(row[0]).strip()
+            fator = row[1] if len(row) > 1 else None
+            if gas and fator is not None:
+                fatores_gas_por_linha.setdefault(chave_gas, []).append({"gas": gas, "fator": fator})
+    campos_por_linha = {}
+    campos = _ler_nomenclatura(wb)
+    if campos:
+        campos_por_linha[(cabecalho["fabricante"], cabecalho["linha"])] = campos
     return grupos, fatores_gas_por_linha, campos_por_linha
 
 
@@ -237,7 +479,7 @@ def montar_preview(db: Session, conteudo: bytes) -> dict:
     (sem gravar nada no banco). Cada grupo já vem com o status de versionamento calculado."""
     grupos, fatores_gas_por_linha, campos_por_linha = ler_grupos(conteudo)
     if not grupos:
-        return {"erro": f"Aba '{ABA_MODELOS}' não encontrada ou vazia. Use o template para gerar a planilha."}
+        return {"erro": f"Aba '{ABA_FORCADOR}' não encontrada ou vazia. Use o template para gerar a planilha."}
 
     resultado = {"linhas": []}
     for (nome_fabricante, nome_linha, versao_catalogo), modelos in grupos.items():
@@ -378,7 +620,8 @@ def salvar_grupo(db: Session, fabricante: str, linha_nome: str, versao_catalogo:
         if mp.get("fisicos"):
             f = mp["fisicos"]
             db.add(m.DadosFisicosForcador(modelo_id=modelo_obj.id, linha_liquido=f.get("linha_liquido"),
-                                           linha_succao=f.get("linha_succao"), equalizador=f.get("equalizador"),
+                                           linha_succao=f.get("linha_succao"), linha_gas_quente=f.get("linha_gas_quente"),
+                                           equalizador=f.get("equalizador"),
                                            dreno=f.get("dreno"), peso_liquido_kg=f.get("peso_liquido_kg"),
                                            carga_refrigerante_kg=f.get("carga_refrigerante_kg")))
         db.query(m.DadosDimensionaisForcador).filter_by(modelo_id=modelo_obj.id).delete()
@@ -401,6 +644,10 @@ def salvar_grupo(db: Session, fabricante: str, linha_nome: str, versao_catalogo:
     descricao_linha = next((mp.get("descricao_comercial") for mp in modelos if mp.get("descricao_comercial")), None)
     if descricao_linha:
         linha.descricao_comercial = descricao_linha
+    for campo_linha in ["tipo_motor_ventilador", "tipo_perfil", "operacao_sugerida", "tipo_degelo_linha"]:
+        valor = next((mp.get(campo_linha) for mp in modelos if mp.get(campo_linha)), None)
+        if valor is not None:
+            setattr(linha, campo_linha, valor)
     db.commit()
 
     if campos:

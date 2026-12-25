@@ -441,6 +441,10 @@ class LinhaForcador(Base):
     # Id comercial auto-gerado na criação (categoria 6 = Forçador de Ar), formato "6.<fabricante>.
     # <linha>" — ver id_comercial.py. Fixo, não recalcula depois (evita mudar Id de itens antigos).
     id_comercial = Column(String)
+    tipo_motor_ventilador = Column(String)
+    tipo_perfil = Column(String)
+    operacao_sugerida = Column(String)
+    tipo_degelo_linha = Column(String)
 
     fabricante = relationship("Fabricante", back_populates="linhas_forcador")
     modelos = relationship("ModeloForcador", back_populates="linha", cascade="all, delete-orphan")
@@ -510,6 +514,7 @@ class DadosFisicosForcador(Base):
     dreno = Column(String)
     peso_liquido_kg = Column(Float)  # sempre peso líquido (sem embalagem) — peso bruto não é capturado
     carga_refrigerante_kg = Column(Float)
+    linha_gas_quente = Column(String)
 
     modelo = relationship("ModeloForcador", back_populates="fisicos")
 

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Exportação do banco de dados de catálogos (Forçadores e Unidades Condensadoras) em Excel, no
 MESMO formato visual das planilhas-modelo do usuário (cabeçalhos agrupados/mesclados):
-  - Forçadores: 1 aba larga (cabeçalho + capacidade por temp + elétrica por tensão + dimensional).
+  - Forçadores: formato padrão de 4 abas (Forçador, Nomenclatura, Fator Correção, BC).
   - Unidades: 2 abas — "Mecânica" (capacidade Q/P por temp.amb × evaporação) e
     "Elétrica+Físico+Dimensional" (uma linha por modelo, com cabeçalhos agrupados)."""
 import io
@@ -9,27 +9,21 @@ import openpyxl
 from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
 from openpyxl.utils import get_column_letter
 from .. import models as m
+from .. import campo_catalogo as cc
+from ..importacao.excel_import import (
+    ABA_FORCADOR, ABA_NOMENCLATURA, ABA_FATOR_CORRECAO, ABA_BC,
+    TEMPS_PADRAO, TENSOES_PADRAO, TENSAO_ROTULOS, LINHA_DADOS_INICIO,
+    BC_MODO, BC_MODO_AUTO,
+    _HDR_FILL, _HDR_FONT, _HDR_FONT_11, _HDR_ALIGN_C, _HDR_ALIGN_L, _THIN_BORDER,
+    _cel_hdr, _preencher_bc, _cabecalho_forcador, _colunas_dados_forcador, _validacoes_forcador,
+)
 from ._estilo import autosize
 
 _CENTER = Alignment(horizontal="center", vertical="center", wrap_text=True)
 _BOLD = Font(bold=True)
-_HDR_FILL = PatternFill("solid", fgColor="D9E1F2")
-_THIN = Side(style="thin", color="BBBBBB")
-_BORDER = Border(left=_THIN, right=_THIN, top=_THIN, bottom=_THIN)
-
-
-def _style_header(cell):
-    cell.font = _BOLD
-    cell.alignment = _CENTER
-    cell.fill = _HDR_FILL
-    cell.border = _BORDER
 
 
 # ============================ FORÇADORES ============================
-
-TEMPS_FORC = [15, 10, 5, 0, -5, -10, -15, -20, -25, -30, -35, -40, -45]
-TENSOES_FORC = ["220V/1F", "220V/3F", "380V/3F"]
-
 
 def _norm_tensao(t):
     if not t:
@@ -44,21 +38,110 @@ def _norm_tensao(t):
     return None
 
 
+def _preencher_cabecalho_forcador(ws, lin, modelos):
+    """Preenche o cabeçalho do Forçador (linhas 1-10) com dados do banco."""
+    fpi_lin = modelos[0].fpi if modelos else None
+    pdl_lin = modelos[0].pdl_referencia_m if modelos else None
+    dt_lin = modelos[0].dt_referencia_c if modelos else None
+    ws.cell(row=1, column=2, value=lin.versao_catalogo or "")
+    ws.cell(row=2, column=2, value=lin.fabricante.nome if lin.fabricante else "")
+    ws.cell(row=3, column=2, value=lin.nome)
+    ws.cell(row=4, column=2, value=fpi_lin)
+    ws.cell(row=5, column=2, value=pdl_lin)
+    ws.cell(row=6, column=2, value=dt_lin)
+    ws.cell(row=7, column=2, value=getattr(lin, "tipo_motor_ventilador", None))
+    ws.cell(row=8, column=2, value=getattr(lin, "tipo_perfil", None))
+    ws.cell(row=9, column=2, value=getattr(lin, "operacao_sugerida", None))
+    ws.cell(row=10, column=2, value=getattr(lin, "tipo_degelo_linha", None))
+    ws.cell(row=2, column=9, value=lin.descricao_comercial or "")
+
+
+def _preencher_dados_forcador(ws, modelos):
+    """Preenche as linhas de dados (a partir da linha 15) com os modelos do banco."""
+    for ri, md in enumerate(modelos, start=LINHA_DADOS_INICIO):
+        ws.cell(ri, 1, md.modelo)
+        caps = {c.temp_evaporacao_c: c.capacidade_kcal_h for c in md.capacidades}
+        for ti, temp in enumerate(TEMPS_PADRAO):
+            ws.cell(ri, 2 + ti, caps.get(temp))
+        ws.cell(ri, 15, md.num_ventiladores)
+        ws.cell(ri, 16, md.diametro_ventilador_mm)
+        ws.cell(ri, 17, md.vazao_ar_m3h)
+        elet = {_norm_tensao(e.tensao): e for e in md.eletricas}
+        col_e = 18
+        for tensao in TENSOES_PADRAO:
+            e = elet.get(tensao)
+            if e:
+                ws.cell(ri, col_e, e.degelo_w)
+                ws.cell(ri, col_e + 1, e.degelo_a)
+                ws.cell(ri, col_e + 2, e.motores_w)
+                ws.cell(ri, col_e + 3, e.motores_a)
+            col_e += 4
+        dim = md.dimensionais
+        ws.cell(ri, 30, dim.num_fixacoes if dim else None)
+        ws.cell(ri, 31, dim.comprimento_mm if dim else None)
+        ws.cell(ri, 32, dim.largura_mm if dim else None)
+        ws.cell(ri, 33, dim.altura_mm if dim else None)
+        fis = md.fisicos
+        ws.cell(ri, 34, fis.linha_liquido if fis else None)
+        ws.cell(ri, 35, fis.linha_succao if fis else None)
+        ws.cell(ri, 36, getattr(fis, "linha_gas_quente", None) if fis else None)
+        ws.cell(ri, 37, fis.equalizador if fis else None)
+        ws.cell(ri, 38, fis.dreno if fis else None)
+        ws.cell(ri, 39, fis.peso_liquido_kg if fis else None)
+        ws.cell(ri, 40, md.coletores_por_forcador)
+        ws.cell(ri, 41, md.carga_gas_kg)
+        ws.cell(ri, 42, md.flecha_ar_m)
+
+
+def _preencher_nomenclatura(ws, db, lin):
+    """Preenche a aba Nomenclatura com os Campos do catálogo."""
+    campos_orm = cc.listar_campos(db, "Forcador", lin.id)
+    if not campos_orm:
+        return
+    modo_map_inv = {"automatico": "Automático", "fixo": "Fixo", "manual": "Manual",
+                    "ignorar": "Ignorar Campo", "modelo_pesquisa": "Modelo Pesquisa"}
+    fonte_map_inv = {"tipo_degelo": "Tipo Degelo", "tensao_comando": "Tensão Comando",
+                     "tensao_equipamento": "Tensão Equipamento",
+                     "gas_refrigerante": "Gás Refrigerante",
+                     "qtd_ventiladores": "Qtd. Ventiladores (catálogo)",
+                     "diametro_ventilador": "Diâmetro Ventilador (catálogo)",
+                     "fpi": "FPI / Aletas por Polegada (catálogo)"}
+    ri = 2
+    for campo in campos_orm:
+        modo_display = modo_map_inv.get(campo.modo, campo.modo or "Manual")
+        fonte_display = fonte_map_inv.get(campo.campo_busca_sistema, "") if campo.modo == "automatico" else ""
+        opcoes = campo.opcoes or []
+        subst_display = "*" if campo.substitui_coringa_modelo else None
+        if not opcoes:
+            ws.cell(ri, 1, campo.nome_campo)
+            ws.cell(ri, 2, modo_display)
+            ws.cell(ri, 3, fonte_display)
+            if campo.modo == "fixo" and campo.codigo_fixo:
+                ws.cell(ri, 5, campo.codigo_fixo)
+            ws.cell(ri, 6, subst_display)
+            ri += 1
+        else:
+            for opcao in opcoes:
+                ws.cell(ri, 1, campo.nome_campo)
+                ws.cell(ri, 2, modo_display)
+                ws.cell(ri, 3, fonte_display)
+                ws.cell(ri, 4, opcao.valor)
+                ws.cell(ri, 5, opcao.codigo)
+                ws.cell(ri, 6, subst_display)
+                ri += 1
+
+
+def _preencher_fator_correcao(ws, db, lin):
+    """Preenche a aba Fator Correção com os fatores do banco."""
+    fatores = db.query(m.FatorCorrecaoGasForcador).filter_by(linha_id=lin.id).all()
+    for ri, f in enumerate(fatores, start=2):
+        ws.cell(ri, 1, f.gas)
+        ws.cell(ri, 2, f.fator)
+
+
 def exportar_forcadores(db, fabricante=None, linha_nome=None, fpi=None, pdl=None) -> bytes:
-    """Um bloco por linha de forçador: cabeçalho (Fabricante/Linha/Versão/DT/FPI/PDL) + cabeçalho de
-    colunas + modelos daquela linha, com uma linha em branco separando cada bloco."""
-    wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = "Forçadores"
-
-    # colunas: A=MODELO, B..N=CAPACIDADE(13 temps), O=VAZÃO, P..AA=elétrica(3 tensões×2×2),
-    #          AB=Nº Fix, AC=C, AD=L, AE=H, AF=Lin.Líq, AG=Lin.Suc, AH=Dreno, AI=Peso, AJ=Flecha
-    col_cap0 = 2       # B
-    col_vazao = 15     # O
-    col_elet0 = 16     # P
-    col_dim0 = 28      # AB
-    dim_labels = ["Nº Fixações", "C", "L", "H", "Linha de Líquido", "Linha de Sucção", "Dreno", "Peso", "Flecha de ar"]
-
+    """Exporta forçadores no formato padrão de 4 abas (Forçador, Nomenclatura, Fator Correção, BC).
+    Se múltiplas linhas forem encontradas, cria um conjunto de abas por linha."""
     linhas = db.query(m.LinhaForcador).all()
     if fabricante:
         linhas = [l for l in linhas if l.fabricante and l.fabricante.nome == fabricante]
@@ -68,92 +151,39 @@ def exportar_forcadores(db, fabricante=None, linha_nome=None, fpi=None, pdl=None
         linhas = [l for l in linhas if any(md.fpi == fpi for md in l.modelos)]
     if pdl is not None:
         linhas = [l for l in linhas if any(md.pdl_referencia_m == pdl for md in l.modelos)]
+    linhas = [l for l in linhas if l.modelos]
 
-    linha_atual = 1
-    for lin in linhas:
-        modelos = lin.modelos
-        if not modelos:
-            continue
-        fpi_lin = modelos[0].fpi
-        pdl_lin = modelos[0].pdl_referencia_m
-        dt_lin = modelos[0].dt_referencia_c
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    _preencher_bc(wb)
+    multi = len(linhas) > 1
 
-        # ---- cabeçalho do bloco ----
-        r0 = linha_atual
-        ws.cell(r0, 1, "Fabricante"); ws.cell(r0, 2, lin.fabricante.nome if lin.fabricante else "")
-        ws.cell(r0, 5, "Linha"); ws.cell(r0, 6, lin.nome)
-        ws.cell(r0, 9, "Versão Catálogo"); ws.cell(r0, 10, lin.versao_catalogo or "")
-        ws.cell(r0 + 1, 1, "DT de Catálogo (°C)"); ws.cell(r0 + 1, 2, dt_lin)
-        ws.cell(r0 + 1, 5, "Aletas x Polegada (FPI)"); ws.cell(r0 + 1, 6, fpi_lin)
-        ws.cell(r0 + 1, 9, "PDL Máximo (m)"); ws.cell(r0 + 1, 10, pdl_lin)
-        for rr in (r0, r0 + 1):
-            for cc in (1, 5, 9):
-                ws.cell(rr, cc).font = _BOLD
+    for idx, lin in enumerate(linhas):
+        sufixo = f" - {lin.nome}" if multi else ""
+        ws = wb.create_sheet(f"{ABA_FORCADOR}{sufixo}", idx * 3)
+        _cabecalho_forcador(ws)
+        _colunas_dados_forcador(ws)
+        _validacoes_forcador(ws)
+        _preencher_cabecalho_forcador(ws, lin, lin.modelos)
+        _preencher_dados_forcador(ws, lin.modelos)
+        ws_nom = wb.create_sheet(f"{ABA_NOMENCLATURA}{sufixo}", idx * 3 + 1)
+        for ci, titulo in enumerate(["Nome Card", "Modo", "Fonte Automática",
+                                      "Seleção (Busca do Sistema)", "Código Nomenclatura"], 1):
+            _cel_hdr(ws_nom, 1, ci, titulo)
+            ws_nom.column_dimensions[get_column_letter(ci)].width = 25
+        _preencher_nomenclatura(ws_nom, db, lin)
+        ws_fat = wb.create_sheet(f"{ABA_FATOR_CORRECAO}{sufixo}", idx * 3 + 2)
+        _cel_hdr(ws_fat, 1, 1, "Gás Refrigerante")
+        _cel_hdr(ws_fat, 1, 2, "Fator Correção Catálogo")
+        ws_fat.column_dimensions["A"].width = 20
+        ws_fat.column_dimensions["B"].width = 22
+        _preencher_fator_correcao(ws_fat, db, lin)
 
-        # ---- cabeçalho de colunas (linhas r0+3 e r0+4) ----
-        hr1 = r0 + 3
-        hr2 = r0 + 4
-        for i, tens in enumerate(TENSOES_FORC):
-            c0 = col_elet0 + i * 4
-            ws.merge_cells(start_row=hr1, start_column=c0, end_row=hr1, end_column=c0 + 3)
-            ws.cell(hr1, c0, tens); _style_header(ws.cell(hr1, c0))
-            ws.merge_cells(start_row=hr2, start_column=c0, end_row=hr2, end_column=c0 + 1)
-            ws.cell(hr2, c0, "DEGELO"); _style_header(ws.cell(hr2, c0))
-            ws.merge_cells(start_row=hr2, start_column=c0 + 2, end_row=hr2, end_column=c0 + 3)
-            ws.cell(hr2, c0 + 2, "MOTORES"); _style_header(ws.cell(hr2, c0 + 2))
-        ws.merge_cells(start_row=hr1, start_column=col_dim0, end_row=hr2, end_column=col_dim0 + 8)
-        ws.cell(hr1, col_dim0, "DIMENSÕES em mm"); _style_header(ws.cell(hr1, col_dim0))
-        ws.cell(hr2, col_vazao, "VAZÃO DE AR"); _style_header(ws.cell(hr2, col_vazao))
+    if not linhas:
+        ws = wb.create_sheet(ABA_FORCADOR)
+        _cabecalho_forcador(ws)
+        _colunas_dados_forcador(ws)
 
-        hr3 = r0 + 5   # linha com (Watts)/(A), título CAPACIDADE, MODELO/m³/h/dimensões (parte de cima)
-        hr4 = r0 + 6   # linha com os valores de temperatura (parte de baixo de MODELO/m³/h/dimensões)
-        ws.merge_cells(start_row=hr3, start_column=1, end_row=hr4, end_column=1)
-        ws.cell(hr3, 1, "MODELO"); _style_header(ws.cell(hr3, 1))
-        ws.merge_cells(start_row=hr3, start_column=col_cap0, end_row=hr3, end_column=col_cap0 + 12)
-        ws.cell(hr3, col_cap0, "CAPACIDADE"); _style_header(ws.cell(hr3, col_cap0))
-        ws.merge_cells(start_row=hr3, start_column=col_vazao, end_row=hr4, end_column=col_vazao)
-        ws.cell(hr3, col_vazao, "m³/h"); _style_header(ws.cell(hr3, col_vazao))
-        for i in range(len(TENSOES_FORC)):
-            c0 = col_elet0 + i * 4
-            for k, lbl in enumerate(["(Watts)", "(A)", "(Watts)", "(A)"]):
-                ws.cell(hr3, c0 + k, lbl); _style_header(ws.cell(hr3, c0 + k))
-        for k, lbl in enumerate(dim_labels):
-            ws.merge_cells(start_row=hr3, start_column=col_dim0 + k, end_row=hr4, end_column=col_dim0 + k)
-            ws.cell(hr3, col_dim0 + k, lbl); _style_header(ws.cell(hr3, col_dim0 + k))
-        for k, t in enumerate(TEMPS_FORC):
-            ws.cell(hr4, col_cap0 + k, t); _style_header(ws.cell(hr4, col_cap0 + k))
-
-        # ---- dados ----
-        r = hr4 + 1
-        for md in modelos:
-            ws.cell(r, 1, md.modelo)
-            caps = {c.temp_evaporacao_c: c.capacidade_kcal_h for c in md.capacidades}
-            for k, t in enumerate(TEMPS_FORC):
-                ws.cell(r, col_cap0 + k, caps.get(t))
-            ws.cell(r, col_vazao, md.vazao_ar_m3h)
-            elet = {_norm_tensao(e.tensao): e for e in md.eletricas}
-            for i, tens in enumerate(TENSOES_FORC):
-                e = elet.get(tens)
-                c0 = col_elet0 + i * 4
-                if e:
-                    ws.cell(r, c0, e.degelo_w); ws.cell(r, c0 + 1, e.degelo_a)
-                    ws.cell(r, c0 + 2, e.motores_w); ws.cell(r, c0 + 3, e.motores_a)
-            fis = md.fisicos
-            dim = md.dimensionais
-            ws.cell(r, col_dim0, dim.num_fixacoes if dim else None)
-            ws.cell(r, col_dim0 + 1, dim.comprimento_mm if dim else None)
-            ws.cell(r, col_dim0 + 2, dim.largura_mm if dim else None)
-            ws.cell(r, col_dim0 + 3, dim.altura_mm if dim else None)
-            ws.cell(r, col_dim0 + 4, fis.linha_liquido if fis else None)
-            ws.cell(r, col_dim0 + 5, fis.linha_succao if fis else None)
-            ws.cell(r, col_dim0 + 6, fis.dreno if fis else None)
-            ws.cell(r, col_dim0 + 7, fis.peso_liquido_kg if fis else None)
-            ws.cell(r, col_dim0 + 8, md.flecha_ar_m)
-            r += 1
-
-        linha_atual = r + 1  # linha em branco de separação antes do próximo bloco
-
-    autosize(ws, ws.max_column, minimo=8, maximo=30)
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

@@ -8,7 +8,7 @@ CAMPOS_ESCALARES_MODELO = [
     "pot_resistencia_degelo_w", "vazao_ar_m3h", "dt_referencia_c", "pdl_referencia_m",
     "flecha_ar_m", "altura_max_instalacao_m", "coletores_por_forcador", "descricao_comercial",
 ]
-CAMPOS_FISICOS = ["linha_liquido", "linha_succao", "equalizador", "dreno", "peso_liquido_kg", "carga_refrigerante_kg"]
+CAMPOS_FISICOS = ["linha_liquido", "linha_succao", "linha_gas_quente", "equalizador", "dreno", "peso_liquido_kg", "carga_refrigerante_kg"]
 CAMPOS_DIMENSIONAIS = ["comprimento_mm", "largura_mm", "altura_mm", "num_fixacoes"]
 
 
