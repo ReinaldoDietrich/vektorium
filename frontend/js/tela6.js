@@ -230,6 +230,10 @@ async function t6_abrirLinha(id, linhasCache) {
   document.getElementById('f6_linhaIdComercial').value = linha.id_comercial || '—';
   document.getElementById('f6_linhaDescricao').value = linha.descricao_comercial || '';
   document.getElementById('f6_linhaObsoleto').checked = linha.ativo_comercial === false;
+  document.getElementById('f6_linhaTipoMotor').value = linha.tipo_motor_ventilador || '';
+  document.getElementById('f6_linhaTipoPerfil').value = linha.tipo_perfil || '';
+  document.getElementById('f6_linhaOperacao').value = linha.operacao_sugerida || '';
+  document.getElementById('f6_linhaTipoDegelo').value = linha.tipo_degelo_linha || '';
   t6_renderFotoPreview(linha.imagem_path);
   // Guarda o id no momento da abertura: se o usuário trocar de linha antes das respostas
   // chegarem, as respostas desta chamada (agora desatualizada) são descartadas em vez de
@@ -294,6 +298,10 @@ async function t6_salvarLinha() {
           nome: document.getElementById('f6_linhaNome').value,
           descricao_comercial: document.getElementById('f6_linhaDescricao').value || null,
           ativo_comercial: !document.getElementById('f6_linhaObsoleto').checked,
+          tipo_motor_ventilador: document.getElementById('f6_linhaTipoMotor').value || null,
+          tipo_perfil: document.getElementById('f6_linhaTipoPerfil').value || null,
+          operacao_sugerida: document.getElementById('f6_linhaOperacao').value || null,
+          tipo_degelo_linha: document.getElementById('f6_linhaTipoDegelo').value || null,
         }) },
       { nome: 'Matriz de Modelos', fn: () => api.put(`/api/forcadores/linhas/${t6_linhaAtualId}/matriz`, matrizEditada) },
       { nome: 'Fatores de Gás', fn: () => api.put(`/api/forcadores/linhas/${t6_linhaAtualId}/fatores-gas`, { fatores }) },

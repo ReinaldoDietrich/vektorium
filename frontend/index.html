@@ -799,7 +799,7 @@
     <div class="body-pad">
 
       <div class="sec-title">Importar Planilha (.xlsx)</div>
-      <p class="small">Estrutura fixa (5 abas: Modelos, Capacidades, Eletrica, Fisicos, Dimensionais) — leitura direta de célula, sem nenhuma adivinhação de texto/imagem. Depois de subir o arquivo, os dados aparecem numa tabela para você conferir e corrigir antes de confirmar. Reimportar uma linha com dados idênticos não duplica nada, só anota; dados diferentes criam uma nova versão, mantendo a anterior intacta.</p>
+      <p class="small">Estrutura fixa (4 abas: Forçador, Nomenclatura, Fator Correção, BC) — leitura direta de célula, sem nenhuma adivinhação de texto/imagem. Depois de subir o arquivo, os dados aparecem numa tabela para você conferir e corrigir antes de confirmar. Reimportar uma linha com dados idênticos não duplica nada, só anota; dados diferentes criam uma nova versão, mantendo a anterior intacta.</p>
       <div class="grid g3">
         <div><a class="btn-wide" id="f6_btnBaixarTemplate" style="display:inline-block;text-decoration:none;text-align:center;">Baixar Planilha Modelo</a></div>
         <div style="grid-column:span 2;"><input type="file" id="f6_arquivoExcel" accept=".xlsx"></div>
@@ -847,6 +847,16 @@
             <input type="text" id="f6_linhaIdComercial" disabled></div>
           <div><label class="checkrow"><input type="checkbox" id="f6_linhaObsoleto"> Obsoleto
             <span class="sub" style="margin-left:6px;">— some da seleção nas Telas 2/3, continua salvo no banco</span></label></div>
+        </div>
+        <div class="grid g4" style="margin-bottom:10px;">
+          <div><label class="lbl">Tipo Motor Ventilador</label>
+            <select id="f6_linhaTipoMotor" style="width:100%;"><option value="">—</option><option value="AC">AC</option><option value="EC">EC</option></select></div>
+          <div><label class="lbl">Tipo Perfil</label>
+            <select id="f6_linhaTipoPerfil" style="width:100%;"><option value="">—</option><option value="Baixo Perfil">Baixo Perfil</option><option value="Médio Perfil">Médio Perfil</option><option value="Alto Perfil">Alto Perfil</option><option value="Túnel">Túnel</option><option value="Duplo Fluxo">Duplo Fluxo</option></select></div>
+          <div><label class="lbl">Operação Sugerida</label>
+            <select id="f6_linhaOperacao" style="width:100%;"><option value="">—</option><option value="Salas de Preparo">Salas de Preparo</option><option value="Resfriados">Resfriados</option><option value="Congelados">Congelados</option><option value="Congelamento Rápido">Congelamento Rápido</option><option value="Resfriados + Congelados">Resfriados + Congelados</option><option value="Todos (Exceção Túnel)">Todos (Exceção Túnel)</option></select></div>
+          <div><label class="lbl">Tipo Degelo (Linha)</label>
+            <select id="f6_linhaTipoDegelo" style="width:100%;"><option value="">—</option><option value="Ar Forçado">Ar Forçado</option><option value="Elétrico">Elétrico</option><option value="Gás Quente">Gás Quente</option><option value="Ar Forçado + Elétrico">Ar Forçado + Elétrico</option><option value="Todos">Todos</option></select></div>
         </div>
         <div class="grid g2" style="margin-bottom:10px;">
           <div><label class="lbl">Descrição Comercial <span class="sub">— vale pro catálogo inteiro</span></label>

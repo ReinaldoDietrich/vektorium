@@ -27,6 +27,16 @@ _token_usuario: ContextVar[str | None] = ContextVar("_token_usuario", default=No
 def definir_token_usuario(token: str | None):
     _token_usuario.set(token)
 from . import id_comercial as idc
+from .campo_catalogo import _normalizar_tensao, _tensao_compativel
+
+
+def _tensao_incompativel(modelo_obj, tensao_comando_str):
+    if not tensao_comando_str or not modelo_obj or not modelo_obj.eletricas:
+        return False
+    alvo = _normalizar_tensao(tensao_comando_str)
+    if alvo[0] is None:
+        return False
+    return not any(_tensao_compativel(alvo, _normalizar_tensao(e.tensao)) for e in modelo_obj.eletricas)
 
 
 def _extrair_potencia_w(texto):
@@ -405,15 +415,18 @@ def calcular_camara_completo_de_dados(db: Session, dados: dict) -> dict:
                 "tensao_comando": dados["projeto_tensao_comando"],
                 "tensao_equipamentos": dados["projeto_tensao_equipamentos"],
                 "gas": dados["sistema_gas_refrigerante"],
+                "tipo_degelo_linha": linha.tipo_degelo_linha,
                 "observacao_valv_reg_pressao": obs_valv_reg}
         escolhido = fc.selecionar_modelo_autoconsistente(
             modelos_calc, temp_evap, dt_camara, qtd, carga_base_24h,
             dados["fator_seguranca"], dados["tempo_func_compressores"],
             row["folga_desejada"], fatores_correcao=fatores)
         if escolhido:
+            escolhido_obj = next((md for md in linha.modelos if md.modelo == escolhido["modelo"]), None)
             trocas = fc.trocas_de_ar(escolhido["vazao_ar_m3h"], qtd, volume)
             item.update({
                 "modelo_resultante": escolhido["modelo"],
+                "tensao_incompativel": _tensao_incompativel(escolhido_obj, dados["projeto_tensao_comando"]),
                 "modelo_comercial": _modelo_comercial_forcador(db, row["linha_id"], escolhido["modelo"],
                     row["tipo_degelo"], dados["projeto_tensao_comando"], item["nomenclatura_selecionada"],
                     dados_modelo={"fpi": escolhido.get("fpi"), "num_ventiladores": escolhido.get("num_ventiladores"),
@@ -748,15 +761,18 @@ def calcular_camara_completo(db: Session, camara: m.CamaraCompleto) -> dict:
                 "tensao_comando": projeto.tensao_comando if projeto else None,
                 "tensao_equipamentos": projeto.tensao_equipamentos if projeto else None,
                 "gas": _gas_str,
+                "tipo_degelo_linha": row.linha.tipo_degelo_linha,
                 "observacao_valv_reg_pressao": obs_valv_reg}
         escolhido = fc.selecionar_modelo_autoconsistente(
             modelos_calc, temp_evap, dt_camara, qtd, carga_base_24h,
             camara.fator_seguranca, camara.tempo_func_compressores,
             row.folga_desejada, fatores_correcao=fatores)
         if escolhido:
+            escolhido_obj = next((md for md in row.linha.modelos if md.modelo == escolhido["modelo"]), None)
             trocas = fc.trocas_de_ar(escolhido["vazao_ar_m3h"], qtd, volume)
             item.update({
                 "modelo_resultante": escolhido["modelo"],
+                "tensao_incompativel": _tensao_incompativel(escolhido_obj, projeto.tensao_comando if projeto else None),
                 "modelo_comercial": _modelo_comercial_forcador(db, row.linha_id, escolhido["modelo"],
                     row.tipo_degelo, projeto.tensao_comando if projeto else None, item["nomenclatura_selecionada"],
                     dados_modelo={"fpi": escolhido.get("fpi"), "num_ventiladores": escolhido.get("num_ventiladores"),
@@ -984,13 +1000,16 @@ def calcular_camara_simples_de_dados(db: Session, dados: dict) -> dict:
                 "fator_gas_aplicado": fator_gas_obj.fator if fator_gas_obj else None,
                 "fator_gas_pendente": bool(dados["sistema_gas_refrigerante"] and not (fator_gas_obj and fator_gas_obj.fator is not None)),
                 "tensao_comando": dados["projeto_tensao_comando"],
+                "tipo_degelo_linha": linha.tipo_degelo_linha,
                 "observacao_valv_reg_pressao": obs_valv_reg}
         if escolhido:
+            escolhido_obj = next((md for md in linha.modelos if md.modelo == escolhido["modelo"]), None)
             capacidade_instalada_total = escolhido["capacidade_corrigida"] * qtd
             folga_real = folga_percentual(capacidade_instalada_total, cap_req_unitaria)
             trocas = fc.trocas_de_ar(escolhido["vazao_ar_m3h"], qtd, dados["area"] * dados["pedireito"] if dados["area"] and dados["pedireito"] else None)
             item.update({
                 "modelo_resultante": escolhido["modelo"],
+                "tensao_incompativel": _tensao_incompativel(escolhido_obj, dados["projeto_tensao_comando"]),
                 "modelo_comercial": _modelo_comercial_forcador(db, row["linha_id"], escolhido["modelo"],
                     row["tipo_degelo"], dados["projeto_tensao_comando"], item["nomenclatura_selecionada"],
                     dados_modelo={"fpi": escolhido.get("fpi"), "num_ventiladores": escolhido.get("num_ventiladores"),
@@ -1136,13 +1155,16 @@ def calcular_camara_simples(db: Session, camara: m.CamaraSimples) -> dict:
                 "fator_gas_aplicado": fator_gas_obj.fator if fator_gas_obj else None,
                 "fator_gas_pendente": bool(_gas_str and not (fator_gas_obj and fator_gas_obj.fator is not None)),
                 "tensao_comando": projeto.tensao_comando if projeto else None,
+                "tipo_degelo_linha": row.linha.tipo_degelo_linha,
                 "observacao_valv_reg_pressao": obs_valv_reg}
         if escolhido:
+            escolhido_obj = next((md for md in row.linha.modelos if md.modelo == escolhido["modelo"]), None)
             capacidade_instalada_total = escolhido["capacidade_corrigida"] * qtd
             folga_real = folga_percentual(capacidade_instalada_total, cap_req_unitaria)
             trocas = fc.trocas_de_ar(escolhido["vazao_ar_m3h"], qtd, camara.area * camara.pedireito if camara.area and camara.pedireito else None)
             item.update({
                 "modelo_resultante": escolhido["modelo"],
+                "tensao_incompativel": _tensao_incompativel(escolhido_obj, projeto.tensao_comando if projeto else None),
                 "modelo_comercial": _modelo_comercial_forcador(db, row.linha_id, escolhido["modelo"],
                     row.tipo_degelo, projeto.tensao_comando if projeto else None, item["nomenclatura_selecionada"],
                     dados_modelo={"fpi": escolhido.get("fpi"), "num_ventiladores": escolhido.get("num_ventiladores"),

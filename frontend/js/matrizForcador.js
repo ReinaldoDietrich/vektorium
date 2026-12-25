@@ -25,7 +25,7 @@ function mf_renderMatriz(container, matriz, opts) {
     `<th colspan="${Math.max(temps.length, 1)}" style="text-align:center;">Capacidade (kcal/h) por Temp. Evap. (°C)</th>` +
     '<th rowspan="2">Vent.</th><th rowspan="2">Diâm.<br>(mm)</th><th rowspan="2">Vazão<br>(m³/h)</th><th rowspan="2">Flecha<br>(m)</th>' +
     tensoes.map((t, ti) => `<th colspan="4" style="text-align:center;"><input class="mf-header-tensao" data-tensao-idx="${ti}" value="${t}" style="width:110px;text-align:center;font-weight:bold;"></th>`).join('') +
-    '<th rowspan="2">Linha<br>Líquido</th><th rowspan="2">Linha<br>Sucção</th><th rowspan="2">Equaliz.</th><th rowspan="2">Dreno</th>' +
+    '<th rowspan="2">Linha<br>Líquido</th><th rowspan="2">Linha<br>Sucção</th><th rowspan="2">Gás<br>Quente</th><th rowspan="2">Equaliz.</th><th rowspan="2">Dreno</th>' +
     '<th rowspan="2">Peso Líq.<br>(kg)</th><th rowspan="2">Carga Gás<br>(kg)</th>' +
     '<th rowspan="2">Compr.<br>(mm)</th><th rowspan="2">Larg.<br>(mm)</th><th rowspan="2">Alt.<br>(mm)</th><th rowspan="2">Nº<br>Fixações</th>' +
     (opts.readOnly ? '' : '<th rowspan="2"></th>') + '</tr>';
@@ -47,7 +47,7 @@ function mf_renderMatriz(container, matriz, opts) {
     tds += tensoes.map(t => eletLabels.map(([, campo]) =>
       `<td><input class="mf-cell mf-elet" data-r="${ri}" data-tensao="${t}" data-campo="${campo}" type="number" step="any" value="${md.eletricas && md.eletricas[t] && md.eletricas[t][campo] != null ? md.eletricas[t][campo] : ''}" style="width:60px;"></td>`
     ).join('')).join('');
-    ['linha_liquido', 'linha_succao', 'equalizador', 'dreno'].forEach(f => {
+    ['linha_liquido', 'linha_succao', 'linha_gas_quente', 'equalizador', 'dreno'].forEach(f => {
       tds += `<td><input class="mf-cell" data-r="${ri}" data-f="${f}" value="${md[f] != null ? md[f] : ''}" style="width:64px;"></td>`;
     });
     ['peso_liquido_kg', 'carga_gas_kg', 'comprimento_mm', 'largura_mm', 'altura_mm', 'num_fixacoes'].forEach(f => {
@@ -118,7 +118,7 @@ function mf_coletarMatriz(container, matrizBase) {
       modelo: get('modelo'), num_ventiladores: num('num_ventiladores'),
       diametro_ventilador_mm: num('diametro_ventilador_mm'), vazao_ar_m3h: num('vazao_ar_m3h'),
       flecha_ar_m: num('flecha_ar_m'), linha_liquido: get('linha_liquido') || null,
-      linha_succao: get('linha_succao') || null, equalizador: get('equalizador') || null,
+      linha_succao: get('linha_succao') || null, linha_gas_quente: get('linha_gas_quente') || null, equalizador: get('equalizador') || null,
       dreno: get('dreno') || null, peso_liquido_kg: num('peso_liquido_kg'),
       carga_gas_kg: num('carga_gas_kg'), comprimento_mm: num('comprimento_mm'),
       largura_mm: num('largura_mm'), altura_mm: num('altura_mm'), num_fixacoes: num('num_fixacoes'),

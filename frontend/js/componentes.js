@@ -99,8 +99,8 @@ const _DEGELO_PALAVRAS = { 'Natural': ['degelo a ar', 'degelo natural'], 'Elétr
 // pra comparar por igualdade exata. "Ar forçado" é como o mercado chama o degelo Natural.
 // "a ar" cobre variações mais curtas do mesmo termo, ex.: opção de nomenclatura cadastrada só como
 // "A ar" (em vez de "Ar forçado") — bug real: MI_GS2/MIPAL usa exatamente essa forma curta.
-const _DEGELO_PALAVRAS_CATALOGO = { 'Natural': ['ar forçado', 'ar forcado', 'a ar', 'natural'],
-                                     'Elétrico': ['elétrico', 'eletrico'], 'Gás quente': ['gás quente', 'gas quente'] };
+const _DEGELO_PALAVRAS_CATALOGO = { 'Natural': ['ar forçado', 'ar forcado', 'a ar', 'natural', 'todos'],
+                                     'Elétrico': ['elétrico', 'eletrico', 'todos'], 'Gás quente': ['gás quente', 'gas quente', 'todos'] };
 function _catalogoSuportaDegelo(tipoDegeloCatalogo, tipoSelecionado) {
   const palavras = _DEGELO_PALAVRAS_CATALOGO[tipoSelecionado];
   if (!tipoDegeloCatalogo || !palavras) return true; // sem dado suficiente pra afirmar incompatibilidade
@@ -607,44 +607,43 @@ function renderizarForcadores(container, forcadores, handlers, ids) {
     grupos[fab].forEach(r => {
       const trocasAlerta = (r.trocas_de_ar !== null && r.trocas_de_ar !== undefined && (r.trocas_de_ar < 30 || r.trocas_de_ar > 60)) ? ' ⚠' : '';
       const semResistencia = ['Natural', 'Gás quente'].includes(r.tipo_degelo_selecionado);
-      // Não há trava técnica pra impedir escolher um Tipo de Degelo que o modelo não suporta de
-      // fábrica — só um alerta visual, o usuário decide se segue assim mesmo. Fonte de verdade:
-      // as opções da própria Nomenclatura comercial do catálogo (campo automático "tipo_degelo",
-      // ver campo_catalogo.py) — mais confiável que o texto técnico genérico da matriz
-      // (modelo.tipo_degelo), que pode ser o mesmo pra toda a linha mesmo quando cada
-      // configuração (ex.: nº de aletas) só aceita um subconjunto de fato. Sem essa nomenclatura
-      // cadastrada, cai pro texto técnico genérico como aproximação.
       const degeloIncompativel = r.tipo_degelo_selecionado && (
         r.tipo_degelo_opcoes_comerciais
           ? !_opcaoAutomatica(r.tipo_degelo_opcoes_comerciais.map(o => ({ valor: o })), r.tipo_degelo_selecionado, 'tipo_degelo')
           : (r.tipo_degelo_catalogo && !_catalogoSuportaDegelo(r.tipo_degelo_catalogo, r.tipo_degelo_selecionado)));
-      html += `<tr>
+      const degeloLinhaBloqueado = !!(r.tipo_degelo_linha && r.tipo_degelo_selecionado && !_catalogoSuportaDegelo(r.tipo_degelo_linha, r.tipo_degelo_selecionado));
+      const bloqueado = !!(r.fator_gas_pendente || r.tensao_incompativel || degeloLinhaBloqueado);
+      const _dis = bloqueado ? ' disabled' : '';
+      const _opac = bloqueado ? 'opacity:0.5;' : '';
+      html += `<tr style="${_opac}">
         <td style="width:14%;font-weight:bold;text-align:center;white-space:normal;word-wrap:break-word;">${r.linha}</td>
         <td style="width:14%;text-align:center;white-space:normal;word-wrap:break-word;"><label style="font-size:10.5px;font-weight:bold;text-transform:uppercase;color:#1d4ed8;display:block;margin-bottom:2px;">Folga Desejada</label>
-          <input type="text" value="${r.folga_desejada ?? ''}" style="width:60px;display:inline-block;" data-folga="${r.id}" data-id-campo="${ids.folga}"> %</td>
+          <input type="text" value="${r.folga_desejada ?? ''}" style="width:60px;display:inline-block;" data-folga="${r.id}" data-id-campo="${ids.folga}"${_dis}> %</td>
         <td style="width:9%;text-align:center;white-space:normal;word-wrap:break-word;"><label style="font-size:10.5px;font-weight:bold;text-transform:uppercase;color:#1d4ed8;display:block;margin-bottom:2px;">Qtd.</label>
-          <input type="number" min="1" value="${r.quantidade ?? 1}" style="width:52px;" data-quantidade="${r.id}" data-id-campo="${ids.quantidade}"></td>
+          <input type="number" min="1" value="${r.quantidade ?? 1}" style="width:52px;" data-quantidade="${r.id}" data-id-campo="${ids.quantidade}"${_dis}></td>
         <td style="width:19%;text-align:center;white-space:normal;word-wrap:break-word;color:#6b7280;">${r.modelo_resultante || '— sem modelo'}</td>
         <td style="width:14%;text-align:center;white-space:normal;word-wrap:break-word;color:#6b7280;">${r.folga_real !== null && r.folga_real !== undefined ? r.folga_real + '%' : '—'}</td>
         <td style="width:16%;text-align:center;white-space:normal;word-wrap:break-word;"><label style="font-size:11.5px;font-weight:${r.considerado ? 'bold' : 'normal'};color:${r.considerado ? '#15803d' : '#6b7280'};">
-          <input type="radio" name="considerar-${container.id}" ${r.considerado ? 'checked' : ''} data-considerar="${r.id}" data-id-campo="${ids.considerar}"> Considerar</label></td>
+          <input type="radio" name="considerar-${container.id}" ${r.considerado ? 'checked' : ''} data-considerar="${r.id}" data-id-campo="${ids.considerar}"${_dis}> Considerar</label></td>
         <td style="width:14%;text-align:center;white-space:normal;word-wrap:break-word;"><span class="btn-text danger" data-excluir="${r.id}">Excluir</span></td>
       </tr>
-      <tr><td colspan="7" style="background:#fafafa;border-bottom:1px solid var(--line);padding:5px 8px;">
+      <tr><td colspan="7" style="background:#fafafa;border-bottom:1px solid var(--line);padding:5px 8px;${_opac}">
         <label style="font-size:10.5px;font-weight:bold;text-transform:uppercase;color:#1d4ed8;margin-right:4px;">Tipo de Degelo</label>
         <select data-tipo-degelo="${r.id}" data-id-campo="${ids.tipoDegelo}" style="width:120px;display:inline-block;margin-right:12px;${degeloIncompativel ? 'border:1px solid #b91c1c;background:#fef2f2;' : ''}"
-          title="${degeloIncompativel ? `Catálogo desse modelo só tem degelo ${(r.tipo_degelo_opcoes_comerciais || [r.tipo_degelo_catalogo]).join(' ou ')}` : ''}">
+          title="${degeloIncompativel ? `Catálogo desse modelo só tem degelo ${(r.tipo_degelo_opcoes_comerciais || [r.tipo_degelo_catalogo]).join(' ou ')}` : ''}"${_dis}>
           <option value="">—</option>
           <option value="Natural" ${r.tipo_degelo_selecionado === 'Natural' ? 'selected' : ''}>Natural</option>
           <option value="Elétrico" ${r.tipo_degelo_selecionado === 'Elétrico' ? 'selected' : ''}>Elétrico</option>
           <option value="Gás quente" ${r.tipo_degelo_selecionado === 'Gás quente' ? 'selected' : ''}>Gás quente</option>
         </select>
         ${degeloIncompativel ? `<span class="techspec" style="color:#b91c1c;font-weight:bold;">⚠ Deg. Incompatível</span>` : ''}
+        ${r.fator_gas_pendente ? `<span class="techspec" style="color:#b91c1c;font-weight:bold;">⚠ fabricante não informa fator para o gás ${r.gas || '?'} — seleção bloqueada</span>` : ''}
+        ${r.tensao_incompativel ? `<span class="techspec" style="color:#b91c1c;font-weight:bold;">⚠ modelo não disponível para tensão de comando ${r.tensao_comando || '?'} — seleção bloqueada</span>` : ''}
+        ${degeloLinhaBloqueado ? `<span class="techspec" style="color:#b91c1c;font-weight:bold;">⚠ linha não suporta degelo ${r.tipo_degelo_selecionado} — seleção bloqueada</span>` : ''}
         ${r.capacidade_tabelada_kcal_h ? `<span class="techspec">Capacidade tabelada: ${fmtNum(r.capacidade_tabelada_kcal_h)}kcal/h</span>` : ''}
         ${r.capacidade_corrigida_unitaria ? `<span class="techspec" style="font-weight:bold;color:#1d4ed8;">Capacidade corrigida (unit.): ${fmtNum(r.capacidade_corrigida_unitaria)}kcal/h</span>` : ''}
         ${r.quantidade > 1 && r.capacidade_instalada_total ? `<span class="techspec" style="font-weight:bold;">Total instalado (${r.quantidade}x): ${fmtNum(r.capacidade_instalada_total)}kcal/h</span>` : ''}
         ${r.fator_gas_aplicado ? `<span class="techspec">Fator gás aplicado: ${r.fator_gas_aplicado}</span>` : ''}
-        ${r.fator_gas_pendente ? `<span class="techspec" style="color:#b45309;">⚠ fator de correção do gás ainda não preenchido nessa linha</span>` : ''}
         ${r.diametro_ventilador_mm ? `<span class="techspec">${r.num_ventiladores ? r.num_ventiladores + 'x ' : ''}Ventilador Ø${r.diametro_ventilador_mm}mm</span>` : ''}
         ${r.tipo_degelo_catalogo ? `<span class="techspec">Degelo (catálogo): ${r.tipo_degelo_catalogo}</span>` : ''}
         ${r.carga_gas_kg ? `<span class="techspec">Carga de gás: ${r.carga_gas_kg}kg</span>` : ''}
