@@ -25,9 +25,8 @@ router = APIRouter(prefix="/api", tags=["compilacao-geral"])
 # ---- Nomenclatura completa do forçador (código comercial) — mesma lógica de
 # componentes.js:_carregarPainelNomenclaturaForcador, portada pro backend porque a Tela F precisa
 # do valor pronto (não interativo) pra exibir/exportar. ----
-_DEGELO_PALAVRAS = {"Natural": ["degelo a ar", "degelo natural"], "Elétrico": ["degelo elétrico", "degelo eletrico"],
-                     "Gás quente": ["gás quente", "gas quente"],
-                     "Gás Quente Total": ["gás quente total", "gas quente total"],
+_DEGELO_PALAVRAS = {"Ar Forçado": ["degelo a ar", "degelo natural"], "Elétrico": ["degelo elétrico", "degelo eletrico"],
+                     "Gás Quente Total": ["gás quente total", "gas quente total", "gás quente", "gas quente"],
                      "Gás Quente Parcial": ["gás quente parcial", "gas quente parcial"]}
 
 

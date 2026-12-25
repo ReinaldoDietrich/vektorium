@@ -92,15 +92,15 @@ function _normalizarTensao(texto) {
 // Alguns campos de nomenclatura (ex.: "Produto" em FLA/FLE) na verdade codificam o Tipo de Degelo
 // — dado que já existe na linha (Seção 8, escolhido pelo usuário). Nesse caso não faz sentido
 // perguntar de novo: detecta pelo texto da opção e deriva automaticamente.
-const _DEGELO_PALAVRAS = { 'Natural': ['degelo a ar', 'degelo natural'], 'Elétrico': ['degelo elétrico', 'degelo eletrico'], 'Gás quente': ['gás quente', 'gas quente'], 'Gás Quente Total': ['gás quente total', 'gas quente total'], 'Gás Quente Parcial': ['gás quente parcial', 'gas quente parcial'] };
+const _DEGELO_PALAVRAS = { 'Ar Forçado': ['degelo a ar', 'degelo natural'], 'Elétrico': ['degelo elétrico', 'degelo eletrico'], 'Gás Quente Total': ['gás quente total', 'gas quente total', 'gás quente', 'gas quente'], 'Gás Quente Parcial': ['gás quente parcial', 'gas quente parcial'] };
 
 // Campo Tipo_Degelo do catálogo (modelo.tipo_degelo) é texto composto e descritivo do fabricante
 // (ex.: "Ar forçado ou Elétrico" — significa que o modelo aceita os DOIS tipos), não um valor único
-// pra comparar por igualdade exata. "Ar forçado" é como o mercado chama o degelo Natural.
+// pra comparar por igualdade exata. "Ar forçado" é como o mercado chama o degelo Ar Forçado.
 // "a ar" cobre variações mais curtas do mesmo termo, ex.: opção de nomenclatura cadastrada só como
 // "A ar" (em vez de "Ar forçado") — bug real: MI_GS2/MIPAL usa exatamente essa forma curta.
-const _DEGELO_PALAVRAS_CATALOGO = { 'Natural': ['ar forçado', 'ar forcado', 'a ar', 'natural', 'todos'],
-                                     'Elétrico': ['elétrico', 'eletrico', 'todos'], 'Gás quente': ['gás quente', 'gas quente', 'todos'],
+const _DEGELO_PALAVRAS_CATALOGO = { 'Ar Forçado': ['ar forçado', 'ar forcado', 'a ar', 'natural', 'todos'],
+                                     'Elétrico': ['elétrico', 'eletrico', 'todos'],
                                      'Gás Quente Total': ['gás quente total', 'gas quente total', 'gás quente', 'gas quente', 'todos'],
                                      'Gás Quente Parcial': ['gás quente parcial', 'gas quente parcial', 'gás quente', 'gas quente', 'todos'] };
 function _catalogoSuportaDegelo(tipoDegeloCatalogo, tipoSelecionado) {
@@ -608,7 +608,7 @@ function renderizarForcadores(container, forcadores, handlers, ids) {
     html += `<div class="group-head">${fab}</div><table class="list"><tbody>`;
     grupos[fab].forEach(r => {
       const trocasAlerta = (r.trocas_de_ar !== null && r.trocas_de_ar !== undefined && (r.trocas_de_ar < 30 || r.trocas_de_ar > 60)) ? ' ⚠' : '';
-      const semResistencia = ['Natural', 'Gás quente', 'Gás Quente Total', 'Ar Forçado'].includes(r.tipo_degelo_selecionado);
+      const semResistencia = ['Ar Forçado', 'Gás Quente Total'].includes(r.tipo_degelo_selecionado);
       const degeloIncompativel = r.tipo_degelo_selecionado && (
         r.tipo_degelo_opcoes_comerciais
           ? !_opcaoAutomatica(r.tipo_degelo_opcoes_comerciais.map(o => ({ valor: o })), r.tipo_degelo_selecionado, 'tipo_degelo')
@@ -634,12 +634,12 @@ function renderizarForcadores(container, forcadores, handlers, ids) {
           title="${degeloIncompativel ? `Catálogo desse modelo só tem degelo ${(r.tipo_degelo_opcoes_comerciais || [r.tipo_degelo_catalogo]).join(' ou ')}` : ''}"${_dis}>
           <option value="">—</option>
           ${(function() {
-            const _MAPA = { 'Ar Forçado': [{v:'Natural',l:'Ar Forçado'}], 'Elétrico': [{v:'Elétrico',l:'Elétrico'}],
+            const _MAPA = { 'Ar Forçado': [{v:'Ar Forçado',l:'Ar Forçado'}], 'Elétrico': [{v:'Elétrico',l:'Elétrico'}],
               'Gás Quente Total': [{v:'Gás Quente Total',l:'Gás Quente Total'}], 'Gás Quente Parcial': [{v:'Gás Quente Parcial',l:'Gás Quente Parcial'}],
-              'Ar Forçado + Elétrico': [{v:'Natural',l:'Ar Forçado'},{v:'Elétrico',l:'Elétrico'}],
-              'Ar Forçado + Elétrico + Gás Quente Total': [{v:'Natural',l:'Ar Forçado'},{v:'Elétrico',l:'Elétrico'},{v:'Gás Quente Total',l:'Gás Quente Total'}],
-              'Ar Forçado + Elétrico + Gás Quente Parcial': [{v:'Natural',l:'Ar Forçado'},{v:'Elétrico',l:'Elétrico'},{v:'Gás Quente Parcial',l:'Gás Quente Parcial'}],
-              'Todos': [{v:'Natural',l:'Ar Forçado'},{v:'Elétrico',l:'Elétrico'},{v:'Gás Quente Total',l:'Gás Quente Total'},{v:'Gás Quente Parcial',l:'Gás Quente Parcial'}] };
+              'Ar Forçado + Elétrico': [{v:'Ar Forçado',l:'Ar Forçado'},{v:'Elétrico',l:'Elétrico'}],
+              'Ar Forçado + Elétrico + Gás Quente Total': [{v:'Ar Forçado',l:'Ar Forçado'},{v:'Elétrico',l:'Elétrico'},{v:'Gás Quente Total',l:'Gás Quente Total'}],
+              'Ar Forçado + Elétrico + Gás Quente Parcial': [{v:'Ar Forçado',l:'Ar Forçado'},{v:'Elétrico',l:'Elétrico'},{v:'Gás Quente Parcial',l:'Gás Quente Parcial'}],
+              'Todos': [{v:'Ar Forçado',l:'Ar Forçado'},{v:'Elétrico',l:'Elétrico'},{v:'Gás Quente Total',l:'Gás Quente Total'},{v:'Gás Quente Parcial',l:'Gás Quente Parcial'}] };
             const ops = r.tipo_degelo_linha ? (_MAPA[r.tipo_degelo_linha] || []) : [];
             return ops.map(o => '<option value="' + o.v + '" ' + (r.tipo_degelo_selecionado === o.v ? 'selected' : '') + '>' + o.l + '</option>').join('');
           })()}

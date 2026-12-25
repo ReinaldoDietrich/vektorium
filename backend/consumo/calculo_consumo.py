@@ -8,10 +8,10 @@ carga necessária e a capacidade fornecida. Consumo [kWh] = Potência[kW] × Fat
 Roda o cálculo em 2 cenários por sistema, usando o MESMO equipamento (mesma UC, mesmos forçadores)
 e só alternando as otimizações, pra isolar o efeito delas no payback:
   - "projeto": conforme configurado (aplica redução de EEV se Expansão=Eletrônica; não conta carga
-    de degelo elétrico se o degelo selecionado for Gás Quente ou Natural).
-  - "simples": baseline sem nenhuma otimização (sem redução de EEV; linhas com degelo Gás Quente são
+    de degelo elétrico se o degelo selecionado for Gás Quente Total).
+  - "simples": baseline sem nenhuma otimização (sem redução de EEV; linhas com degelo Gás Quente Total são
     simuladas como Elétrico, usando a potência de resistência publicada no catálogo do forçador).
-    Linhas com degelo Natural NUNCA são simuladas como Elétrico em nenhum dos dois cenários — não é
+    Linhas com degelo Ar Forçado NUNCA são simuladas como Elétrico em nenhum dos dois cenários — não é
     uma otimização escolhida, é ausência de necessidade de degelo ativo (câmara opera acima de 0°C
     ou não acumula geada o suficiente); forçar essa carga distorceria a comparação.
 
@@ -192,7 +192,7 @@ def _forcadores_do_sistema(db, sistema, tensao_comando, v_equip, considerar_ilum
     ventilação/degelo/portas/drenos elétricos + horas de funcionamento — mesmo motor de cálculo da
     Tela 2/3/5. Portas/Drenos são calculados 2x: com o tipo de degelo REAL da linha (cenário
     "projeto") e forçando Elétrico (cenário "simples", que já força degelo elétrico do mesmo jeito
-    pra representar o baseline sem otimização — sem isso, um sistema real a Gás Quente/Natural
+    pra representar o baseline sem otimização — sem isso, um sistema real a Gás Quente Total/Ar Forçado
     ficaria sem essa carga também no baseline, subestimando o "sem otimização")."""
     from ..calc_service import calcular_camara_completo_seguro as calcular_camara_completo, calcular_camara_simples_seguro as calcular_camara_simples
     from ..routers.compilacao import _eletrica_forcador, _eletrica_dreno_portas
@@ -203,10 +203,10 @@ def _forcadores_do_sistema(db, sistema, tensao_comando, v_equip, considerar_ilum
         tipo_degelo = row_considerada.tipo_degelo if row_considerada else None
         dp_real = _eletrica_dreno_portas(db, camara, v_equip, True, eletrica["quantidade"], eletrica["tipo_degelo"])
         # No cenário "simples" só linhas que JÁ usam degelo ATIVO na vida real (Elétrico ou Gás
-        # Quente) viram Elétrico simulado — uma linha Natural nunca teria resistência de degelo/
+        # Quente Total/Parcial) viram Elétrico simulado — uma linha Ar Forçado nunca teria resistência de degelo/
         # portas/drenos em nenhum design realista (não é uma "otimização", é ausência de
         # necessidade), então fica de fora do baseline "sem otimização" também.
-        tipo_simulado = "Elétrico" if tipo_degelo in ("Elétrico", "Gás quente", "Gás Quente Total", "Gás Quente Parcial") else tipo_degelo
+        tipo_simulado = "Elétrico" if tipo_degelo in ("Elétrico", "Gás Quente Total", "Gás Quente Parcial") else tipo_degelo
         dp_forcado = _eletrica_dreno_portas(db, camara, v_equip, True, eletrica["quantidade"], tipo_simulado)
         # Iluminação AMBIENTE — Completo usa potencia_total_iluminacao_w (Q6), Simples usa
         # potencia_ilum_w (fórmula W/m² x lm/m² x potência da lâmpada); nunca afeta Expositor.
@@ -334,9 +334,9 @@ def calcular_consumo_sistema(db, sistema: m.SistemaRefrigeracao) -> dict:
             # Cada linha usa a hora de funcionamento da SUA câmara (Tempo de Funcionamento dos
             # Compressores) — não a de uma câmara qualquer do sistema, já que cada forçador só
             # atende a própria câmara (diferente do compressor, que é único/compartilhado).
-            # Natural nunca vira Elétrico simulado (não é otimização, é ausência de necessidade de
-            # degelo ativo) — só Gás Quente é "promovido" a Elétrico no cenário Simples.
-            usa_eletrico = f["tipo_degelo"] in ("Elétrico", "Gás Quente Parcial") or (forcar_degelo_eletrico and f["tipo_degelo"] in ("Gás quente", "Gás Quente Total", "Gás Quente Parcial"))
+            # Ar Forçado nunca vira Elétrico simulado (não é otimização, é ausência de necessidade de
+            # degelo ativo) — só Gás Quente Total/Parcial é "promovido" a Elétrico no cenário Simples.
+            usa_eletrico = f["tipo_degelo"] in ("Elétrico", "Gás Quente Parcial") or (forcar_degelo_eletrico and f["tipo_degelo"] in ("Gás Quente Total", "Gás Quente Parcial"))
             if f["vent_w"]:
                 # Fan delay thermostat (prática padrão de refrigeração comercial): o ventilador do
                 # evaporador desliga durante o degelo elétrico (e no atraso pós-degelo) pra não
@@ -350,7 +350,7 @@ def calcular_consumo_sistema(db, sistema: m.SistemaRefrigeracao) -> dict:
                     kwh_degelo += (deg_w / 1000) * horas_degelo * 30
                 else:
                     degelo_sem_dado = True
-            # Gás quente / Natural: sem linha extra — o compressor já roda pra prover o degelo.
+            # Gás Quente Total / Ar Forçado: sem linha extra — o compressor já roda pra prover o degelo.
             # Res. Portas/Drenos ficam ligadas ~100% do tempo (24h/dia) — sem fator de carga, que
             # só se aplica ao ciclo de refrigeração propriamente dito.
             portas_drenos_w = f["portas_drenos_w_forcado"] if forcar_degelo_eletrico else f["portas_drenos_w_real"]

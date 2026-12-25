@@ -132,9 +132,9 @@ def _config(db, chave, default=None):
 
 def _eletrica_dreno_portas(db, camara, v_equip, tem_vao_porta, qtd_forcadores, tipo_degelo):
     """Res. Dreno e Res. Portas só existem se a linha tem alguma resistência de degelo ligada —
-    Natural não tem resistência nenhuma; Elétrico e Gás quente têm (a de degelo em si é só do
-    Elétrico, tratada à parte em _eletrica_forcador)."""
-    if tipo_degelo in ("Natural", "Ar Forçado"):
+    Ar Forçado não tem resistência nenhuma; Elétrico, Gás Quente Total e Parcial têm (a de degelo
+    em si é só do Elétrico/Parcial, tratada à parte em _eletrica_forcador)."""
+    if tipo_degelo == "Ar Forçado":
         return {"portas_w": None, "portas_a": None, "drenos_w": None, "drenos_a": None}
 
     pot_dreno_wm = _config(db, "potencia_dreno_wm")
@@ -200,7 +200,7 @@ def _valvula_considerada_str(calc):
     return _rotulo_valvula(valv)
 
 
-_TIPOS_COM_DEGELO_ELETRICO = {"Elétrico", "Gás Quente Parcial", "Gás quente"}
+_TIPOS_COM_DEGELO_ELETRICO = {"Elétrico", "Gás Quente Parcial"}
 
 
 def _pot_efetivo_degelo(tipo_degelo, modelo_obj, eletrica_fallback_w=None):
@@ -224,8 +224,6 @@ def _pot_efetivo_degelo(tipo_degelo, modelo_obj, eletrica_fallback_w=None):
         if total_res > 0:
             return round((pot_total / total_res) * bandeja, 1)
         return None
-    if tipo_degelo == "Gás quente":
-        return pot_total
     return None
 
 

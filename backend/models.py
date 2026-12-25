@@ -867,7 +867,7 @@ class ForcadorSelecaoCompleto(Base):
     folga_desejada = Column(Float, default=10)
     considerado = Column(Boolean, default=False)
     quantidade = Column(Integer, default=1)  # nº de unidades do modelo escolhido nessa linha
-    tipo_degelo = Column(String)  # Natural | Elétrico | Gás quente | Gás Quente Total | Gás Quente Parcial
+    tipo_degelo = Column(String)  # Ar Forçado | Elétrico | Gás Quente Total | Gás Quente Parcial
     nomenclatura_selecionada = Column(Text)  # JSON {nome_campo: valor_escolhido} — código comercial
     # Código curto (F1, F2...) — identifica a opção de forçador nos relatórios externos de
     # dimensionamento de válvula (Coolselector2/VEE Selector/CPQ), somado ao código da câmara.
@@ -977,7 +977,7 @@ class ForcadorSelecaoSimples(Base):
     folga_desejada = Column(Float, default=10)
     considerado = Column(Boolean, default=False)
     quantidade = Column(Integer, default=1)  # nº de unidades do modelo escolhido nessa linha
-    tipo_degelo = Column(String)  # Natural | Elétrico | Gás quente | Gás Quente Total | Gás Quente Parcial
+    tipo_degelo = Column(String)  # Ar Forçado | Elétrico | Gás Quente Total | Gás Quente Parcial
     nomenclatura_selecionada = Column(Text)  # JSON {nome_campo: valor_escolhido} — código comercial
     codigo_curto = Column(String)
 
