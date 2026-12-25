@@ -24,7 +24,7 @@ function mf_renderMatriz(container, matriz, opts) {
   const theadRow1 = `<tr><th rowspan="2" style="${stickyColStyle}background:#f3f4f6;z-index:3;box-shadow:2px 0 3px -2px rgba(0,0,0,.25);">Modelo</th>` +
     `<th colspan="${Math.max(temps.length, 1)}" style="text-align:center;">Capacidade (kcal/h) por Temp. Evap. (°C)</th>` +
     '<th rowspan="2">Vent.</th><th rowspan="2">Diâm.<br>(mm)</th><th rowspan="2">Vazão<br>(m³/h)</th><th rowspan="2">Flecha<br>(m)</th>' +
-    tensoes.map((t, ti) => `<th colspan="4" style="text-align:center;"><input class="mf-header-tensao" data-tensao-idx="${ti}" value="${t}" style="width:110px;text-align:center;font-weight:bold;"></th>`).join('') +
+    tensoes.map((t, ti) => `<th colspan="${eletLabels.length}" style="text-align:center;"><input class="mf-header-tensao" data-tensao-idx="${ti}" value="${t}" style="width:110px;text-align:center;font-weight:bold;"></th>`).join('') +
     '<th rowspan="2">Linha<br>Líquido</th><th rowspan="2">Linha<br>Sucção</th><th rowspan="2">Gás<br>Quente</th><th rowspan="2">Equaliz.</th><th rowspan="2">Dreno</th>' +
     '<th rowspan="2">Peso Líq.<br>(kg)</th><th rowspan="2">Carga Gás<br>(kg)</th>' +
     '<th rowspan="2">Compr.<br>(mm)</th><th rowspan="2">Larg.<br>(mm)</th><th rowspan="2">Alt.<br>(mm)</th><th rowspan="2">Nº<br>Fixações</th>' +
@@ -107,7 +107,7 @@ function mf_coletarMatriz(container, matrizBase) {
     });
     const eletricas = {};
     const eletInputs = Array.from(tr.querySelectorAll('.mf-elet'));
-    const camposEletPorTensao = 4;
+    const camposEletPorTensao = 2;
     tensoes.forEach((t, ti) => {
       if (t === '') return;
       const grupo = eletInputs.slice(ti * camposEletPorTensao, ti * camposEletPorTensao + camposEletPorTensao);
