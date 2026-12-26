@@ -309,6 +309,7 @@ function mostrarPopupTrocarProjeto() {
 }
 
 async function _flushTodasAsTelas() {
+  if (!state.projetoId) return true;
   const tarefas = [
     { nome: 'Dados Gerais (Tela 1)', fn: () => {
         if (typeof t1_salvarProjeto === 'function' && t1_editandoProjetoId

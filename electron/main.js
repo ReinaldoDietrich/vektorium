@@ -242,7 +242,7 @@ async function criarJanela() {
     fechandoApp = true;
 
     // SE-149: sairDoApp() retorna false se o usuário cancelou no popup de confirmação.
-    let resultado = true;
+    let resultado = false;
     try {
       resultado = await janelaPrincipal.webContents.executeJavaScript(
         'typeof sairDoApp === "function" ? sairDoApp() : Promise.resolve(true)', true
