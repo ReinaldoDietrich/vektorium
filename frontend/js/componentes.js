@@ -57,6 +57,14 @@ function wireFabricanteLinhaSelects(selectFab, selectLinha, fabricantes) {
   const atualizarLinhas = async () => {
     const linhas = await carregarLinhasDoFabricante(selectFab.value);
     populateSelect(selectLinha, linhas, 'id', 'nome', '—');
+    const optAuto = document.createElement('option');
+    optAuto.value = 'auto';
+    optAuto.textContent = 'Automático';
+    if (selectLinha.options.length > 0) {
+      selectLinha.insertBefore(optAuto, selectLinha.options[1] || null);
+    } else {
+      selectLinha.appendChild(optAuto);
+    }
   };
   selectFab.addEventListener('change', atualizarLinhas);
   atualizarLinhas();
@@ -630,20 +638,7 @@ function renderizarForcadores(container, forcadores, handlers, ids) {
       </tr>
       <tr><td colspan="7" style="background:#fafafa;border-bottom:1px solid var(--line);padding:5px 8px;${_opac}">
         <label style="font-size:10.5px;font-weight:bold;text-transform:uppercase;color:#1d4ed8;margin-right:4px;">Tipo de Degelo</label>
-        <select data-tipo-degelo="${r.id}" data-id-campo="${ids.tipoDegelo}" style="width:120px;display:inline-block;margin-right:12px;${degeloIncompativel ? 'border:1px solid #b91c1c;background:#fef2f2;' : ''}"
-          title="${degeloIncompativel ? `Catálogo desse modelo só tem degelo ${(r.tipo_degelo_opcoes_comerciais || [r.tipo_degelo_catalogo]).join(' ou ')}` : ''}"${_dis}>
-          <option value="">—</option>
-          ${(function() {
-            const _MAPA = { 'Ar Forçado': [{v:'Ar Forçado',l:'Ar Forçado'}], 'Elétrico': [{v:'Elétrico',l:'Elétrico'}],
-              'Gás Quente Total': [{v:'Gás Quente Total',l:'Gás Quente Total'}], 'Gás Quente Parcial': [{v:'Gás Quente Parcial',l:'Gás Quente Parcial'}],
-              'Ar Forçado + Elétrico': [{v:'Ar Forçado',l:'Ar Forçado'},{v:'Elétrico',l:'Elétrico'}],
-              'Ar Forçado + Elétrico + Gás Quente Total': [{v:'Ar Forçado',l:'Ar Forçado'},{v:'Elétrico',l:'Elétrico'},{v:'Gás Quente Total',l:'Gás Quente Total'}],
-              'Ar Forçado + Elétrico + Gás Quente Parcial': [{v:'Ar Forçado',l:'Ar Forçado'},{v:'Elétrico',l:'Elétrico'},{v:'Gás Quente Parcial',l:'Gás Quente Parcial'}],
-              'Todos': [{v:'Ar Forçado',l:'Ar Forçado'},{v:'Elétrico',l:'Elétrico'},{v:'Gás Quente Total',l:'Gás Quente Total'},{v:'Gás Quente Parcial',l:'Gás Quente Parcial'}] };
-            const ops = r.tipo_degelo_linha ? (_MAPA[r.tipo_degelo_linha] || []) : [];
-            return ops.map(o => '<option value="' + o.v + '" ' + (r.tipo_degelo_selecionado === o.v ? 'selected' : '') + '>' + o.l + '</option>').join('');
-          })()}
-        </select>
+        <span style="font-size:12px;margin-right:12px;">${r.tipo_degelo_selecionado || '—'}</span>
         ${degeloIncompativel ? `<span class="techspec" style="color:#b91c1c;font-weight:bold;">⚠ Deg. Incompatível</span>` : ''}
         ${r.fator_gas_pendente ? `<span class="techspec" style="color:#b91c1c;font-weight:bold;">⚠ fabricante não informa fator para o gás ${r.gas || '?'} — seleção bloqueada</span>` : ''}
         ${r.tensao_incompativel ? `<span class="techspec" style="color:#b91c1c;font-weight:bold;">⚠ modelo não disponível para tensão de comando ${r.tensao_comando || '?'} — seleção bloqueada</span>` : ''}
@@ -671,7 +666,6 @@ function renderizarForcadores(container, forcadores, handlers, ids) {
   container.innerHTML = html;
   container.querySelectorAll('[data-folga]').forEach(inp => inp.addEventListener('change', () => handlers.onFolgaChange(inp.dataset.folga, inp.value)));
   container.querySelectorAll('[data-quantidade]').forEach(inp => inp.addEventListener('change', () => handlers.onQuantidadeChange(inp.dataset.quantidade, inp.value)));
-  container.querySelectorAll('[data-tipo-degelo]').forEach(sel => sel.addEventListener('change', () => handlers.onTipoDegeloChange(sel.dataset.tipoDegelo, sel.value)));
   container.querySelectorAll('[data-considerar]').forEach(inp => inp.addEventListener('change', () => handlers.onConsiderar(inp.dataset.considerar)));
   container.querySelectorAll('[data-excluir]').forEach(btn => btn.addEventListener('click', () => handlers.onExcluir(btn.dataset.excluir)));
   if (handlers.onNomenclaturaChange) {

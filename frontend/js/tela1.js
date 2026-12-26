@@ -800,7 +800,7 @@ function t1_atualizarClassificacaoSistema() {
   const match = t1_classificacoesSistema.find(c =>
     c.temp_evap_sistema_min != null && c.temp_evap_sistema_max != null &&
     temp >= c.temp_evap_sistema_min && temp <= c.temp_evap_sistema_max);
-  el.value = match ? match.tipo.replace(/^Sistema de /, '') : 'Fora de faixa';
+  el.value = match ? match.tipo.replace(/^Sistema (de )?/, '') : 'Fora de faixa';
 }
 
 function t1_atualizarTempAposCondensador() {

@@ -517,8 +517,10 @@
       <div class="sec-title">8. Seleção de Forçadores de Ar (Evaporador)
         <span class="sub" id="c2_btnAtualizarCalculo" style="cursor:pointer;">— Atualizar Cálculo ↻</span>
       </div>
-      <div class="add-row" style="grid-template-columns:1.6fr 1.3fr 56px;margin-top:8px;">
+      <div class="add-row" style="grid-template-columns:1.4fr 1.2fr 0.6fr 1.2fr 56px;margin-top:8px;">
         <div><label class="lbl">Fabricante</label><select id="c2_evFab" data-id-campo="T242"></select></div>
+        <div><label class="lbl">Tipo Degelo</label><select id="c2_evDegelo" data-id-campo="T244"><option value="">Tipo Degelo</option><option value="Ar Forçado">Ar Forçado</option><option value="Elétrico">Elétrico</option><option value="Gás Quente Total">Gás Quente Total</option><option value="Gás Quente Parcial">Gás Quente Parcial</option></select></div>
+        <div><label class="lbl">Qtd. Desejada</label><input type="number" id="c2_evQtd" data-id-campo="T245" value="1" min="1" style="width:100%;"></div>
         <div><label class="lbl">Linha</label><select id="c2_evLinha" data-id-campo="T243"></select></div>
         <div><label class="lbl">&nbsp;</label><button class="btn" id="c2_btnAddEvap">+</button></div>
       </div>
@@ -663,8 +665,10 @@
       <div class="sec-title">2. Seleção de Forçadores de Ar (Evaporador)
         <span class="sub" id="c3_btnAtualizarCalculo" style="cursor:pointer;">— Atualizar Cálculo ↻</span>
       </div>
-      <div class="add-row" style="grid-template-columns:1.6fr 1.3fr 56px;margin-top:8px;">
+      <div class="add-row" style="grid-template-columns:1.4fr 1.2fr 0.6fr 1.2fr 56px;margin-top:8px;">
         <div><label class="lbl">Fabricante</label><select id="c3_evFab" data-id-campo="T315"></select></div>
+        <div><label class="lbl">Tipo Degelo</label><select id="c3_evDegelo" data-id-campo="T329"><option value="">Tipo Degelo</option><option value="Ar Forçado">Ar Forçado</option><option value="Elétrico">Elétrico</option><option value="Gás Quente Total">Gás Quente Total</option><option value="Gás Quente Parcial">Gás Quente Parcial</option></select></div>
+        <div><label class="lbl">Qtd. Desejada</label><input type="number" id="c3_evQtd" data-id-campo="T330" value="1" min="1" style="width:100%;"></div>
         <div><label class="lbl">Linha</label><select id="c3_evLinha" data-id-campo="T316"></select></div>
         <div><label class="lbl">&nbsp;</label><button class="btn" id="c3_btnAddEvap">+</button></div>
       </div>
@@ -854,7 +858,7 @@
           <div><label class="lbl">Tipo de Perfil</label>
             <select id="f6_linhaTipoPerfil" style="width:100%;"><option value="">—</option><option value="Baixo">Baixo</option><option value="Médio">Médio</option><option value="Alto">Alto</option><option value="Túnel">Túnel</option><option value="Duplo Fluxo">Duplo Fluxo</option></select></div>
           <div><label class="lbl">Operação Sugerida</label>
-            <select id="f6_linhaOperacao" style="width:100%;"><option value="">—</option><option value="Salas de Preparo">Salas de Preparo</option><option value="Resfriados">Resfriados</option><option value="Congelados">Congelados</option><option value="Congelamento Rápido">Congelamento Rápido</option><option value="Resfriados + Congelados">Resfriados + Congelados</option><option value="Todos (Exceção Túnel)">Todos (Exceção Túnel)</option></select></div>
+            <select id="f6_linhaOperacao" style="width:100%;"><option value="">—</option><option value="Sistema Alta">Sistema Alta</option><option value="Sistema Média">Sistema Média</option><option value="Sistema Baixa">Sistema Baixa</option><option value="Sistema Cong. Rápido">Sistema Cong. Rápido</option><option value="Sistema Média + Sistema Baixa">Sistema Média + Sistema Baixa</option><option value="Sistema Baixa + Sistema Cong. Rápido">Sistema Baixa + Sistema Cong. Rápido</option><option value="Todos (Exceção Túnel)">Todos (Exceção Túnel)</option></select></div>
           <div><label class="lbl">Tipo Degelo (Linha)</label>
             <select id="f6_linhaTipoDegelo" style="width:100%;"><option value="">—</option><option value="Ar Forçado">Ar Forçado</option><option value="Elétrico">Elétrico</option><option value="Gás Quente Total">Gás Quente Total</option><option value="Gás Quente Parcial">Gás Quente Parcial</option><option value="Ar Forçado + Elétrico">Ar Forçado + Elétrico</option><option value="Ar Forçado + Elétrico + Gás Quente Total">Ar Forçado + Elétrico + Gás Quente Total</option><option value="Ar Forçado + Elétrico + Gás Quente Parcial">Ar Forçado + Elétrico + Gás Quente Parcial</option><option value="Todos">Todos</option></select></div>
         </div>

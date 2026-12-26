@@ -1,10 +1,12 @@
 import json
+import re
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.orm import Session, selectinload
 from .. import models as m
 from ..database import get_db
 from ..utils import model_to_dict, chave_ordem_camara
-from ..calc_service import calcular_camara_simples_seguro as calcular_camara_simples
+from ..calc_service import calcular_camara_simples_seguro as calcular_camara_simples, _modelo_para_calculo
+from ..calculos import forcador as fc
 from .. import id_comercial as idc
 from . import _bloqueio_projeto as bp
 from . import _bloqueio_fechada as bf
@@ -182,6 +184,105 @@ def add_forcador(camara_id: int, payload: dict = Body(...), db: Session = Depend
                                     linha_id=payload["linha_id"], folga_desejada=payload.get("folga_desejada", 10),
                                     quantidade=payload.get("quantidade", 1), tipo_degelo=payload.get("tipo_degelo"),
                                     considerado=existentes == 0, codigo_curto=f"F{existentes + 1}")
+    db.add(obj)
+    db.flush()
+    camara = db.get(m.CamaraSimples, camara_id)
+    _provisionar_valvula(db, camara, obj)
+    db.commit()
+    db.refresh(obj)
+    return model_to_dict(obj)
+
+
+def _operacao_compativel(op_sugerida, classificacao):
+    if not op_sugerida:
+        return False
+    if op_sugerida.startswith("Todos"):
+        return classificacao != "Cong. Rápido"
+    return f"Sistema {classificacao}" in op_sugerida
+
+
+def _degelo_compativel(tipo_degelo_linha, tipo_selecionado):
+    if not tipo_degelo_linha or not tipo_selecionado:
+        return False
+    if tipo_degelo_linha == "Todos":
+        return True
+    return tipo_selecionado in tipo_degelo_linha
+
+
+def _classificacao_por_temp(db, temp_evap):
+    cls_rows = db.query(m.ClassificacaoSistemaCompressor).all()
+    for c in cls_rows:
+        if (c.temp_evap_sistema_min is not None and c.temp_evap_sistema_max is not None
+                and temp_evap >= c.temp_evap_sistema_min and temp_evap <= c.temp_evap_sistema_max):
+            return re.sub(r'^Sistema (de )?', '', c.tipo)
+    return None
+
+
+@router.post("/{camara_id}/forcadores/auto-selecao")
+def add_forcador_auto(camara_id: int, payload: dict = Body(...), db: Session = Depends(get_db)):
+    camara = db.get(m.CamaraSimples, camara_id)
+    bp.verificar_projeto_da(camara)
+    bf.verificar_entidade_aberta(camara)
+    existentes = db.query(m.ForcadorSelecaoSimples).filter_by(camara_id=camara_id).count()
+    if existentes >= 5:
+        raise HTTPException(400, "Máximo de 5 linhas de comparação")
+    if not camara.calculo_snapshot_json:
+        raise HTTPException(400, "Atualize o cálculo da câmara antes da seleção automática.")
+    snapshot = json.loads(camara.calculo_snapshot_json)
+    sistema = db.get(m.SistemaRefrigeracao, camara.sistema_id)
+    if not sistema:
+        raise HTTPException(400, "Sistema não encontrado.")
+    fabricante_id = payload["fabricante_id"]
+    tipo_degelo = payload["tipo_degelo"]
+    quantidade = payload.get("quantidade", 1)
+    folga_desejada = payload.get("folga_desejada", 10)
+    if camara.utilizar_valv_reg_pressao == "Sim" and camara.dt_evaporacao_desejado:
+        temp_evap = (camara.temp_interna or 0) - camara.dt_evaporacao_desejado
+        dt_camara = camara.dt_evaporacao_desejado
+        classificacao = _classificacao_por_temp(db, temp_evap) or sistema.classificacao
+    else:
+        temp_evap = sistema.temp_evaporacao
+        dt_camara = snapshot.get("dt_camara") or ((camara.temp_interna or 0) - (sistema.temp_evaporacao or 0))
+        classificacao = sistema.classificacao
+    if not classificacao:
+        raise HTTPException(400, "Classificação do sistema não definida.")
+    cap_req = snapshot.get("capacidade_requerida", 0)
+    cap_req_unitaria = cap_req / quantidade if quantidade > 0 else cap_req
+    gas_nome = idc.gas_nome(db, sistema.gas_refrigerante) if sistema.gas_refrigerante else None
+    linhas = (db.query(m.LinhaForcador)
+              .filter_by(fabricante_id=fabricante_id, ativo_comercial=True)
+              .all())
+    linhas = [l for l in linhas
+              if _operacao_compativel(l.operacao_sugerida, classificacao)
+              and _degelo_compativel(l.tipo_degelo_linha, tipo_degelo)]
+    if not linhas:
+        raise HTTPException(404, f"Nenhuma linha compatível para classificação '{classificacao}' e degelo '{tipo_degelo}'.")
+    candidatos = []
+    for linha in linhas:
+        modelos_calc = [_modelo_para_calculo(md) for md in linha.modelos]
+        if not modelos_calc:
+            continue
+        fator_gas_obj = None
+        if gas_nome:
+            fator_gas_obj = (db.query(m.FatorCorrecaoGasForcador)
+                              .filter_by(linha_id=linha.id, gas=gas_nome).first())
+        fatores = [fator_gas_obj.fator] if fator_gas_obj and fator_gas_obj.fator else None
+        escolhido = fc.selecionar_modelo(modelos_calc, temp_evap, dt_camara, cap_req_unitaria,
+                                          folga_desejada, fatores_correcao=fatores)
+        if escolhido:
+            candidatos.append({"linha": linha, "modelo": escolhido})
+    if not candidatos:
+        raise HTTPException(404, "Nenhum modelo encontrado nas linhas compatíveis.")
+    atendem = [c for c in candidatos if c["modelo"]["folga_real"] >= folga_desejada]
+    if atendem:
+        vencedor = min(atendem, key=lambda c: c["modelo"].get("diametro_ventilador_mm") or 99999)
+    else:
+        vencedor = max(candidatos, key=lambda c: c["modelo"]["capacidade_corrigida"])
+    obj = m.ForcadorSelecaoSimples(
+        camara_id=camara_id, fabricante_id=fabricante_id,
+        linha_id=vencedor["linha"].id, folga_desejada=folga_desejada,
+        quantidade=quantidade, tipo_degelo=tipo_degelo,
+        considerado=existentes == 0, codigo_curto=f"F{existentes + 1}")
     db.add(obj)
     db.flush()
     camara = db.get(m.CamaraSimples, camara_id)

@@ -561,11 +561,23 @@ async function t2_delPorta(id) {
 
 async function t2_addForcador() {
   if (!t2_editandoId) { avisoToast('Salve a câmara primeiro.'); return; }
-  const fabricante_id = document.getElementById('c2_evFab').value, linha_id = document.getElementById('c2_evLinha').value;
+  const fabricante_id = document.getElementById('c2_evFab').value;
+  const linha_id = document.getElementById('c2_evLinha').value;
+  const tipo_degelo = document.getElementById('c2_evDegelo').value;
+  const quantidade = parseInt(document.getElementById('c2_evQtd').value) || 1;
   if (!fabricante_id || !linha_id) return;
-  await api.post(`/api/camaras-completo/${t2_editandoId}/forcadores`, { fabricante_id: Number(fabricante_id), linha_id: Number(linha_id), folga_desejada: 10 });
+  if (!tipo_degelo) { avisoToast('Selecione o Tipo de Degelo.'); return; }
+  try {
+    if (linha_id === 'auto') {
+      await api.post(`/api/camaras-completo/${t2_editandoId}/forcadores/auto-selecao`, { fabricante_id: Number(fabricante_id), tipo_degelo, quantidade, folga_desejada: 10 });
+    } else {
+      await api.post(`/api/camaras-completo/${t2_editandoId}/forcadores`, { fabricante_id: Number(fabricante_id), linha_id: Number(linha_id), tipo_degelo, quantidade, folga_desejada: 10 });
+    }
+  } catch (err) { avisoToast('Erro ao adicionar forçador: ' + err.message); return; }
   document.getElementById('c2_evFab').value = '';
   document.getElementById('c2_evLinha').innerHTML = '';
+  document.getElementById('c2_evDegelo').value = '';
+  document.getElementById('c2_evQtd').value = '1';
   await t2_atualizarPainel(t2_editandoId);
   t2_carregarLista();
 }
