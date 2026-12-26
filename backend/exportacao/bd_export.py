@@ -79,20 +79,20 @@ def _preencher_dados_forcador(ws, modelos):
                 ws.cell(ri, col_e + 1, e.motores_a)
             col_e += 2
         dim = md.dimensionais
-        ws.cell(ri, 30, dim.num_fixacoes if dim else None)
-        ws.cell(ri, 31, dim.comprimento_mm if dim else None)
-        ws.cell(ri, 32, dim.largura_mm if dim else None)
-        ws.cell(ri, 33, dim.altura_mm if dim else None)
+        ws.cell(ri, 28, dim.num_fixacoes if dim else None)
+        ws.cell(ri, 29, dim.comprimento_mm if dim else None)
+        ws.cell(ri, 30, dim.largura_mm if dim else None)
+        ws.cell(ri, 31, dim.altura_mm if dim else None)
         fis = md.fisicos
-        ws.cell(ri, 34, fis.linha_liquido if fis else None)
-        ws.cell(ri, 35, fis.linha_succao if fis else None)
-        ws.cell(ri, 36, getattr(fis, "linha_gas_quente", None) if fis else None)
-        ws.cell(ri, 37, fis.equalizador if fis else None)
-        ws.cell(ri, 38, fis.dreno if fis else None)
-        ws.cell(ri, 39, fis.peso_liquido_kg if fis else None)
-        ws.cell(ri, 40, md.coletores_por_forcador)
-        ws.cell(ri, 41, md.carga_gas_kg)
-        ws.cell(ri, 42, md.flecha_ar_m)
+        ws.cell(ri, 32, fis.linha_liquido if fis else None)
+        ws.cell(ri, 33, fis.linha_succao if fis else None)
+        ws.cell(ri, 34, getattr(fis, "linha_gas_quente", None) if fis else None)
+        ws.cell(ri, 35, fis.equalizador if fis else None)
+        ws.cell(ri, 36, fis.dreno if fis else None)
+        ws.cell(ri, 37, fis.peso_liquido_kg if fis else None)
+        ws.cell(ri, 38, md.coletores_por_forcador)
+        ws.cell(ri, 39, md.carga_gas_kg)
+        ws.cell(ri, 40, md.flecha_ar_m)
 
 
 def _preencher_nomenclatura(ws, db, lin):

@@ -35,7 +35,8 @@ BC_TIPO_DEGELO = ["Ar Forçado", "Elétrico", "Gás Quente Total", "Gás Quente 
                   "Ar Forçado + Elétrico + Gás Quente Parcial", "Todos"]
 BC_NOME_CARD = ["Modelo Pesquisa", "Acabamento", "Acessórios", "Conexões", "Degelo",
                 "Embalagem", "Espaçamento aletas", "Glicó", "Orifício", "Qtd. Ventiladores",
-                "Tensão Elétrica", "Tipo Motor", "Tubos", "Versão"]
+                "Tensão Elétrica", "Tipo Motor", "Tubos", "Versão", "Circuitos",
+                "Válvula de Expansão"]
 BC_MODO = ["Automático", "Fixo", "Manual", "Ignorar Campo", "Modelo Pesquisa"]
 BC_MODO_AUTO = ["Tipo Degelo", "Tensão Comando", "Tensão Equipamento", "Gás Refrigerante",
                 "Qtd. Ventiladores (catálogo)", "Diâmetro Ventilador (catálogo)",
@@ -100,7 +101,7 @@ def _cabecalho_forcador(ws):
             c.border = _THIN_BORDER
     _cel_hdr(ws, 1, 9, "Descrição Comercial:", font=_HDR_FONT_11, align=_HDR_ALIGN_L)
     ws.merge_cells(start_row=1, start_column=9, end_row=1, end_column=11)
-    ws.merge_cells(start_row=2, start_column=9, end_row=10, end_column=28)
+    ws.merge_cells(start_row=2, start_column=9, end_row=10, end_column=26)
     for ri in range(2, 11):
         for ci in range(9, 29):
             c = ws.cell(row=ri, column=ci)
@@ -126,31 +127,36 @@ def _colunas_dados_forcador(ws):
     ws.merge_cells(start_row=r12, start_column=17, end_row=r13, end_column=17)
     _cel_hdr(ws, r12, 17, "VAZÃO DE AR")
     _cel_hdr(ws, r14, 17, "m³/h")
-    col_elet = 18
+    ws.merge_cells(start_row=r12, start_column=18, end_row=r12, end_column=21)
+    _cel_hdr(ws, r12, 18, "Pot. Elétrica")
+    ws.merge_cells(start_row=r13, start_column=18, end_row=r13, end_column=20)
+    _cel_hdr(ws, r13, 18, "DEGELO")
+    _cel_hdr(ws, r13, 21, "MOTORES")
+    _cel_hdr(ws, r14, 18, "Núcleo")
+    _cel_hdr(ws, r14, 19, "Bandeja")
+    _cel_hdr(ws, r14, 20, "(Watts)")
+    _cel_hdr(ws, r14, 21, "(Watts)")
+    col_t = 22
     for tensao in TENSOES_PADRAO:
-        ws.merge_cells(start_row=r12, start_column=col_elet, end_row=r12, end_column=col_elet + 3)
-        _cel_hdr(ws, r12, col_elet, TENSAO_ROTULOS[tensao])
-        ws.merge_cells(start_row=r13, start_column=col_elet, end_row=r13, end_column=col_elet + 1)
-        _cel_hdr(ws, r13, col_elet, "DEGELO")
-        ws.merge_cells(start_row=r13, start_column=col_elet + 2, end_row=r13, end_column=col_elet + 3)
-        _cel_hdr(ws, r13, col_elet + 2, "MOTORES")
-        _cel_hdr(ws, r14, col_elet, "(Watts)")
-        _cel_hdr(ws, r14, col_elet + 1, "(A)")
-        _cel_hdr(ws, r14, col_elet + 2, "(Watts)")
-        _cel_hdr(ws, r14, col_elet + 3, "(A)")
-        col_elet += 4
-    ws.merge_cells(start_row=r12, start_column=30, end_row=r12, end_column=42)
-    _cel_hdr(ws, r12, 30, "DIMENSÕES em mm")
-    dim_labels = [("Nº Fixações", 30), ("Comp. (mm)", 31), ("Larg. (mm)", 32), ("Alt. (mm)", 33),
-                  ("Linha Líq. (pol.)", 34), ("Linha Sucção  (pol.)", 35),
-                  ("Linha Gás Quente  (pol.)", 36), ("Válv. Equalização (pol.)", 37),
-                  ("Dreno (po.)", 38), ("Peso Líq. (Kg)", 39), ("Nº de Coletores", 40),
-                  ("Carga de Gás (Kg)", 41), ("Flecha de ar (m)", 42)]
+        ws.merge_cells(start_row=r12, start_column=col_t, end_row=r12, end_column=col_t + 1)
+        _cel_hdr(ws, r12, col_t, TENSAO_ROTULOS[tensao])
+        _cel_hdr(ws, r13, col_t, "DEGELO")
+        _cel_hdr(ws, r13, col_t + 1, "MOTORES")
+        _cel_hdr(ws, r14, col_t, "(A)")
+        _cel_hdr(ws, r14, col_t + 1, "(A)")
+        col_t += 2
+    ws.merge_cells(start_row=r12, start_column=28, end_row=r12, end_column=40)
+    _cel_hdr(ws, r12, 28, "DIMENSÕES em mm")
+    dim_labels = [("Nº Fixações", 28), ("Comp. (mm)", 29), ("Larg. (mm)", 30), ("Alt. (mm)", 31),
+                  ("Linha Líq. (pol.)", 32), ("Linha Sucção  (pol.)", 33),
+                  ("Linha Gás Quente  (pol.)", 34), ("Válv. Equalização (pol.)", 35),
+                  ("Dreno (po.)", 36), ("Peso Líq. (Kg)", 37), ("Nº de Coletores", 38),
+                  ("Carga de Gás (Kg)", 39), ("Flecha de ar (m)", 40)]
     for label, col in dim_labels:
         ws.merge_cells(start_row=r13, start_column=col, end_row=r14, end_column=col)
         _cel_hdr(ws, r13, col, label)
     for ri in range(r12, r15 := r14 + 1):
-        for ci in range(1, 43):
+        for ci in range(1, 41):
             ws.cell(row=ri, column=ci).border = _THIN_BORDER
     ws.column_dimensions["A"].width = 20
     for ci in range(2, 15):
@@ -158,9 +164,9 @@ def _colunas_dados_forcador(ws):
     for ci in range(15, 17):
         ws.column_dimensions[get_column_letter(ci)].width = 14
     ws.column_dimensions[get_column_letter(17)].width = 10
-    for ci in range(18, 30):
+    for ci in range(18, 28):
         ws.column_dimensions[get_column_letter(ci)].width = 10
-    for ci in range(30, 43):
+    for ci in range(28, 41):
         ws.column_dimensions[get_column_letter(ci)].width = 14
 
 
@@ -344,13 +350,13 @@ def _ler_dados_forcador(ws, cabecalho):
                 eletricas.append({"tensao": tensao, "degelo_a": da, "motores_a": ma})
             col_e += 2
         fisicos = {
-            "linha_liquido": v(34), "linha_succao": v(35), "linha_gas_quente": v(36),
-            "equalizador": v(37), "dreno": v(38), "peso_liquido_kg": v(39),
+            "linha_liquido": v(32), "linha_succao": v(33), "linha_gas_quente": v(34),
+            "equalizador": v(35), "dreno": v(36), "peso_liquido_kg": v(37),
             "carga_refrigerante_kg": None,
         }
         dimensionais = {
-            "comprimento_mm": v(31), "largura_mm": v(32), "altura_mm": v(33),
-            "num_fixacoes": v(30),
+            "comprimento_mm": v(29), "largura_mm": v(30), "altura_mm": v(31),
+            "num_fixacoes": v(28),
         }
         item = {
             "modelo": nome_modelo,
@@ -358,7 +364,7 @@ def _ler_dados_forcador(ws, cabecalho):
             "num_ventiladores": v(15),
             "diametro_ventilador_mm": v(16),
             "tipo_degelo": None,
-            "carga_gas_kg": v(41),
+            "carga_gas_kg": v(39),
             "pot_resistencia_degelo_w": pot_resistencia_degelo_w_planilha,
             "degelo_nucleo_qty": degelo_nucleo_qty,
             "degelo_bandeja_qty": degelo_bandeja_qty,
@@ -366,8 +372,8 @@ def _ler_dados_forcador(ws, cabecalho):
             "vazao_ar_m3h": v(17),
             "dt_referencia_c": cabecalho["dt_referencia_c"],
             "pdl_referencia_m": cabecalho["pdl_referencia_m"],
-            "flecha_ar_m": v(42),
-            "coletores_por_forcador": v(40),
+            "flecha_ar_m": v(40),
+            "coletores_por_forcador": v(38),
             "descricao_comercial": cabecalho["descricao_comercial"],
             "tipo_motor_ventilador": cabecalho["tipo_motor_ventilador"],
             "tipo_perfil": cabecalho["tipo_perfil"],
