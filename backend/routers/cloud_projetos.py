@@ -24,6 +24,7 @@ from ..models import (
     ComposicaoPrecoItem, CondicaoPagamentoProjeto, CondicaoPagamentoParcela,
     ComissaoVendedorProjeto, MargemNegociacaoProjeto,
     Vendedor, FatorVendaProjeto,
+    MaterialTela10, EquipamentoValorTela10,
 )
 
 router = APIRouter(prefix="/api/cloud", tags=["cloud"])
@@ -229,6 +230,8 @@ def _serializar_projeto(db: Session, projeto: Projeto) -> dict:
     data["portas"] = [_to_dict(p, ("id", "projeto_id")) for p in db.query(PortaFrigorifica).filter_by(projeto_id=projeto.id).all()]
     data["fatores_projeto"] = [_to_dict(f, ("id", "projeto_id")) for f in db.query(FatorVendaProjeto).filter_by(projeto_id=projeto.id).order_by(FatorVendaProjeto.ordem, FatorVendaProjeto.id).all()]
     data["composicao"] = [_to_dict(c, ("id", "projeto_id")) for c in db.query(ComposicaoPrecoItem).filter_by(projeto_id=projeto.id).all()]
+    data["materiais_tela10"] = [_to_dict(m, ("id", "projeto_id")) for m in db.query(MaterialTela10).filter_by(projeto_id=projeto.id).order_by(MaterialTela10.ordem, MaterialTela10.id).all()]
+    data["equipamentos_valor_tela10"] = [_to_dict(e, ("id", "projeto_id")) for e in db.query(EquipamentoValorTela10).filter_by(projeto_id=projeto.id).all()]
 
     cond = db.query(CondicaoPagamentoProjeto).filter_by(projeto_id=projeto.id).first()
     if cond:
@@ -373,6 +376,12 @@ def _importar_projeto(db: Session, data: dict) -> int:
         if old_fator and old_fator in id_fvp:
             c_data["fator_id"] = id_fvp[old_fator]
         db.add(ComposicaoPrecoItem(**c_data, projeto_id=novo_pid))
+
+    for m in data.get("materiais_tela10", []):
+        db.add(MaterialTela10(**_filtrar(MaterialTela10, m, ("id", "projeto_id")), projeto_id=novo_pid))
+
+    for e in data.get("equipamentos_valor_tela10", []):
+        db.add(EquipamentoValorTela10(**_filtrar(EquipamentoValorTela10, e, ("id", "projeto_id")), projeto_id=novo_pid))
 
     cond_pag = data.get("condicao_pagamento")
     if cond_pag:
