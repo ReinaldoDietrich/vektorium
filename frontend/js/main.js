@@ -407,11 +407,12 @@ async function sairDoApp() {
     }
   }
 
+  let deveSair = true;
   try {
     if (querSalvar) {
       mostrarLoading('Salvando todos os dados...');
       const flushOk = await _flushTodasAsTelas();
-      if (!flushOk) { esconderLoading(); return false; }
+      if (!flushOk) { esconderLoading(); deveSair = false; return false; }
       for (let t = 0; t < 3; t++) {
         try {
           const r = await api.post('/api/workspace/salvar-todos');
@@ -440,13 +441,15 @@ async function sairDoApp() {
 
   } finally {
     esconderLoading();
-    const overlay = document.getElementById('overlaySaida');
-    if (overlay) overlay.style.display = 'flex';
+    if (deveSair) {
+      const overlay = document.getElementById('overlaySaida');
+      if (overlay) overlay.style.display = 'flex';
 
-    if (window.vektorium && typeof window.vektorium.sair === 'function') {
-      await window.vektorium.sair();
-    } else {
-      location.reload();
+      if (window.vektorium && typeof window.vektorium.sair === 'function') {
+        await window.vektorium.sair();
+      } else {
+        location.reload();
+      }
     }
   }
   return true;
