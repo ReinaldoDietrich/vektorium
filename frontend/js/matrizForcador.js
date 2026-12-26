@@ -139,5 +139,6 @@ function mf_coletarMatriz(container, matrizBase) {
   return {
     fabricante: matrizBase.fabricante, linha: matrizBase.linha, versao_catalogo: matrizBase.versao_catalogo,
     temps: temps.filter(t => t !== ''), tensoes: tensoes.filter(t => t !== ''), modelos,
+    campos_linha: matrizBase.campos_linha || {},
   };
 }
