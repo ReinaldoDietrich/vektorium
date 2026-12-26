@@ -1,9 +1,15 @@
 """SE-282: Adicionar colunas fpi e pdl_referencia_m à tabela forcador_linhas
 e copiar do primeiro modelo de cada linha."""
 import sqlite3, os, sys
+from pathlib import Path
 
-DB = os.path.join(os.path.dirname(__file__), "..", "..", "dados", "carga_termica.db")
-if not os.path.isfile(DB):
+_APPDATA = os.environ.get("VEKTORIUM_APPDATA")
+if _APPDATA:
+    DB = Path(_APPDATA) / "database" / "carga_termica.db"
+else:
+    DB = Path(__file__).resolve().parent.parent.parent / "database" / "carga_termica.db"
+
+if not DB.is_file():
     print(f"ERRO: banco não encontrado em {DB}")
     sys.exit(1)
 
