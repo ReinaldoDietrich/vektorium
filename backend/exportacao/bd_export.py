@@ -40,8 +40,8 @@ def _norm_tensao(t):
 
 def _preencher_cabecalho_forcador(ws, lin, modelos):
     """Preenche o cabeçalho do Forçador (linhas 1-10) com dados do banco."""
-    fpi_lin = modelos[0].fpi if modelos else None
-    pdl_lin = modelos[0].pdl_referencia_m if modelos else None
+    fpi_lin = getattr(lin, "fpi", None) or (modelos[0].fpi if modelos else None)
+    pdl_lin = getattr(lin, "pdl_referencia_m", None) or (modelos[0].pdl_referencia_m if modelos else None)
     dt_lin = modelos[0].dt_referencia_c if modelos else None
     ws.cell(row=1, column=2, value=lin.versao_catalogo or "")
     ws.cell(row=2, column=2, value=lin.fabricante.nome if lin.fabricante else "")
@@ -150,9 +150,9 @@ def exportar_forcadores(db, fabricante=None, linha_nome=None, fpi=None, pdl=None
     if linha_nome:
         linhas = [l for l in linhas if l.nome == linha_nome]
     if fpi is not None:
-        linhas = [l for l in linhas if any(md.fpi == fpi for md in l.modelos)]
+        linhas = [l for l in linhas if (getattr(l, 'fpi', None) or (l.modelos[0].fpi if l.modelos else None)) == fpi]
     if pdl is not None:
-        linhas = [l for l in linhas if any(md.pdl_referencia_m == pdl for md in l.modelos)]
+        linhas = [l for l in linhas if (getattr(l, 'pdl_referencia_m', None) or (l.modelos[0].pdl_referencia_m if l.modelos else None)) == pdl]
     linhas = [l for l in linhas if l.modelos]
 
     wb = openpyxl.Workbook()

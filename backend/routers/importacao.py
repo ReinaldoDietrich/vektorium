@@ -62,9 +62,10 @@ def confirmar_excel(payload: dict = Body(...), db: Session = Depends(get_db)):
                      "acao": "sem_alteracoes", "observacao": item.get("observacao")}
             resultado["linhas"].append(r)
             continue
+        campos_linha = matriz.get("campos_linha")
         r = salvar_grupo(db, matriz["fabricante"], matriz["linha"], matriz["versao_catalogo"], modelos, nome_arquivo,
                           fatores_gas=item.get("fatores_gas"), campos=item.get("campos"),
-                          id_pai=item.get("id_pai"))
+                          id_pai=item.get("id_pai"), campos_linha=campos_linha)
         resultado["linhas"].append(r)
     return resultado
 

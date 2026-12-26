@@ -13,7 +13,7 @@ CAMPOS_FISICOS = ["linha_liquido", "linha_succao", "linha_gas_quente", "equaliza
 CAMPOS_DIMENSIONAIS = ["comprimento_mm", "largura_mm", "altura_mm", "num_fixacoes"]
 
 
-def modelos_para_matriz(fabricante: str, linha: str, versao_catalogo: str, modelos: list) -> dict:
+def modelos_para_matriz(fabricante: str, linha: str, versao_catalogo: str, modelos: list, campos_linha: dict = None) -> dict:
     """modelos: lista de dicts no formato 'item' (capacidades/eletricas como listas)."""
     temps = sorted({c["temp_evaporacao_c"] for md in modelos for c in md.get("capacidades", [])}, reverse=True)
     tensoes = sorted({e["tensao"] for md in modelos for e in md.get("eletricas", []) if e.get("tensao")})
@@ -35,7 +35,8 @@ def modelos_para_matriz(fabricante: str, linha: str, versao_catalogo: str, model
         linhas_matriz.append(item)
 
     return {"fabricante": fabricante, "linha": linha, "versao_catalogo": versao_catalogo,
-            "temps": temps, "tensoes": tensoes, "modelos": linhas_matriz}
+            "temps": temps, "tensoes": tensoes, "modelos": linhas_matriz,
+            "campos_linha": campos_linha or {}}
 
 
 def matriz_para_modelos(matriz: dict) -> list:

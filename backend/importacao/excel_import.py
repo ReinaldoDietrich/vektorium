@@ -530,7 +530,12 @@ def montar_preview(db: Session, conteudo: bytes) -> dict:
                     status = "nova_versao"
                     observacao = f"Substitui a versão anterior: {linha_anterior.versao_catalogo}."
 
-        matriz = modelos_para_matriz(nome_fabricante, nome_linha, versao_catalogo, modelos)
+        campos_linha = {}
+        for cl in ["tipo_motor_ventilador", "tipo_perfil", "operacao_sugerida", "tipo_degelo_linha", "fpi", "pdl_referencia_m"]:
+            valor = next((mp.get(cl) for mp in modelos if mp.get(cl) is not None), None)
+            if valor is not None:
+                campos_linha[cl] = valor
+        matriz = modelos_para_matriz(nome_fabricante, nome_linha, versao_catalogo, modelos, campos_linha=campos_linha)
         fatores_gas = fatores_gas_por_linha.get((nome_fabricante, nome_linha), [])
         campos = campos_por_linha.get((nome_fabricante, nome_linha), [])
         resultado["linhas"].append({"status": status, "observacao": observacao, "matriz": matriz,
@@ -542,7 +547,7 @@ def montar_preview(db: Session, conteudo: bytes) -> dict:
 def salvar_grupo(db: Session, fabricante: str, linha_nome: str, versao_catalogo: str, modelos: list,
                   nome_arquivo: str = None, fatores_gas: list = None,
                   payload_completo: bool = False, campos: list = None,
-                  id_pai: str | None = None) -> dict:
+                  id_pai: str | None = None, campos_linha: dict = None) -> dict:
     """Grava (cria ou atualiza) uma linha inteira com seus modelos/capacidades/elétrica/físicos/
     dimensionais. Usado tanto pela confirmação de importação Excel quanto pela edição manual da
     matriz de uma linha já existente.
@@ -659,10 +664,19 @@ def salvar_grupo(db: Session, fabricante: str, linha_nome: str, versao_catalogo:
     descricao_linha = next((mp.get("descricao_comercial") for mp in modelos if mp.get("descricao_comercial")), None)
     if descricao_linha:
         linha.descricao_comercial = descricao_linha
-    for campo_linha in ["tipo_motor_ventilador", "tipo_perfil", "operacao_sugerida", "tipo_degelo_linha"]:
-        valor = next((mp.get(campo_linha) for mp in modelos if mp.get(campo_linha)), None)
+    all_campos_linha = campos_linha or {}
+    for campo_txt in ["tipo_motor_ventilador", "tipo_perfil", "operacao_sugerida", "tipo_degelo_linha"]:
+        valor = all_campos_linha.get(campo_txt) or next((mp.get(campo_txt) for mp in modelos if mp.get(campo_txt)), None)
         if valor is not None:
-            setattr(linha, campo_linha, valor)
+            setattr(linha, campo_txt, valor)
+    for campo_num in ["fpi", "pdl_referencia_m"]:
+        valor = all_campos_linha.get(campo_num)
+        if valor is None:
+            valor = next((mp.get(campo_num) for mp in modelos if mp.get(campo_num) is not None), None)
+        if valor is not None:
+            setattr(linha, campo_num, valor)
+            for md_obj in linha.modelos:
+                setattr(md_obj, campo_num, valor)
     db.commit()
 
     if campos:

@@ -445,6 +445,8 @@ class LinhaForcador(Base):
     tipo_perfil = Column(String)
     operacao_sugerida = Column(String)
     tipo_degelo_linha = Column(String)
+    fpi = Column(Integer)
+    pdl_referencia_m = Column(Float)
 
     fabricante = relationship("Fabricante", back_populates="linhas_forcador")
     modelos = relationship("ModeloForcador", back_populates="linha", cascade="all, delete-orphan")

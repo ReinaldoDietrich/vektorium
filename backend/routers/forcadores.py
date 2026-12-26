@@ -41,8 +41,8 @@ def exportar_bd_opcoes(db: Session = Depends(get_db)):
     linhas = db.query(m.LinhaForcador).all()
     fabricantes = sorted({l.fabricante.nome for l in linhas if l.fabricante})
     linha_nomes = sorted({l.nome for l in linhas})
-    fpis = sorted({md.fpi for l in linhas for md in l.modelos if md.fpi is not None})
-    pdls = sorted({md.pdl_referencia_m for l in linhas for md in l.modelos if md.pdl_referencia_m is not None})
+    fpis = sorted({l.fpi or (l.modelos[0].fpi if l.modelos else None) for l in linhas} - {None})
+    pdls = sorted({l.pdl_referencia_m or (l.modelos[0].pdl_referencia_m if l.modelos else None) for l in linhas} - {None})
     return {"fabricantes": fabricantes, "linhas": linha_nomes, "fpis": fpis, "pdls": pdls}
 
 CAMPOS_MODELO = {"modelo", "fpi", "num_ventiladores", "diametro_ventilador_mm", "tipo_degelo", "carga_gas_kg",
@@ -121,6 +121,12 @@ def atualizar_linha(linha_id: int, payload: dict = Body(...), db: Session = Depe
     for k, v in payload.items():
         if hasattr(obj, k):
             setattr(obj, k, v)
+    if "fpi" in payload:
+        for md in obj.modelos:
+            md.fpi = payload["fpi"]
+    if "pdl_referencia_m" in payload:
+        for md in obj.modelos:
+            md.pdl_referencia_m = payload["pdl_referencia_m"]
     db.commit()
     return model_to_dict(obj)
 

@@ -234,6 +234,8 @@ async function t6_abrirLinha(id, linhasCache) {
   document.getElementById('f6_linhaTipoPerfil').value = linha.tipo_perfil || '';
   document.getElementById('f6_linhaOperacao').value = linha.operacao_sugerida || '';
   document.getElementById('f6_linhaTipoDegelo').value = linha.tipo_degelo_linha || '';
+  document.getElementById('f6_linhaFpi').value = linha.fpi != null ? linha.fpi : '';
+  document.getElementById('f6_linhaPdl').value = linha.pdl_referencia_m != null ? linha.pdl_referencia_m : '';
   t6_renderFotoPreview(linha.imagem_path);
   // Guarda o id no momento da abertura: se o usuário trocar de linha antes das respostas
   // chegarem, as respostas desta chamada (agora desatualizada) são descartadas em vez de
@@ -302,6 +304,8 @@ async function t6_salvarLinha() {
           tipo_perfil: document.getElementById('f6_linhaTipoPerfil').value || null,
           operacao_sugerida: document.getElementById('f6_linhaOperacao').value || null,
           tipo_degelo_linha: document.getElementById('f6_linhaTipoDegelo').value || null,
+          fpi: document.getElementById('f6_linhaFpi').value ? parseInt(document.getElementById('f6_linhaFpi').value) : null,
+          pdl_referencia_m: document.getElementById('f6_linhaPdl').value ? parseFloat(document.getElementById('f6_linhaPdl').value) : null,
         }) },
       { nome: 'Matriz de Modelos', fn: () => api.put(`/api/forcadores/linhas/${t6_linhaAtualId}/matriz`, matrizEditada) },
       { nome: 'Fatores de Gás', fn: () => api.put(`/api/forcadores/linhas/${t6_linhaAtualId}/fatores-gas`, { fatores }) },
