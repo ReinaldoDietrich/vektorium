@@ -171,7 +171,7 @@ async function ativarProjetoNaTela(proj) {
       if (escolha === 'salvar') {
         try {
           window._skipRefreshArvore = true;
-          if (typeof window.t1_salvarProjeto === 'function') await window.t1_salvarProjeto();
+          if (typeof window._flushTodasAsTelas === 'function') await window._flushTodasAsTelas();
           await api.post('/api/workspace/salvar-todos');
         } catch (_) {}
         finally { window._skipRefreshArvore = false; }

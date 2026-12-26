@@ -308,6 +308,78 @@ function mostrarPopupTrocarProjeto() {
   });
 }
 
+async function _flushTodasAsTelas() {
+  const tarefas = [
+    { nome: 'Dados Gerais (Tela 1)', fn: () => {
+        if (typeof t1_salvarProjeto === 'function' && t1_editandoProjetoId
+            && document.getElementById('p_pasta_salvamento').value)
+          return t1_salvarProjeto();
+      }},
+    { nome: 'Câmara Completo (Tela 2)', fn: () => {
+        if (typeof t2_salvarCamara === 'function' && t2_editandoId && !t2_fechada)
+          return t2_salvarCamara();
+      }},
+    { nome: 'Câmara Simples (Tela 3)', fn: () => {
+        if (typeof t3_salvarCamara === 'function' && t3_editandoId && !t3_fechada)
+          return t3_salvarCamara();
+      }},
+    { nome: 'Expositor (Tela 4)', fn: () => {
+        if (typeof t4_salvarExpositor === 'function' && t4_editandoId && !t4_fechada)
+          return t4_salvarExpositor();
+      }},
+    { nome: 'Observação Compilação (Tela 5)', fn: () => {
+        if (typeof t5_salvarObservacao === 'function' && state.projetoId)
+          return t5_salvarObservacao();
+      }},
+    { nome: 'Tensão Quadro Linhas (Tela 5)', fn: () => {
+        if (typeof t5_salvarQuadroTensaoFonte === 'function' && state.projetoId)
+          return t5_salvarQuadroTensaoFonte();
+      }},
+    { nome: 'Observação Consumo (Tela D)', fn: () => {
+        if (typeof t9_salvarObservacao === 'function' && state.projetoId)
+          return t9_salvarObservacao();
+      }},
+    { nome: 'Placas e Dimensões (Tela E)', fn: () => {
+        if (typeof t10_salvarPlacas === 'function' && state.projetoId)
+          return t10_salvarPlacas();
+      }},
+    { nome: 'Rack Paralelo (Tela F)', fn: () => {
+        if (typeof t11_salvar === 'function' && t11_rackAtual && !t11_fechada)
+          return t11_salvar();
+      }},
+    { nome: 'Margem Negociação (Tela G)', fn: () => {
+        if (typeof t17_salvarMargemNegociacao === 'function' && state.projetoId)
+          return t17_salvarMargemNegociacao();
+      }},
+    { nome: 'Impostos Projeto (Tela G)', fn: () => {
+        if (typeof t17_salvarImpostosProjeto === 'function' && state.projetoId)
+          return t17_salvarImpostosProjeto();
+      }},
+    { nome: 'Itens Composição pendentes (Tela G)', fn: () => {
+        if (typeof t17_waitForSaves === 'function')
+          return t17_waitForSaves();
+      }},
+  ];
+  for (const t of tarefas) {
+    for (let tentativa = 1; tentativa <= 10; tentativa++) {
+      try {
+        await t.fn();
+        break;
+      } catch (err) {
+        if (tentativa === 10) {
+          alert('ERRO: Não foi possível salvar ' + t.nome +
+                '.\n\nSeus dados NÃO foram salvos.' +
+                '\n\nO aplicativo NÃO será fechado.' +
+                '\nSalve manualmente antes de tentar sair novamente.');
+          return false;
+        }
+        await new Promise(r => setTimeout(r, 500));
+      }
+    }
+  }
+  return true;
+}
+
 async function sairDoApp() {
   let querSalvar = true;
   try {
@@ -336,6 +408,9 @@ async function sairDoApp() {
 
   try {
     if (querSalvar) {
+      mostrarLoading('Salvando todos os dados...');
+      const flushOk = await _flushTodasAsTelas();
+      if (!flushOk) { esconderLoading(); return false; }
       for (let t = 0; t < 3; t++) {
         try {
           const r = await api.post('/api/workspace/salvar-todos');
@@ -404,6 +479,9 @@ async function logoutDoApp() {
 
   try {
     if (querSalvar) {
+      mostrarLoading('Salvando todos os dados...');
+      const flushOk = await _flushTodasAsTelas();
+      if (!flushOk) { esconderLoading(); return false; }
       for (let t = 0; t < 3; t++) {
         try {
           const r = await api.post('/api/workspace/salvar-todos');
@@ -447,11 +525,12 @@ async function logoutDoApp() {
     if (cfg && cfg.valor > 0) minutos = cfg.valor;
   } catch (_) {}
   setInterval(async () => {
-    const ov = document.getElementById('overlayCarregamento');
-    const jaAtivo = ov && ov.classList.contains('ativo');
-    if (!jaAtivo) mostrarLoading('Salvando...');
-    try { await api.post('/api/workspace/salvar-todos'); } catch (_) {}
-    if (!jaAtivo) esconderLoading();
+    mostrarLoading('Salvando todos os dados...');
+    try {
+      await _flushTodasAsTelas();
+      await api.post('/api/workspace/salvar-todos');
+    } catch (_) {}
+    esconderLoading();
   }, minutos * 60 * 1000);
 })();
 
