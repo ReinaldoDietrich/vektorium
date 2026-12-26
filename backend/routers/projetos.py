@@ -137,6 +137,29 @@ def _wal_checkpoint():
         conn.close()
 
 
+def _rotacionar_backups(pasta, prefixo, max_itens=5):
+    try:
+        itens = [e for e in _os.listdir(pasta) if e.startswith(prefixo)]
+        if len(itens) <= max_itens:
+            return
+        itens_com_tempo = []
+        for nome in itens:
+            caminho = _os.path.join(pasta, nome)
+            itens_com_tempo.append((caminho, _os.path.getmtime(caminho)))
+        itens_com_tempo.sort(key=lambda x: x[1])
+        excedentes = len(itens_com_tempo) - max_itens
+        for caminho, _ in itens_com_tempo[:excedentes]:
+            try:
+                if _os.path.isdir(caminho):
+                    shutil.rmtree(caminho)
+                else:
+                    _os.remove(caminho)
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
 def _backup_banco_para_pasta():
     _os.makedirs(_BACKUP_BANCO, exist_ok=True)
     ts = _timestamp()
@@ -144,6 +167,7 @@ def _backup_banco_para_pasta():
     destino = _os.path.join(_BACKUP_BANCO, nome)
     _wal_checkpoint()
     shutil.copy2(str(DB_PATH), destino)
+    _rotacionar_backups(_BACKUP_BANCO, "carga_termica_BACKUP_", 5)
     return destino
 
 
@@ -164,6 +188,7 @@ def _backup_sistema_para_pasta():
     ini = _os.path.join(_INSTALL_DIR, "iniciar_app.py")
     if _os.path.isfile(ini):
         shutil.copy2(ini, _os.path.join(pasta_destino, "iniciar_app.py"))
+    _rotacionar_backups(_BACKUP_SISTEMA, "Sistema_BACKUP_", 5)
     return pasta_destino
 
 
