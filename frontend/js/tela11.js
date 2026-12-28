@@ -559,6 +559,19 @@ async function t11_comp_salvarPercentual(pct) {
 let t11_condOpcoes = null;
 let t11_filtrosDisponiveis = null;  // fpis/polos_rpm disponíveis — carregados em t11_carregarCondensador
 
+async function t11_recarregarOpcoesFiltradas() {
+  if (!t11_rackAtual) return;
+  const fpi = document.getElementById('t11_cond_filtroFpi').value;
+  const polos = document.getElementById('t11_cond_filtroPolos').value;
+  let url = `/api/rack-paralelo/${t11_rackAtual.id}/condensador-opcoes`;
+  const params = [];
+  if (fpi) params.push(`filtro_fpi=${encodeURIComponent(fpi)}`);
+  if (polos) params.push(`filtro_polos_rpm=${encodeURIComponent(polos)}`);
+  if (params.length) url += '?' + params.join('&');
+  t11_condOpcoes = await api.get(url);
+  t11_popularBarraCondensador();
+}
+
 // Campos rack-nível ainda habilitados/desabilitados pelo Tipo Condensador.
 const T11_CAMPOS_CONDENSADOR_SELECAO = ['t11_cond_filtroFpi', 't11_cond_filtroPolos', 't11_cond_filtroProtecao'];
 
@@ -603,8 +616,7 @@ async function t11_carregarOpcoesCondensador() {
     await api.put(`/api/sistemas/${sistemaId}`, { delta_condensacao: 10 });
   }
   t11_atualizarDisponibilidadeCondensador(tipoCondensador);
-  t11_condOpcoes = await api.get(`/api/rack-paralelo/${t11_rackAtual.id}/condensador-opcoes`);
-  t11_popularBarraCondensador();
+  await t11_recarregarOpcoesFiltradas();
   t11_renderOpcoesCondensador();
 }
 
@@ -749,9 +761,11 @@ async function t11_addOpcaoCondensador() {
   if (!t11_rackAtual) return;
   const fabId = document.getElementById('t11_cond_addFab').value || null;
   const linhaId = document.getElementById('t11_cond_addLinha').value || null;
-  const body = {};
-  if (fabId) body.fabricante_id_condensador = Number(fabId);
-  if (linhaId) body.linha_id_condensador = Number(linhaId);
+  if (!fabId || !linhaId) {
+    alert('Selecione Fabricante e Linha.');
+    return;
+  }
+  const body = { fabricante_id_condensador: Number(fabId), linha_id_condensador: Number(linhaId) };
   await api.post(`/api/rack-paralelo/${t11_rackAtual.id}/condensadores`, body);
   await t11_recarregarRacks(true);
 }
@@ -768,8 +782,7 @@ async function t11_onTipoCondensadorChange() {
     if (sist) sist.selecao_condensador_ar = selCond;
     t11_rackAtual = await api.put(`/api/rack-paralelo/${t11_rackAtual.id}`, { tipo_condensador: tipoCondensadorNome || null });
     t11_atualizarDisponibilidadeCondensador(tipoCondensadorNome);
-    t11_condOpcoes = await api.get(`/api/rack-paralelo/${t11_rackAtual.id}/condensador-opcoes`);
-    t11_popularBarraCondensador();
+    await t11_recarregarOpcoesFiltradas();
     t11_renderOpcoesCondensador();
     await t11_carregarCondensador();
   } finally { esconderLoading(); }
@@ -800,6 +813,7 @@ async function t11_salvarFiltroCondensador() {
       protecao_aletas_condensador: prot,
     });
     await t11_carregarCondensador();
+    await t11_recarregarOpcoesFiltradas();
   } finally { esconderLoading(); }
 }
 

@@ -672,15 +672,22 @@ def atualizar_posicao(rack_id: int, posicao: int, payload: dict = Body(...), db:
 # ---------- Seleção de Condensador Remoto (Fase 2, catálogo da Tela C) ----------
 
 @router.get("/{rack_id}/condensador-opcoes")
-def condensador_opcoes(rack_id: int, db: Session = Depends(get_db)):
+def condensador_opcoes(rack_id: int, filtro_fpi: int = None, filtro_polos_rpm: str = None,
+                       db: Session = Depends(get_db)):
     """Fabricantes e linhas de condensador disponíveis pro rack, já filtrados pelo Tipo Condensador
-    (Plano/V/Onboard) escolhido aqui na Tela 6. Retorna IDs numéricos (padrão forçador)."""
+    (Plano/V/Onboard) e pelos filtros globais FPI/Polos. Retorna IDs numéricos (padrão forçador)."""
     rack = db.get(m.RackParalelo, rack_id)
     if not rack:
         raise HTTPException(404, "Rack não encontrado")
     linhas = db.query(m.LinhaCondensadorRemoto).filter(m.LinhaCondensadorRemoto.ativo_comercial.is_(True)).all()
     if rack.tipo_condensador:
         linhas = [l for l in linhas if (l.tipo_estrutura or "") == rack.tipo_condensador]
+    if filtro_fpi is not None or (filtro_polos_rpm is not None and filtro_polos_rpm != ""):
+        linhas_filtradas = []
+        for l in linhas:
+            if any(cc_calc._passa_filtro(md, filtro_fpi, filtro_polos_rpm) for md in l.modelos):
+                linhas_filtradas.append(l)
+        linhas = linhas_filtradas
     fab_ids_com_linha = set()
     linhas_por_fab_id = {}
     for l in linhas:
