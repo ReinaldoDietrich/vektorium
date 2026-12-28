@@ -17,7 +17,7 @@ function mf_renderMatriz(container, matriz, opts) {
   opts = opts || {};
   const temps = (matriz.temps || []).slice();
   const tensoes = (matriz.tensoes || []).slice();
-  const eletLabels = [['Degelo A', 'degelo_a'], ['Motor A', 'motores_a']];
+  const eletLabels = [['Degelo W', 'degelo_w'], ['Degelo A', 'degelo_a'], ['Motor W', 'motores_w'], ['Motor A', 'motores_a']];
 
   const stickyColStyle = 'position:sticky;left:0;';
 
@@ -107,12 +107,12 @@ function mf_coletarMatriz(container, matrizBase) {
     });
     const eletricas = {};
     const eletInputs = Array.from(tr.querySelectorAll('.mf-elet'));
-    const camposEletPorTensao = 2;
+    const camposEletPorTensao = 4;
     tensoes.forEach((t, ti) => {
       if (t === '') return;
       const grupo = eletInputs.slice(ti * camposEletPorTensao, ti * camposEletPorTensao + camposEletPorTensao);
       const obj = {};
-      const campos = ['degelo_a', 'motores_a'];
+      const campos = ['degelo_w', 'degelo_a', 'motores_w', 'motores_a'];
       grupo.forEach((el, gi) => { obj[campos[gi]] = el.value === '' ? null : parseNumBR(el.value); });
       eletricas[t] = obj;
     });
