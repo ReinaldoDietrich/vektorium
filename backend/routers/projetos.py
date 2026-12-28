@@ -698,8 +698,14 @@ def gerar_revisao(projeto_id: int, db: Session = Depends(get_db)):
         # R00 pai + R01 filha) — bug real encontrado em produção (projeto 2026.027).
         orig.codigo_base = base
     prox = (db.query(func.max(m.Projeto.revisao)).filter(m.Projeto.codigo_base == base).scalar() or 0) + 1
+    # Sempre copiar dados da revisão mais recente do grupo, não do projeto clicado —
+    # se o usuário gera revisão da R00 mas já existe R01, a nova R02 deve ter dados da R01.
+    fonte = db.query(m.Projeto).filter(
+        m.Projeto.codigo_base == base,
+        m.Projeto.revisao == prox - 1
+    ).first() or orig
 
-    novo = m.Projeto(**_cols(orig, {"id"}))
+    novo = m.Projeto(**_cols(fonte, {"id"}))
     novo.codigo_base = base
     novo.revisao = prox
     novo.revisao_de = orig.id
@@ -708,7 +714,7 @@ def gerar_revisao(projeto_id: int, db: Session = Depends(get_db)):
     db.flush()
 
     map_cc, map_cs = {}, {}   # câmara antiga -> nova (pra remapear Painéis/Portas da Tela E)
-    for s in orig.sistemas:
+    for s in fonte.sistemas:
         ns = m.SistemaRefrigeracao(**_cols(s, {"id", "projeto_id"}), projeto_id=novo.id)
         db.add(ns)
         db.flush()
@@ -759,41 +765,41 @@ def gerar_revisao(projeto_id: int, db: Session = Depends(get_db)):
     db.flush()
 
     # Tela E — Painéis/Portas (projeto_id + câmaras remapeadas; ambiente não climatizado fica sem câmara)
-    for pt in db.query(m.PainelTermico).filter_by(projeto_id=orig.id).all():
+    for pt in db.query(m.PainelTermico).filter_by(projeto_id=fonte.id).all():
         db.add(m.PainelTermico(**_cols(pt, {"id", "projeto_id", "camara_completo_id", "camara_simples_id"}),
             projeto_id=novo.id, camara_completo_id=map_cc.get(pt.camara_completo_id),
             camara_simples_id=map_cs.get(pt.camara_simples_id)))
-    for pf in db.query(m.PortaFrigorifica).filter_by(projeto_id=orig.id).all():
+    for pf in db.query(m.PortaFrigorifica).filter_by(projeto_id=fonte.id).all():
         db.add(m.PortaFrigorifica(**_cols(pf, {"id", "projeto_id", "camara_completo_id", "camara_simples_id"}),
             projeto_id=novo.id, camara_completo_id=map_cc.get(pf.camara_completo_id),
             camara_simples_id=map_cs.get(pf.camara_simples_id)))
 
     # Tela 7 — Resumo de Materiais
-    for mt in db.query(m.MaterialTela10).filter_by(projeto_id=orig.id).all():
+    for mt in db.query(m.MaterialTela10).filter_by(projeto_id=fonte.id).all():
         db.add(m.MaterialTela10(**_cols(mt, {"id", "projeto_id"}), projeto_id=novo.id))
 
     # Tela 10 — Valores de Equipamentos
-    for ev in db.query(m.EquipamentoValorTela10).filter_by(projeto_id=orig.id).all():
+    for ev in db.query(m.EquipamentoValorTela10).filter_by(projeto_id=fonte.id).all():
         db.add(m.EquipamentoValorTela10(**_cols(ev, {"id", "projeto_id"}), projeto_id=novo.id))
 
     # Tela 10 — Composição de Preço (itens de todos os blocos)
-    for ci in db.query(m.ComposicaoPrecoItem).filter_by(projeto_id=orig.id).all():
+    for ci in db.query(m.ComposicaoPrecoItem).filter_by(projeto_id=fonte.id).all():
         db.add(m.ComposicaoPrecoItem(**_cols(ci, {"id", "projeto_id"}), projeto_id=novo.id))
 
     # Tela 10 — Condições de Pagamento (config)
-    for cp in db.query(m.CondicaoPagamentoProjeto).filter_by(projeto_id=orig.id).all():
+    for cp in db.query(m.CondicaoPagamentoProjeto).filter_by(projeto_id=fonte.id).all():
         db.add(m.CondicaoPagamentoProjeto(**_cols(cp, {"id", "projeto_id"}), projeto_id=novo.id))
 
     # Tela 10 — Parcelas de Pagamento (agenda)
-    for pp in db.query(m.CondicaoPagamentoParcela).filter_by(projeto_id=orig.id).all():
+    for pp in db.query(m.CondicaoPagamentoParcela).filter_by(projeto_id=fonte.id).all():
         db.add(m.CondicaoPagamentoParcela(**_cols(pp, {"id", "projeto_id"}), projeto_id=novo.id))
 
     # Tela 10 — Comissão de Vendedores
-    for cv in db.query(m.ComissaoVendedorProjeto).filter_by(projeto_id=orig.id).all():
+    for cv in db.query(m.ComissaoVendedorProjeto).filter_by(projeto_id=fonte.id).all():
         db.add(m.ComissaoVendedorProjeto(**_cols(cv, {"id", "projeto_id"}), projeto_id=novo.id))
 
     # Tela 10 — Margem de Negociação (projeto_id é PK, não tem coluna id)
-    mn = db.query(m.MargemNegociacaoProjeto).filter_by(projeto_id=orig.id).first()
+    mn = db.query(m.MargemNegociacaoProjeto).filter_by(projeto_id=fonte.id).first()
     if mn:
         db.add(m.MargemNegociacaoProjeto(**_cols(mn, {"projeto_id"}), projeto_id=novo.id))
 
@@ -801,7 +807,7 @@ def gerar_revisao(projeto_id: int, db: Session = Depends(get_db)):
     db.refresh(novo)
     from pathlib import Path as _Path
     from ..utils import nome_vek_projeto
-    pasta = novo.pasta_salvamento or orig.pasta_salvamento
+    pasta = novo.pasta_salvamento or fonte.pasta_salvamento
     if pasta:
         novo_path_vek = str(_Path(pasta) / nome_vek_projeto(novo))
         workspace.registrar_projeto_novo(novo.id, novo_path_vek, novo.codigo_base)
