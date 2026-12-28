@@ -270,8 +270,6 @@
               <select id="sGas" data-id-campo="T120"><option value="">—</option></select></div>
             <div><label class="lbl">Válvula de Expansão</label>
               <select id="sExp" data-id-campo="T121"><option value="">—</option></select></div>
-            <div><label class="lbl">Fabricante Válvula</label>
-              <select id="sFabricanteValvula" data-id-campo="T122"><option value="">—</option></select></div>
             <div><label class="lbl">Temp. Evaporação (°C)</label><input type="text" id="sTempEvap" data-id-campo="T123"></div>
             <div><label class="lbl">&nbsp;</label><button class="btn" id="btnAddSistema">+</button></div>
           </div>
@@ -1550,7 +1548,7 @@ CP/SP — com / sem supervisão</pre>
         </div>
         <div class="grid g4" style="margin-bottom:10px;">
           <div><label class="lbl">Nome do Catálogo/Linha</label><input type="text" id="c15_linhaNome"></div>
-          <div><label class="lbl">Tipo Estrutura</label><input type="text" id="c15_linhaEstrutura"></div>
+          <div><label class="lbl">Tipo Estrutura</label><select id="c15_linhaEstrutura"><option value="">—</option><option>Plano (Fluxo Vertical)</option><option>Plano Onboard</option><option>V (Fluxo Horizontal)</option></select></div>
           <div><label class="lbl">DT de Catálogo (°C) <span class="sub">— delta de condensação em que as capacidades foram medidas; usado na correção proporcional</span></label>
             <input type="text" id="c15_linhaDtCatalogo"></div>
           <div><label class="lbl">Id Comercial <span class="sub">— auto-gerado, categoria 7 = Condensador Remoto</span></label>

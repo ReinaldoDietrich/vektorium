@@ -60,7 +60,7 @@ def opcoes(sistema_id: int, db: Session = Depends(get_db)):
         raise HTTPException(404, "Sistema não encontrado")
     tipo_codigo = (sistema.tipo_expansao or "").strip()
     tipo = idc.nome_por_codigo(db, tipo_codigo) or tipo_codigo  # nome atual da árvore, resolvido fresco
-    fabricante = (sistema.fabricante_valvula or "").strip()
+    fabricante = ((idc.nome_por_codigo(db, sistema.fabricante_valvula_expansao) if sistema.fabricante_valvula_expansao else None) or sistema.fabricante_valvula or "").strip()
     gas = (idc.gas_nome(db, sistema.gas_refrigerante) or "").strip()
 
     tipo_nomes_op = [tipo] if tipo else []

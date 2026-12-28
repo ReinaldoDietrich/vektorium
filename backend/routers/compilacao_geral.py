@@ -219,7 +219,7 @@ def _bloco_forcadores(db, camara, calc, tensao_comando):
         # Modelo Comercial do forçador — ainda sem fonte de dado definida (usuário vai decidir depois
         # qual composição/valor usar aqui, mesmo espírito do Modelo Comercial do Rack).
         "modelo_comercial": None,
-        "fabricante_valvula": (valv or {}).get("fabricante") or camara.sistema.fabricante_valvula,
+        "fabricante_valvula": (valv or {}).get("fabricante") or (idc.nome_por_codigo(db, camara.sistema.fabricante_valvula_expansao) if camara.sistema.fabricante_valvula_expansao else camara.sistema.fabricante_valvula),
         "modelo_valvula": rotulo_valv if rotulo_valv != "—" else None,
         "modelo_valvula_base": rotulo_valv_base if rotulo_valv_base != "—" else None,
         "valvula_qtd_unit": considerado.get("coletores_por_forcador") or 1,
@@ -316,10 +316,9 @@ def _bloco_rack_uc(db, sistema, carga_requerida, camaras_out, fator_qtd_gas=1.0)
         projeto = sistema.projeto
         return {
             "tipo_equipamento": "Rack Paralelo", "fonte": "rack",
-            # Rack não tem "modelo técnico" (sob medida, sem catálogo comercial — só UC tem).
-            # "Modelo Comercial" é gerado automaticamente, não é mais texto livre.
             "quantidade_compressores": rack.quantidade_compressores, "modelo_tecnico": None,
             "modelo_comercial": _modelo_comercial_rack(rack, sistema, carga_total_fornecida),
+            "modelo_exibicao": _modelo_comercial_rack(rack, sistema, carga_total_fornecida),
             "tensao": projeto.tensao_equipamentos if projeto else None,
             "linha_compressor": rack.linha_compressor, "fabricante_compressor": rack.fabricante_compressor,
             "modelo_compressor": modelo_compressor,

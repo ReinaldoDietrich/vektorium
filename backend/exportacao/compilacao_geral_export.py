@@ -52,7 +52,7 @@ BLOCO_FORCADORES = [
 ]
 BLOCO_RACK = [
     ("tipo_equipamento", "Tipo de Equipamento"), ("quantidade_compressores", "Quantidade de Compressores/Rack"),
-    ("modelo_exibicao", "Modelo técnico"), ("modelo_tecnico", "Nomenclatura Comercial"), ("tensao", "Tensão"),
+    ("modelo_exibicao", "Modelo Rack / Unid. Condensadora"), ("modelo_tecnico", "Nomenclatura Comercial"), ("tensao", "Tensão"),
     ("linha_compressor", "Linha Compressor"), ("fabricante_compressor", "Fabricante Compressor"),
     ("modelo_compressor", "Modelo Compressor"), ("cop_compressor", "COP Compressor"),
     ("capacidade_compressor_kcal_h", "Capacidade Compressor (kcal/h)"),

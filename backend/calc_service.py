@@ -113,7 +113,7 @@ def _valvulas_do_forcador(db, row, coletores_por_forcador: int, cap_req_kcal_h=N
     sistema na Tela 1 (ou mover a câmara de sistema) deixava o layout num tipo e o dropdown de
     modelos em outro (bug real: layout Eletrônica exibindo modelo Termostático TEN2)."""
     qtd_valv = vl.qtd_valvulas(row.quantidade or 1, coletores_por_forcador)
-    fab_atual = (sistema.fabricante_valvula if sistema else None)
+    fab_atual = (idc.nome_por_codigo(db, sistema.fabricante_valvula_expansao) if sistema and sistema.fabricante_valvula_expansao else sistema.fabricante_valvula if sistema else None)
     # tipo_expansao do Sistema é o CÓDIGO da árvore (aprovado 2026-08-08) — resolve pro nome atual
     # aqui, na hora de exibir/repassar, pra manter o texto idêntico ao que já aparecia antes.
     tipo_atual = idc.nome_por_codigo(db, sistema.tipo_expansao) if sistema and sistema.tipo_expansao else None
@@ -231,7 +231,7 @@ def _serializar_camara_completo(db: Session, camara: m.CamaraCompleto) -> dict:
         "sistema_gas_refrigerante": idc.gas_nome(db, sistema.gas_refrigerante) if sistema else None,
         "sistema_temp_evaporacao": sistema.temp_evaporacao if sistema else None,
         "sistema_delta_condensacao": sistema.delta_condensacao if sistema else None,
-        "sistema_fabricante_valvula": sistema.fabricante_valvula if sistema else None,
+        "sistema_fabricante_valvula": (idc.nome_por_codigo(db, sistema.fabricante_valvula_expansao) if sistema and sistema.fabricante_valvula_expansao else sistema.fabricante_valvula if sistema else None),
         "sistema_tipo_expansao": sistema.tipo_expansao if sistema else None,
         "sistema_quantidade_degelo_dia": sistema.quantidade_degelo_dia if sistema else 4,
         "projeto_temp_ambiente": projeto.temp_ambiente if projeto else None,
@@ -914,7 +914,7 @@ def _serializar_camara_simples(db: Session, camara: m.CamaraSimples) -> dict:
         "sistema_gas_refrigerante": idc.gas_nome(db, sistema.gas_refrigerante) if sistema else None,
         "sistema_temp_evaporacao": sistema.temp_evaporacao if sistema else None,
         "sistema_delta_condensacao": sistema.delta_condensacao if sistema else None,
-        "sistema_fabricante_valvula": sistema.fabricante_valvula if sistema else None,
+        "sistema_fabricante_valvula": (idc.nome_por_codigo(db, sistema.fabricante_valvula_expansao) if sistema and sistema.fabricante_valvula_expansao else sistema.fabricante_valvula if sistema else None),
         "sistema_tipo_expansao": sistema.tipo_expansao if sistema else None,
         "sistema_quantidade_degelo_dia": sistema.quantidade_degelo_dia if sistema else 4,
         "projeto_temp_ambiente": projeto.temp_ambiente if projeto else None,

@@ -272,17 +272,20 @@ def resolver_ids_avulsos_sistema(db, sistema, tipo_comando: str) -> set:
                    sistema.fabricante_valvula_expansao, sistema.linha_valvula_expansao):
         if codigo:
             ids.add(codigo)
-    fab_valv = (sistema.fabricante_valvula or "").strip()
-    tipo_exp = sistema.tipo_expansao
-    if fab_valv and tipo_exp:
-        filhos = db.query(m.IdComercial).filter(
-            m.IdComercial.codigo.like(f"{tipo_exp}.%"),
-            ~m.IdComercial.codigo.like(f"{tipo_exp}.%.%"),
-        ).all()
-        for f in filhos:
-            if (f.nome or "").strip().lower() == fab_valv.lower():
-                ids.add(f.codigo)
-                break
+    if sistema.fabricante_valvula_expansao:
+        ids.add(sistema.fabricante_valvula_expansao)
+    else:
+        fab_valv = (sistema.fabricante_valvula or "").strip()
+        tipo_exp = sistema.tipo_expansao
+        if fab_valv and tipo_exp:
+            filhos = db.query(m.IdComercial).filter(
+                m.IdComercial.codigo.like(f"{tipo_exp}.%"),
+                ~m.IdComercial.codigo.like(f"{tipo_exp}.%.%"),
+            ).all()
+            for f in filhos:
+                if (f.nome or "").strip().lower() == fab_valv.lower():
+                    ids.add(f.codigo)
+                    break
     return ids
 
 

@@ -108,10 +108,6 @@ async function initTela1() {
   document.getElementById('p_cep_obra').addEventListener('input', () => t1_mascararCep('p_cep_obra'));
   document.getElementById('p_temp_ambiente').addEventListener('input', t1_atualizarTempAposCondensador);
   document.getElementById('sTempEvap').addEventListener('input', t1_atualizarClassificacaoSistema);
-  document.getElementById('sExp').addEventListener('change', () => {
-    const exp = document.getElementById('sExp').value;
-    t1_carregarFabricantesValvula(exp, document.getElementById('sFabricanteValvula').value, false);
-  });
   t1_carregarClassificacoesSistema();
   document.getElementById('btnAddSistema').addEventListener('click', t1_salvarSistema);
   document.getElementById('btnRevelarFormSistema').addEventListener('click', () => {
@@ -736,7 +732,7 @@ async function t1_salvarProjeto() {
 }
 
 // ---- Sistemas ----
-const T1_CAMPOS_SISTEMA = ['sNome', 'sNivel', 'sGas', 'sExp', 'sFabricanteValvula', 'sTempEvap', 'sTipoCompressao', 'sEstruturaCompressao',
+const T1_CAMPOS_SISTEMA = ['sNome', 'sNivel', 'sGas', 'sExp', 'sTempEvap', 'sTipoCompressao', 'sEstruturaCompressao',
   'sPartida', 'sAutomacao', 'sAutomacaoFabricante', 'sTipoAutomacaoLinhas', 'sAutomacaoLinhasFabricante',
   'sModeloControladorLinhas', 'sModeloControladorEquipamentos',
   'sTempAposCondensador', 'sTempAposSubresfriamento', 'sModoOperacao',
@@ -828,7 +824,6 @@ function t1_mostrarFormSistema(mostrar) {
 
 function t1_limparFormSistema() {
   T1_CAMPOS_SISTEMA.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-  t1_carregarFabricantesValvula('', '', false);   // sem tipo → lista de fabricante-válvula vazia
   t1_popularCamposArvoreFixos(null);
   t1_editandoSistemaId = null;
   document.getElementById('btnAddSistema').textContent = '+';
@@ -866,7 +861,7 @@ function t1_renderSistemas() {
     const revisarTag = s.precisa_revisar ? ' <span style="color:#b45309;font-size:10px;">⚠ revisar lançamentos</span>' : '';
     const compressaoResumo = [s.tipo_compressao, s.estrutura_compressao, s.partida, s.automacao, s.automacao_fabricante]
       .map(t1_nomePorCodigo).filter(Boolean).join(' · ') || '—';
-    const expansaoResumo = [t1_nomePorCodigo(s.tipo_expansao), t1_nomePorCodigo(s.fabricante_valvula_expansao) || t1_nomePorCodigo(s.fabricante_valvula) || s.fabricante_valvula,
+    const expansaoResumo = [t1_nomePorCodigo(s.tipo_expansao), t1_nomePorCodigo(s.fabricante_valvula_expansao),
       t1_nomePorCodigo(s.tipo_automacao_linhas), t1_nomePorCodigo(s.automacao_linhas_fabricante)]
       .filter(Boolean).join(' · ') || '—';
     const condensacaoResumo = t1_nomePorCodigo(s.selecao_condensador_ar) || (s.tipo_compressao === '4.1.1' ? 'Plano Onboard' : '—');
@@ -888,39 +883,9 @@ function t1_renderSistemas() {
   if (window.t1uc_render) window.t1uc_render();
 }
 
-// An.04 — "Fabricante Válvula" data-driven: opções vêm da Tabela de Válvulas (Tela A) filtradas pelo
-// tipo (Termostática/Eletrônica), não mais fixas no HTML. `preservarLegado`=true (ao carregar um
-// sistema salvo) injeta o valor salvo como "(legado)" se ele não estiver mais na tabela — nunca
-// perde o dado. `false` (troca manual de tipo) reseta o fabricante que não vale para o novo tipo.
-async function t1_carregarFabricantesValvula(tipo, selecionado, preservarLegado) {
-  const sel = document.getElementById('sFabricanteValvula');
-  if (!sel) return;
-  const t = (tipo || '').trim();
-  let fabs = [];
-  if (t) {
-    try { const r = await api.get(`/api/valvulas-expansao/fabricantes?tipo=${encodeURIComponent(t)}`); fabs = r.fabricantes || []; }
-    catch (e) { fabs = []; }
-  }
-  sel.innerHTML = '<option value="">—</option>' + fabs.map(f => `<option>${f}</option>`).join('');
-  const v = selecionado || '';
-  if (v && !fabs.includes(v)) {
-    if (preservarLegado) {
-      const opt = document.createElement('option');
-      opt.value = v; opt.textContent = v + ' (legado)';
-      sel.appendChild(opt);
-      sel.value = v;
-    } else {
-      sel.value = '';
-    }
-  } else {
-    sel.value = v;
-  }
-}
-
 async function t1_editarSistema(id) {
   const s = state.sistemas.find(x => x.id === id);
   document.getElementById('sNome').value = s.nome || '';
-  await t1_carregarFabricantesValvula(s.tipo_expansao, s.fabricante_valvula, true);   // An.04: lista vem da Tabela de Válvulas
   document.getElementById('sTempEvap').value = s.temp_evaporacao ?? '';
   t1_atualizarClassificacaoSistema();
   await t1_carregarArvoreIds();   // busca a árvore de novo — pega nós cadastrados na mesma sessão, sem precisar recarregar o app
@@ -957,7 +922,6 @@ async function t1_salvarSistema() {
   const payload = {
     nome, classificacao: document.getElementById('sNivel').value, gas_refrigerante: document.getElementById('sGas').value,
     tipo_expansao: document.getElementById('sExp').value,
-    fabricante_valvula: document.getElementById('sFabricanteValvula').value || null,
     temp_evaporacao: parseNumBR(document.getElementById('sTempEvap').value),
     tipo_compressao: document.getElementById('sTipoCompressao').value || null,
     estrutura_compressao: document.getElementById('sEstruturaCompressao').value || null,

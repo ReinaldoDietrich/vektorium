@@ -49,7 +49,7 @@ const T12_BLOCO_FORCADORES = [
 const T12_BLOCO_RACK = [
   ['tipo_equipamento', 'Tipo de Equipamento'], ['quantidade_paralelo', 'Quantidade Rack', 0],
   ['quantidade_compressores', 'Quantidade de Compressores/Rack', 0],
-  ['modelo_tecnico', 'Modelo técnico'], ['tensao', 'Tensão'],
+  ['modelo_exibicao', 'Modelo Rack / Unid. Condensadora'], ['tensao', 'Tensão'],
   ['linha_compressor', 'Linha Compressor'], ['fabricante_compressor', 'Fabricante Compressor'],
   ['modelo_compressor', 'Modelo Compressor'], ['cop_compressor', 'COP Compressor', 2],
   ['capacidade_compressor_kcal_h', 'Capacidade Compressor (kcal/h)'],

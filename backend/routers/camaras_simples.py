@@ -167,7 +167,7 @@ def _provisionar_valvula(db: Session, camara: m.CamaraSimples, forcador: m.Forca
     tipo_expansao_nome = (idc.nome_por_codigo(db, sistema.tipo_expansao) if sistema and sistema.tipo_expansao else None)
     db.add(m.ValvulaSelecaoSimples(
         forcador_selecao_id=forcador.id, considerado=True,
-        fabricante=(sistema.fabricante_valvula if sistema else None) or "—",
+        fabricante=(idc.nome_por_codigo(db, sistema.fabricante_valvula_expansao) if sistema and sistema.fabricante_valvula_expansao else sistema.fabricante_valvula if sistema else None) or "—",
         tipo_expansao=tipo_expansao_nome or "Eletrônica",
     ))
 
