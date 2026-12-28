@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session, selectinload
 from .. import models as m
 from ..database import get_db
 from ..utils import model_to_dict, list_to_dict, chave_ordem_camara
-from ..calc_service import calcular_camara_completo_seguro as calcular_camara_completo, _modelo_para_calculo
+from ..calc_service import calcular_camara_completo_seguro as calcular_camara_completo, _modelo_para_calculo, _tensao_incompativel
 from ..calculos import forcador as fc
 from ..calculos.comum import capacidade_requerida
 from .. import id_comercial as idc
@@ -361,17 +361,21 @@ def add_forcador_auto(camara_id: int, payload: dict = Body(...), db: Session = D
     carga_base_24h = snapshot.get("carga_termica_total_24h", 0) - snapshot.get("q8_forcadores", 0)
     fator_seg = camara.fator_seguranca or 10
     tempo_func = camara.tempo_func_compressores or 18
+    projeto = db.get(m.Projeto, sistema.projeto_id)
+    tensao_comando = projeto.tensao_comando if projeto else None
     linhas = (db.query(m.LinhaForcador)
               .filter_by(fabricante_id=fabricante_id, ativo_comercial=True)
               .all())
     linhas = [l for l in linhas
               if _operacao_compativel(l.operacao_sugerida, classificacao)
-              and _degelo_compativel(l.tipo_degelo_linha, tipo_degelo)]
+              and _degelo_compativel(l.tipo_degelo_linha, tipo_degelo)
+              and (not l.pdl_referencia_m or not camara.pedireito or camara.pedireito <= l.pdl_referencia_m)]
     if not linhas:
         raise HTTPException(404, f"Nenhuma linha compatível para classificação '{classificacao}' e degelo '{tipo_degelo}'.")
     candidatos = []
     for linha in linhas:
-        modelos_calc = [_modelo_para_calculo(md) for md in linha.modelos]
+        modelos_calc = [_modelo_para_calculo(md) for md in linha.modelos
+                        if not _tensao_incompativel(md, tensao_comando)]
         if not modelos_calc:
             continue
         fator_gas_obj = None

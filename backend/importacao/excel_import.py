@@ -28,11 +28,13 @@ TENSAO_ROTULOS = {"220V/1F": "Tensão: 220V - 1F", "220V/3F": "Tensão: 220V - 3
 LINHA_DADOS_INICIO = 15
 
 BC_PERFIL = ["Baixo", "Médio", "Alto", "Túnel", "Duplo Fluxo"]
-BC_OPERACAO = ["Salas de Preparo", "Resfriados", "Congelados", "Congelamento Rápido",
-               "Resfriados + Congelados", "Todos (Exceção Túnel)"]
+BC_OPERACAO = ["Sistema Alta", "Sistema Média", "Sistema Baixa", "Sistema Cong. Rápido",
+               "Sistema Alta + Sistema Média", "Sistema Média + Sistema Baixa",
+               "Sistema Baixa + Sistema Cong. Rápido", "Todos (Exceção Túnel)"]
 BC_TIPO_DEGELO = ["Ar Forçado", "Elétrico", "Gás Quente Total", "Gás Quente Parcial",
                   "Ar Forçado + Elétrico", "Ar Forçado + Elétrico + Gás Quente Total",
-                  "Ar Forçado + Elétrico + Gás Quente Parcial", "Todos"]
+                  "Ar Forçado + Elétrico + Gás Quente Parcial",
+                  "Elétrico + Gás Quente Total + Gás Quente Parcial", "Todos"]
 BC_NOME_CARD = ["Modelo Pesquisa", "Acabamento", "Acessórios", "Conexões", "Degelo",
                 "Embalagem", "Espaçamento aletas", "Glicó", "Orifício", "Qtd. Ventiladores",
                 "Tensão Elétrica", "Tipo Motor", "Tubos", "Versão", "Circuitos",
