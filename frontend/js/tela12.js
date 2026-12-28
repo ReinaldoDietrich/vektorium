@@ -21,6 +21,8 @@ const T12_BLOCO_DADOS_ENTRADA = [
   ['num_portas', 'Nº de Portas (total)', 0], ['portas', 'Portas (detalhe por porta)'],
   ['fonte_ar_paredes', 'Fonte do Ar das Paredes'], ['temp_adjacente', 'Temp. Adjacente Paredes (°C)'],
   ['umidade_adjacente', 'Umidade Adjacente Paredes (%)'],
+  ['isolamento_parede', 'Isolamento Parede'], ['isolamento_teto', 'Isolamento Teto'],
+  ['isolamento_piso', 'Isolamento Piso'],
 ];
 const T12_BLOCO_MEMORIAL = [
   ['q1_produto', 'Q1 - Produto (kcal/h)'], ['q2_embalagem', 'Q2 - Embalagem (kcal/h)'],
@@ -33,7 +35,7 @@ const T12_BLOCO_MEMORIAL = [
 ];
 const T12_BLOCO_FORCADORES = [
   ['quantidade', 'Quantidade de Evaporadores/Câmara', 0], ['fornecedor', 'Fornecedor'],
-  ['modelo_evp', 'Modelo EVP'], ['modelo_comercial', 'Modelo Comercial'],
+  ['modelo_evp', 'Modelo EVP'],
   ['fabricante_valvula', 'Fabricante Válvula de Expansão'], ['modelo_valvula', 'Modelo Válvula de Expansão'],
   ['gas_refrigerante', 'Gás Refrigerante'],
   ['capacidade_unit_kcal_h', 'Capacidade unit. (kcal/h)'], ['diametro_ventilador_mm', 'Tamanho Ventilador (mm)', 0],
@@ -43,12 +45,11 @@ const T12_BLOCO_FORCADORES = [
   ['corrente_resist_degelo_a', 'Corrente Resist. Degelo (A)'], ['flecha_ar_m', 'Flecha de Ar (m)'],
   ['trocas_de_ar', 'Trocas de Ar (h/24)'], ['quantidade_gas_kg', 'Quantidade de Gás (kg)'],
   ['folga_tecnica_pct', 'Folga Técnica (%)'],
-  ['ilum_w', 'Potência Iluminação (W)', 0], ['ilum_a', 'Corrente Iluminação (A)'],
 ];
 const T12_BLOCO_RACK = [
   ['tipo_equipamento', 'Tipo de Equipamento'], ['quantidade_paralelo', 'Quantidade Rack', 0],
   ['quantidade_compressores', 'Quantidade de Compressores/Rack', 0],
-  ['modelo_tecnico', 'Modelo técnico'], ['modelo_comercial', 'Modelo Comercial'], ['tensao', 'Tensão'],
+  ['modelo_tecnico', 'Modelo técnico'], ['tensao', 'Tensão'],
   ['linha_compressor', 'Linha Compressor'], ['fabricante_compressor', 'Fabricante Compressor'],
   ['modelo_compressor', 'Modelo Compressor'], ['cop_compressor', 'COP Compressor', 2],
   ['capacidade_compressor_kcal_h', 'Capacidade Compressor (kcal/h)'],

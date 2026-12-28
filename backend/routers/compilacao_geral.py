@@ -112,7 +112,7 @@ def _bloco_memorial(calc, tipo):
             "q3_penetracao": calc.get("q3_penetracao"), "q4_infiltracao": calc.get("q4_infiltracao"),
             "q5_pessoas": calc.get("q5_pessoas"), "q6_iluminacao": calc.get("q6_iluminacao"),
             "q7_equipamentos": calc.get("q7_equipamentos"), "q8_forcadores": calc.get("q8_forcadores"),
-            "q9_desumidificacao": calc.get("q9_desumidificacao"),
+            "q9_desumidificacao": calc.get("q9_desumidificacao") or None,
             "carga_degelo_kcal_h": degelo_h,
             "total_24h": calc.get("carga_termica_total_24h")}
 
@@ -123,6 +123,20 @@ RESPONSABILIDADE_DADOS_ENTRADA_PADRAO = (
     "O dimensionamento assume que refletem as condições reais de operação; qualquer divergência "
     "entre estes dados e a operação real altera a carga térmica calculada e o desempenho do sistema."
 )
+
+
+def _fmt_isolamento(iso):
+    if not iso:
+        return None
+    esp = f" {iso.espessura_mm}mm" if iso.espessura_mm else ""
+    return f"{iso.material}{esp}"
+
+
+def _fmt_isolamento_piso(iso):
+    if not iso:
+        return None
+    esp = f" {iso.espessura_mm}mm" if iso.espessura_mm else ""
+    return f"{iso.material}{esp}"
 
 
 def _bloco_dados_entrada(camara, tipo, projeto):
@@ -164,6 +178,9 @@ def _bloco_dados_entrada(camara, tipo, projeto):
         # consulta (não editável aqui, só referência de onde a fonte de ar realmente vem).
         "temp_adjacente": camara.temp_adjacente if adjacente else (projeto.temp_ambiente if projeto else None),
         "umidade_adjacente": camara.umidade_adjacente if adjacente else (projeto.ur_externa if projeto else None),
+        "isolamento_parede": _fmt_isolamento(camara.isolamento_parede),
+        "isolamento_teto": _fmt_isolamento(camara.isolamento_teto),
+        "isolamento_piso": _fmt_isolamento_piso(camara.isolamento_piso),
     }
 
 
@@ -466,6 +483,9 @@ def _montar_compilacao_geral(db: Session, projeto_id: int):
                       .options(selectinload(m.SistemaRefrigeracao.camaras_completo).selectinload(m.CamaraCompleto.forcadores),
                                selectinload(m.SistemaRefrigeracao.camaras_completo).selectinload(m.CamaraCompleto.equipamentos),
                                selectinload(m.SistemaRefrigeracao.camaras_completo).selectinload(m.CamaraCompleto.portas),
+                               selectinload(m.SistemaRefrigeracao.camaras_completo).selectinload(m.CamaraCompleto.isolamento_parede),
+                               selectinload(m.SistemaRefrigeracao.camaras_completo).selectinload(m.CamaraCompleto.isolamento_teto),
+                               selectinload(m.SistemaRefrigeracao.camaras_completo).selectinload(m.CamaraCompleto.isolamento_piso),
                                selectinload(m.SistemaRefrigeracao.camaras_simples).selectinload(m.CamaraSimples.forcadores),
                                selectinload(m.SistemaRefrigeracao.expositores).selectinload(m.Expositor.modelo_expositor),
                                selectinload(m.SistemaRefrigeracao.racks))
