@@ -13,9 +13,9 @@ from ._estilo import (celula, barra, cabecalho_tabela, autosize, fmt_br,
 COLUNAS = ["Item", "Descrição", "Fabricante", "Centro de Custo", "Fator de Venda",
            "Quantidade", "Custo Unit. (R$)", "Custo Total (R$)",
            "Margem Contribuição (R$)", "Impostos (R$)", "Comissões (R$)",
-           "Valor Unit. Venda S/ Contribuição (R$)",
-           "Valor Total Venda S/ Contribuição (R$)",
-           "Valor Venda C/ Margem Contribuição e Negociação (R$)"]
+           "Valor Total Venda (R$)",
+           "Valor Venda C/ Negociação (R$)",
+           "Observação"]
 _NCOLS = len(COLUNAS)
 
 _COLUNAS_RESUMO_BLOCO = ["Centro de Custo", "Custo Total", "Impostos", "Comissões",
@@ -301,20 +301,24 @@ def gerar_excel_composicao_completa_formulas(projeto, composicao, resumo, orcame
     linha += 1
     celula(ws_p, linha, 1, "ICMS (Vendas/Peças/Revenda) %", negrito=True, alinhamento=ESQUERDA)
     _celula_editavel(ws_p, linha, 2, (empresa.pct_imposto_vendas if empresa else 0) or 0)
+    ws_p.cell(row=linha, column=2).number_format = '0.0%'
     linha_icms = linha
     linha += 1
     celula(ws_p, linha, 1, "ISS (Serviços) %", negrito=True, alinhamento=ESQUERDA)
     _celula_editavel(ws_p, linha, 2, (empresa.pct_imposto_servicos if empresa else 0) or 0)
+    ws_p.cell(row=linha, column=2).number_format = '0.0%'
     linha_iss = linha
     linha += 1
 
     celula(ws_p, linha, 1, "Soma Comissão Vendedores %", negrito=True, alinhamento=ESQUERDA)
     _celula_editavel(ws_p, linha, 2, soma_comissao or 0)
+    ws_p.cell(row=linha, column=2).number_format = '0.0%'
     linha_soma_comissao = linha
     linha += 1
 
     celula(ws_p, linha, 1, "Margem de Negociação %", negrito=True, alinhamento=ESQUERDA)
     _celula_editavel(ws_p, linha, 2, margem_negociacao_pct or 0)
+    ws_p.cell(row=linha, column=2).number_format = '0.0%'
     linha_margem_neg = linha
     linha += 2
 
@@ -334,6 +338,7 @@ def gerar_excel_composicao_completa_formulas(projeto, composicao, resumo, orcame
         _celula_editavel(ws_p, linha, 1, cod or "—")
         _celula_editavel(ws_p, linha, 2, tipo or "—")
         _celula_editavel(ws_p, linha, 3, margem or 0)
+        ws_p.cell(row=linha, column=3).number_format = '0.0%'
         _celula_editavel(ws_p, linha, 4, tfat or "Próprio")
         _celula_editavel(ws_p, linha, 5, desc or "—", alinhamento=ESQUERDA)
         _celula_editavel(ws_p, linha, 6, 1 if ac is not False else 0)
@@ -483,7 +488,7 @@ def gerar_excel_composicao_completa_formulas(projeto, composicao, resumo, orcame
     _aba_resumo_formulas(wb, projeto, resumo, comp_nome, item_linhas, primeira_item, ultima_item)
 
     # --- Aba Tabela de Orçamento com Fórmulas ---
-    _aba_orcamento_formulas(wb, projeto, orcamento, comp_nome, item_linhas, primeira_item, ultima_item)
+    orc_total_row = _aba_orcamento_formulas(wb, projeto, orcamento, comp_nome, item_linhas, primeira_item, ultima_item)
 
     # --- Aba Comissionamento com Fórmulas ---
     _aba_comissionamento_formulas(wb, projeto, com, comp_nome, primeira_item, ultima_item)
@@ -492,7 +497,7 @@ def gerar_excel_composicao_completa_formulas(projeto, composicao, resumo, orcame
     _aba_dre_formulas(wb, projeto, dre, comp_nome, item_linhas, primeira_item, ultima_item)
 
     # --- Aba Condições de Pagamento com Fórmulas ---
-    _aba_condicoes_pagamento_formulas(wb, projeto, agenda)
+    _aba_condicoes_pagamento_formulas(wb, projeto, agenda, orc_total_row)
 
     buf = io.BytesIO()
     wb.save(buf)
@@ -536,10 +541,11 @@ def _aba_resumo_formulas(wb, projeto, resumo, comp_nome, item_linhas, pri, ult):
             for ci, campo in enumerate(_CAMPOS_RESUMO_BLOCO, start=2):
                 col_letra = campos_col.get(campo, "M")
                 rng_val = f"{comp_nome}!${col_letra}${pri}:${col_letra}${ult}"
+                rng_val_safe = f"IF(ISNUMBER({rng_val}),{rng_val},0)"
                 if cc_code:
-                    formula = f'=SUMPRODUCT(({rng_bloco}="{bloco}")*({rng_cc}="{cc_code}")*({rng_incl}=1)*{rng_val})'
+                    formula = f'=SUMPRODUCT(({rng_bloco}="{bloco}")*({rng_cc}="{cc_code}")*({rng_incl}=1)*{rng_val_safe})'
                 else:
-                    formula = f'=SUMPRODUCT(({rng_bloco}="{bloco}")*({rng_cc}="")*({rng_incl}=1)*{rng_val})'
+                    formula = f'=SUMPRODUCT(({rng_bloco}="{bloco}")*({rng_cc}="")*({rng_incl}=1)*{rng_val_safe})'
                 _celula_formula(ws, r, ci, formula)
             linhas_cc.append(r)
             linha += 1
@@ -663,6 +669,7 @@ def _aba_orcamento_formulas(wb, projeto, orcamento, comp_nome, item_linhas, pri,
 
     ws.freeze_panes = "A1"
     autosize(ws, ncols)
+    return tg_r
 
 
 def _aba_comissionamento_formulas(wb, projeto, com, comp_nome, pri, ult):
@@ -678,7 +685,7 @@ def _aba_comissionamento_formulas(wb, projeto, com, comp_nome, pri, ult):
     rng_comissao = f"{comp_nome}!$K${pri}:$K${ult}"
 
     celula(ws, linha, 1, "Total Comissões Orçadas (da composição)", negrito=True, alinhamento=ESQUERDA)
-    _celula_formula(ws, linha, 2, f"=SUMPRODUCT({rng_incl}*{rng_comissao})")
+    _celula_formula(ws, linha, 2, f"=SUMPRODUCT(IF(ISNUMBER({rng_incl}),{rng_incl},0)*IF(ISNUMBER({rng_comissao}),{rng_comissao},0))")
     linha_total_comissoes = linha
     ref_total_com = f"B{linha_total_comissoes}"
     linha += 2
@@ -746,19 +753,22 @@ def _aba_dre_formulas(wb, projeto, dre, comp_nome, item_linhas, pri, ult):
     rng_neg = f"{comp_nome}!$M${pri}:$M${ult}"
     rng_imp = f"{comp_nome}!$J${pri}:$J${ult}"
     rng_ct = f"{comp_nome}!$H${pri}:$H${ult}"
+    rng_neg_safe = f"IF(ISNUMBER({rng_neg}),{rng_neg},0)"
+    rng_imp_safe = f"IF(ISNUMBER({rng_imp}),{rng_imp},0)"
+    rng_ct_safe = f"IF(ISNUMBER({rng_ct}),{rng_ct},0)"
 
     bloco_com = _BLOCO_COMISSOES
 
     r_receita_vendas = linha
     celula(ws, linha, 1, "Receita de Vendas", alinhamento=ESQUERDA)
     _celula_formula(ws, linha, 2,
-        f'=SUMPRODUCT(({rng_bloco}<>"{bloco_com}")*({rng_incl}=1)*{rng_neg})')
+        f'=SUMPRODUCT(({rng_bloco}<>"{bloco_com}")*({rng_incl}=1)*{rng_neg_safe})')
     linha += 1
 
     r_receita_comissoes = linha
     celula(ws, linha, 1, "Receita de Comissões de Indicação de Negócio", alinhamento=ESQUERDA)
     _celula_formula(ws, linha, 2,
-        f'=SUMPRODUCT(({rng_bloco}="{bloco_com}")*({rng_incl}=1)*{rng_neg})')
+        f'=SUMPRODUCT(({rng_bloco}="{bloco_com}")*({rng_incl}=1)*{rng_neg_safe})')
     linha += 1
 
     r_receita_bruta = linha
@@ -772,13 +782,13 @@ def _aba_dre_formulas(wb, projeto, dre, comp_nome, item_linhas, pri, ult):
     r_imp_vendas = linha
     celula(ws, linha, 1, "(-) Impostos sobre Vendas", alinhamento=ESQUERDA)
     _celula_formula(ws, linha, 2,
-        f'=-SUMPRODUCT(({rng_bloco}<>"{bloco_com}")*({rng_incl}=1)*{rng_imp})')
+        f'=-SUMPRODUCT(({rng_bloco}<>"{bloco_com}")*({rng_incl}=1)*{rng_imp_safe})')
     linha += 1
 
     r_imp_comissoes = linha
     celula(ws, linha, 1, "(-) Impostos sobre Comissões", alinhamento=ESQUERDA)
     _celula_formula(ws, linha, 2,
-        f'=-SUMPRODUCT(({rng_bloco}="{bloco_com}")*({rng_incl}=1)*{rng_imp})')
+        f'=-SUMPRODUCT(({rng_bloco}="{bloco_com}")*({rng_incl}=1)*{rng_imp_safe})')
     linha += 1
 
     r_impostos = linha
@@ -798,7 +808,7 @@ def _aba_dre_formulas(wb, projeto, dre, comp_nome, item_linhas, pri, ult):
     r_custo = linha
     celula(ws, linha, 1, "(-) Custo dos Materiais/Serviços", alinhamento=ESQUERDA)
     _celula_formula(ws, linha, 2,
-        f'=-SUMPRODUCT(({rng_bloco}<>"{bloco_com}")*({rng_incl}=1)*{rng_ct})')
+        f'=-SUMPRODUCT(({rng_bloco}<>"{bloco_com}")*({rng_incl}=1)*{rng_ct_safe})')
     linha += 1
 
     r_lucro_bruto = linha
@@ -840,7 +850,7 @@ def _aba_dre_formulas(wb, projeto, dre, comp_nome, item_linhas, pri, ult):
     autosize(ws, 2)
 
 
-def _aba_condicoes_pagamento_formulas(wb, projeto, agenda):
+def _aba_condicoes_pagamento_formulas(wb, projeto, agenda, orc_total_row=None):
     if not agenda or not agenda.get("parcelas"):
         return
     ws = wb.create_sheet("Condições de Pagamento")
@@ -850,16 +860,59 @@ def _aba_condicoes_pagamento_formulas(wb, projeto, agenda):
     celula(ws, linha, 1, f"CONDIÇÕES DE PAGAMENTO — {projeto.codigo_projeto or ''}", negrito=True,
            tamanho=14, alinhamento=ESQUERDA_LONGO, borda=False)
     linha += 2
+
+    config = agenda.get("config")
+    ref_total = None
+    ref_pct_sinal = None
+
+    if config and orc_total_row:
+        barra(ws, linha, "PARÂMETROS", ncols)
+        linha += 1
+        celula(ws, linha, 1, "Valor Total da Proposta", negrito=True, alinhamento=ESQUERDA)
+        _celula_formula(ws, linha, 2, f"='Tabela de Orçamento'!$E${orc_total_row}")
+        ws.cell(row=linha, column=2).number_format = _FMT_NUM
+        ref_total = f"B{linha}"
+        linha += 1
+        celula(ws, linha, 1, "Percentual Sinal (%)", negrito=True, alinhamento=ESQUERDA)
+        _celula_editavel(ws, linha, 2, config["percentual_sinal"] or 0)
+        ws.cell(row=linha, column=2).number_format = '0.0%'
+        ref_pct_sinal = f"B{linha}"
+        linha += 2
+
     cabecalho_tabela(ws, linha, colunas)
     linha += 1
+
+    parcelas = agenda["parcelas"]
+    qtd_parcelas = len([p for p in parcelas if p.get("ordem", 0) > 0])
     valor_linhas = []
-    for p in agenda["parcelas"]:
+    sinal_linha = None
+
+    for p in parcelas:
         celula(ws, linha, 1, p.get("descricao") or "—", alinhamento=ESQUERDA)
         _celula_editavel(ws, linha, 2, p.get("data") or "—")
-        _celula_editavel(ws, linha, 3, p.get("valor") or 0)
+        ordem = p.get("ordem", 0)
+
+        if ref_total and ref_pct_sinal:
+            if ordem == 0:
+                _celula_formula(ws, linha, 3, f"=ROUND({ref_total}*{ref_pct_sinal},2)")
+                sinal_linha = linha
+            elif sinal_linha and ordem == qtd_parcelas and qtd_parcelas > 1:
+                anteriores = "+".join(f"C{vl}" for vl in valor_linhas if vl != sinal_linha)
+                if anteriores:
+                    _celula_formula(ws, linha, 3, f"={ref_total}-C{sinal_linha}-({anteriores})")
+                else:
+                    _celula_formula(ws, linha, 3, f"={ref_total}-C{sinal_linha}")
+            elif sinal_linha and qtd_parcelas > 0:
+                _celula_formula(ws, linha, 3, f"=ROUND(({ref_total}-C{sinal_linha})/{qtd_parcelas},2)")
+            else:
+                _celula_editavel(ws, linha, 3, p.get("valor") or 0)
+        else:
+            _celula_editavel(ws, linha, 3, p.get("valor") or 0)
+
         ws.cell(row=linha, column=3).number_format = _FMT_NUM
         valor_linhas.append(linha)
         linha += 1
+
     celula(ws, linha, 1, "TOTAL", negrito=True, cor_fundo=COR_TOTAL, alinhamento=ESQUERDA)
     celula(ws, linha, 2, "", cor_fundo=COR_TOTAL)
     if valor_linhas:
