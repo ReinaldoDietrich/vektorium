@@ -115,7 +115,7 @@ Regras importantes:
 - A seção de Nomenclatura é opcional. Se o usuário não colou imagem, gere a aba "Nomenclatura" vazia (só cabeçalho + "Modelo Pesquisa").
 - Extraia TODOS os campos da tabela de nomenclatura se colada — inclusive opcionais/escolha do comprador (viram Modo "Manual").
 - Sempre mostre os dados extraídos ao usuário para revisão antes de gerar o .xlsx.
-- CAMINHO OBRIGATÓRIO: salvar em "B:\\Documentos Programas\\App Carga Térmica\\Documentos de Criação\\A - Catálogos\\1 - Forçadores\\", nome "Importacao_{Fabricante}_{Linha}.xlsx"."""
+- CAMINHO OBRIGATÓRIO: salvar na pasta de catálogos de forçadores do projeto, nome "Importacao_{Fabricante}_{Linha}.xlsx"."""
 
 
 def _adicionar_titulo(doc, texto, tamanho=16, cor=RGBColor(0x11, 0x18, 0x27)):

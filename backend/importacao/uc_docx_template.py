@@ -77,7 +77,7 @@ Regras importantes:
 - Para a tabela dimensional: use os campos "Coluna Dimensional = Comprimento/Largura/Altura" do cabeçalho para mapear as letras genéricas (A, L, P...) da imagem. Se o cabeçalho tiver um NÚMERO em vez de uma letra (ex.: "Largura = 357"), isso significa que essa medida é FIXA para todos os modelos — use esse valor direto, sem tentar mapear letra nenhuma para essa medida.
 - A seção 4 (Nomenclatura) e a seção 5 (Informações Gerais) são opcionais só no sentido de que o usuário pode deixá-las em branco (nesse caso gere a aba "Campos" vazia, só cabeçalho, e deixe "Descricao_Comercial" em branco em todas as linhas). Se o usuário escreveu o texto da seção 5, copie-o pra TODAS as linhas da aba "Unidades" (mesmo texto repetido, vale pro catálogo inteiro, não por modelo) — nunca invente texto se a seção estiver em branco.
 - Sempre mostre os dados extraídos ao usuário em formato de tabela, para revisão e confirmação, antes de gerar o .xlsx final.
-- CAMINHO OBRIGATÓRIO DE SALVAMENTO: salve o .xlsx em "B:\\Documentos Programas\\App Carga Térmica\\Documentos de Criação\\A - Catálogos\\2 - Unidades Condensadoras\\", nome "Importacao_UC_{Fabricante}_{Versao}.xlsx". Nunca em pasta temporária.
+- CAMINHO OBRIGATÓRIO DE SALVAMENTO: salve o .xlsx na pasta de catálogos de unidades condensadoras do projeto, nome "Importacao_UC_{Fabricante}_{Versao}.xlsx". Nunca em pasta temporária.
 - O arquivo deve ser importado na tela "Tela B — Unidades Condensadoras" do aplicativo (botão de upload)."""
 
 

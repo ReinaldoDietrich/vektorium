@@ -111,11 +111,11 @@ class PainelComercialManager:
     def configurar_pasta(self, pasta: str):
         pasta = pasta.strip()
         if not pasta:
-            raise ValueError("Pasta não pode ser vazia.")
+            raise ValueError("Caminho não pode ser vazio.")
         self._salvar_pasta_config(pasta)
         self.fechar()
         if not self.abrir():
-            raise RuntimeError(f"Não foi possível acessar ou criar o arquivo na pasta: {pasta}")
+            raise RuntimeError(f"Não foi possível acessar ou criar o arquivo: {pasta}")
 
     def abrir(self):
         if self._conn:
@@ -123,14 +123,12 @@ class PainelComercialManager:
         pasta = self._ler_pasta_config()
         if not pasta:
             return False
-        pasta_path = Path(pasta)
-        if not pasta_path.exists():
-            try:
-                pasta_path.mkdir(parents=True, exist_ok=True)
-            except OSError:
-                _log.warning("Painel comercial: pasta %s inacessível.", pasta)
-                return False
-        db_path = pasta_path / "painel_comercial.vkpc"
+        cfg_path = Path(pasta)
+        if cfg_path.suffix.lower() == ".vkpc":
+            db_path = cfg_path
+        else:
+            db_path = cfg_path / "painel_comercial.vkpc"
+        db_path.parent.mkdir(parents=True, exist_ok=True)
         try:
             self._conn = sqlite3.connect(str(db_path), timeout=10, check_same_thread=False)
             self._conn.execute("PRAGMA journal_mode=WAL")

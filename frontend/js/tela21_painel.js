@@ -79,27 +79,27 @@
     let html = '<div style="max-width:500px;margin:40px auto;text-align:center">';
     html += '<p style="font-size:14px;color:var(--muted);margin-bottom:20px">O Painel Comercial armazena dados em um arquivo compartilhado (.vkpc).</p>';
     if (st.pasta) {
-      html += '<p style="font-size:13px;margin-bottom:8px">Pasta atual: <strong>' + _esc(st.pasta) + '</strong></p>';
+      html += '<p style="font-size:13px;margin-bottom:8px">Arquivo atual: <strong>' + _esc(st.pasta) + '</strong></p>';
     }
-    html += '<button class="btn-text" style="margin-top:8px" onclick="window._t21_configurar()">' + (st.pasta ? 'Alterar Pasta' : 'Escolher Pasta') + '</button>';
+    html += '<button class="btn-text" style="margin-top:8px" onclick="window._t21_configurar()">' + (st.pasta ? 'Alterar Arquivo' : 'Selecionar Arquivo') + '</button>';
     html += '</div>';
     corpo.innerHTML = html;
   }
 
   window._t21_configurar = async function () {
-    var pasta = null;
-    if (window.vektorium && window.vektorium.escolherPasta) {
-      pasta = await window.vektorium.escolherPasta({ titulo: 'Pasta do Painel Comercial' });
+    var arquivo = null;
+    if (window.vektorium && window.vektorium.escolherArquivoPainel) {
+      arquivo = await window.vektorium.escolherArquivoPainel({ titulo: 'Arquivo do Painel Comercial (.vkpc)', extensao: 'vkpc', nomeFilter: 'Painel Comercial' });
     } else {
-      pasta = prompt('Caminho da pasta do Painel Comercial:');
+      arquivo = prompt('Caminho do arquivo do Painel Comercial (.vkpc):');
     }
-    if (!pasta) return;
+    if (!arquivo) return;
     try {
-      var res = await api.post('/api/painel-comercial/configurar-pasta', { pasta: pasta });
-      if (res && res.ok === false) { alert('Erro: ' + (res.erro || 'Não foi possível acessar a pasta.')); return; }
+      var res = await api.post('/api/painel-comercial/configurar-pasta', { pasta: arquivo });
+      if (res && res.ok === false) { alert('Erro: ' + (res.erro || 'Não foi possível acessar o arquivo.')); return; }
       _carregar();
     } catch (e) {
-      alert('Erro ao configurar pasta: ' + (e.message || e));
+      alert('Erro ao configurar arquivo: ' + (e.message || e));
     }
   };
 

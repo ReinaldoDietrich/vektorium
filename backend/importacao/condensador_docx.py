@@ -9,7 +9,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 CABECALHO_CAMPOS = [
     "Fabricante", "Linha", "Versão/Ano do Catálogo",
-    "Tipo Estrutura (Plano - Fluxo Vertical / V - Fluxo Horizontal)", "DT de Catálogo (°C)",
+    "Tipo Estrutura (Plano (Fluxo Vertical) / Plano Onboard / V (Fluxo Horizontal))", "DT de Catálogo (°C)",
     "Coluna Dimensional = Comprimento", "Coluna Dimensional = Largura", "Coluna Dimensional = Altura",
 ]
 
@@ -27,9 +27,9 @@ SECOES_TABELAS = [
     ("1. Tabela Mecânica (Capacidades e Elétrica)",
      "Cole abaixo o(s) print(s) da tabela de capacidades (kcal/h), quantidade de ventiladores, "
      "diâmetro do ventilador (mm) — se o catálogo publicar, deixe em branco se não —, vazão de ar, "
-     "nº de polos (AC) ou rotação (EC), nº de fileiras, potência, correntes (220/380/460V), nível "
-     "de ruído e carga de refrigerante. No condensador NÃO há tabela elétrica separada — esses "
-     "dados já vêm junto da mecânica."),
+     "nº de polos (AC) ou rotação (EC), nº de fileiras, potência, correntes (220V/1F, 220V/3F, "
+     "380V/3F), nível de ruído e carga de refrigerante. No condensador NÃO há tabela elétrica "
+     "separada — esses dados já vêm junto da mecânica."),
     ("2. Dados Físicos",
      "Cole abaixo o print da tabela de dados físicos (coletor de entrada/saída, peso líquido, "
      "peso bruto). Pode colar mais de uma imagem se o catálogo quebrar essas informações."),
@@ -49,24 +49,38 @@ SECOES_TABELAS = [
 
 INSTRUCOES_IA = """Instruções para quem for processar este documento (IA ou humano, sem precisar de contexto prévio):
 
-Objetivo: ler o cabeçalho preenchido (incluindo as 5 tabelas de Fator de Correção) e as imagens/textos das seções abaixo, e gerar um arquivo .xlsx com exatamente esta estrutura (3 abas):
+Objetivo: ler o cabeçalho preenchido (incluindo as 4 tabelas de Fator de Correção) e as imagens/textos das seções abaixo, e gerar um arquivo .xlsx com exatamente esta estrutura (3 abas):
 
-Aba "Modelos" (achatada — UMA linha por modelo, todos os dados técnicos juntos): Fabricante, Linha, Versao_Catalogo, Tipo_Estrutura, DT_Catalogo_C, Modelo, FPI, Qtd_Ventiladores, Diametro_Ventilador_mm (em branco se o catálogo não publicar), Vazao_Ar_m3h, Polos_ou_RPM, Tipo_Motor, Num_Fileiras, Capacidade_kcal_h, Potencia_kW, Corrente_220V, Corrente_380V, Corrente_460V, Ruido_dB, Carga_Refrigerante_kg, Coletor_Entrada_pol, Coletor_Saida_pol, Peso_Liquido_kg, Peso_Bruto_kg, Comprimento_mm, Largura_mm, Altura_mm, Num_Fixacoes, Descricao_Comercial
-Aba "Fatores": Fabricante, Linha, Tipo_Estrutura, Tipo_Fator, Chave, Fator — uma linha por chave de cada uma das 4 tabelas de fator do cabeçalho. Tipo_Fator deve ser exatamente um destes: gas, aleta, altitude, temp_entrada_ar. Chave é o rótulo da linha da tabela (ex.: "R-404A", "Padrão", "600", "35"). Se o usuário deixou um fator em branco, não inclua a linha. NÃO existe fator de delta de condensação — ver abaixo.
-Aba "Campos": Fabricante, Linha, Tipo_Estrutura, Ordem, Nome_Campo, Modo, Campo_Busca_Sistema, Substitui_Coringa, Codigo_Fixo, Valor, Codigo — estrutura do código comercial (motor genérico do app, mesmo do Forçador/UC). Uma linha POR OPÇÃO de cada campo. REGRA OBRIGATÓRIA: todo campo entra com Modo = "manual" (Campo_Busca_Sistema e Codigo_Fixo em branco), só Valor/Codigo preenchidos com o que está literalmente na tabela de nomenclatura. Nunca decidir "automatico"/"fixo"/"ignorar" por conta própria — isso é decisão do usuário, feita depois na própria Tela C.
+Aba "Condensadores" — layout visual com cabeçalho e dados:
+  Cabeçalho (rows 1-18):
+    (1,1) Fabricante: (1,4) Linha: (1,7) Versão Catálogo: (1,13) Descrição Comercial (mesclada M1:O1, texto em M2:W17)
+    (2,1) Tipo Estrutura: (2,4) DT de Catálogo (°C):
+    Rows 4-17: 4 tabelas de fator lado a lado (2 colunas cada, espaço entre elas):
+      (4,A:B) Gás Refrigerante, (4,D:E) Material de Aletas, (4,G:H) Altitude (Até), (4,J:K) Temp. Entrada Ar (Até)
+      Row 5: sub-cabeçalhos "Chave"/"Fator" para cada tabela
+      Rows 6+: valores do fator (ex.: R-404A / 1.0, Padrão / 1.0, etc.)
+  Dados (row 19 = cabeçalho, row 20+ = modelos):
+    Colunas: MODELO, Qtd. Vent., Diâm. Vent. (mm), FPI, Vazão Ar (m³/h), Polos/RPM, Motor, Nº Fileiras, Capacidade (kcal/h), Potência (kW), Corrente 220V/1F (A), Corrente 220V/3F (A), Corrente 380V/3F (A), Ruído 10m (dBa), Carga Refrig. (kg), Coletor Entrada (pol.), Coletor Saída (pol.), Peso Líq. (kg), Peso Bruto (kg), Comprimento (mm), Largura (mm), Altura (mm), Nº Fixações
+
+Aba "Nomenclatura" — estrutura do código de compra:
+    Colunas: Nome Card, Modo, Fonte Automática, Seleção (Busca do Sistema), Código Nomenclatura, Substitui "*"
+    REGRA OBRIGATÓRIA: todo campo entra com Modo = "Manual", só Seleção/Código preenchidos com o que está literalmente na tabela de nomenclatura do catálogo. Nunca decidir "Automático"/"Fixo"/"Ignorar" por conta própria.
+
+Aba "BC" (oculta) — NÃO gerar esta aba, ela já vem pré-preenchida no template do sistema.
 
 DIFERENÇAS IMPORTANTES DO CONDENSADOR (em relação ao Forçador):
 - Capacidade é um VALOR ÚNICO por modelo (não uma tabela por temperatura de evaporação). A correção de capacidade é feita depois pelo app: primeiro a proporção de delta de condensação (capacidade de catálogo ÷ DT_Catalogo_C × delta de condensação do projeto — mesmo princípio do ΔT do forçador de ar), depois multiplicando os 4 fatores de tabela (gás, aleta, altitude, temp. entrada do ar).
 - DT_Catalogo_C é OBRIGATÓRIO: sem ele o app não consegue corrigir o delta de condensação. É o delta de condensação em que as capacidades do catálogo foram medidas.
-- NÃO existe aba Elétrica separada — motor/corrente/potência ficam na própria aba "Modelos".
-- Tipo Estrutura (Plano/V) faz parte da IDENTIDADE do catálogo: se o mesmo catálogo físico traz os dois tipos, gere DUAS linhas na aba Modelos com Tipo_Estrutura diferente — o app trata cada uma como um catálogo separado (texto/foto comerciais próprios).
+- NÃO existe aba Elétrica separada — motor/corrente/potência ficam na própria aba "Condensadores".
+- Corrente: 3 colunas — 220V/1F, 220V/3F, 380V/3F. Se o catálogo não tiver alguma tensão, deixe em branco.
+- Tipo Estrutura (Plano (Fluxo Vertical) / Plano Onboard / V (Fluxo Horizontal)) faz parte da IDENTIDADE do catálogo: se o mesmo catálogo físico traz dois tipos, gere DUAS planilhas separadas — o app trata cada uma como um catálogo separado (texto/foto comerciais próprios).
 - Polos_ou_RPM: se o motor é AC, preencha o número de polos; se é EC, a rotação em RPM. Tipo_Motor = "AC" ou "EC".
 - Campos que constam em alguns fabricantes e em outros não: mantenha a coluna padrão, apenas deixe a célula em branco.
 - As informações faltantes de um modelo devem ser buscadas em TODAS as imagens coladas (o catálogo costuma quebrar os dados em várias tabelas) — dificilmente algo fica de fora.
 
 SEM AUTONOMIA: quem processa este documento não tem autonomia para nenhuma decisão de mapeamento, valor ou estrutura além do que está literalmente escrito. Qualquer ambiguidade ou dado faltante deve ser perguntado ao usuário — nunca resolvido por conta própria. Sempre mostre os dados extraídos em tabela, para revisão e confirmação, antes de gerar o .xlsx.
 
-CAMINHO OBRIGATÓRIO DE SALVAMENTO: o .xlsx final deve ser salvo em "B:\\Documentos Programas\\App Carga Térmica\\Documentos de Criação\\A - Catálogos\\4 - Condensadores\\", nome "Importacao_{Fabricante}_{Linha}.xlsx" — nunca em pasta temporária."""
+CAMINHO OBRIGATÓRIO DE SALVAMENTO: o .xlsx final deve ser salvo na pasta de catálogos de condensadores do projeto, nome "Importacao_{Fabricante}_{Linha}.xlsx" — nunca em pasta temporária."""
 
 
 def _titulo(doc, texto, tamanho=16, cor=RGBColor(0x11, 0x18, 0x27)):

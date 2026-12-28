@@ -413,6 +413,15 @@ ipcMain.handle('escolher-arquivo-xml', async () => {
   return result.canceled ? null : result.filePaths;
 });
 
+ipcMain.handle('escolher-arquivo-painel', async (_event, opcoes) => {
+  const result = await dialog.showSaveDialog(janelaPrincipal, {
+    title: opcoes?.titulo || 'Selecionar arquivo do painel',
+    filters: [{ name: opcoes?.nomeFilter || 'Painel', extensions: [opcoes?.extensao || 'vkpc'] }],
+    defaultPath: opcoes?.inicial || undefined,
+  });
+  return result.canceled ? null : result.filePath;
+});
+
 ipcMain.handle('backup-pre-logout', async () => {
   try {
     const resp = await new Promise((resolve, reject) => {
