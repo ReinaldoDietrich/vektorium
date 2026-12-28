@@ -410,7 +410,15 @@ let t17_itemPorId = new Map();
 async function t17_salvarMargemNegociacao() {
   const v = parseNumBR(document.getElementById('t17_margemNegociacao').value) / 100;
   await api.put(`/api/composicao-preco/margem-negociacao?projeto_id=${state.projetoId}`, { percentual: v });
-  t17_carregar();
+  mostrarLoading('Atualizando...');
+  try {
+    const tudo = await t17_carregarTudo(true);
+    t17_renderBlocos(tudo.composicao);
+    t17_renderResumo(tudo.resumo);
+    t17_renderTabelaOrcamento(tudo.composicao);
+    t17_renderComissionamento(tudo.comissionamento);
+    t17_renderDre(tudo.dre);
+  } finally { esconderLoading(); }
 }
 
 // ---------------- Blocos ----------------
@@ -748,7 +756,15 @@ function t17_linhaItem(it, bloco) {
 async function t17_addItem(bloco) {
   await api.post(`/api/composicao-preco/item?projeto_id=${state.projetoId}`,
     { bloco, descricao: 'Novo item', quantidade: 1, custo_unitario: 0 });
-  t17_carregar();
+  mostrarLoading('Atualizando...');
+  try {
+    const tudo = await t17_carregarTudo(false);
+    t17_renderBlocos(tudo.composicao);
+    t17_renderResumo(tudo.resumo);
+    t17_renderTabelaOrcamento(tudo.composicao);
+    t17_renderComissionamento(tudo.comissionamento);
+    t17_renderDre(tudo.dre);
+  } finally { esconderLoading(); }
 }
 
 async function t17_salvarItem(itemId, inp) {
@@ -853,7 +869,15 @@ function t17_atualizarBlocoDerivado(bloco, composicao) {
 async function t17_excluirItem(itemId) {
   if (!confirm('Excluir este item?')) return;
   await api.del(`/api/composicao-preco/item/${itemId}`);
-  t17_carregar();
+  mostrarLoading('Atualizando...');
+  try {
+    const tudo = await t17_carregarTudo(false);
+    t17_renderBlocos(tudo.composicao);
+    t17_renderResumo(tudo.resumo);
+    t17_renderTabelaOrcamento(tudo.composicao);
+    t17_renderComissionamento(tudo.comissionamento);
+    t17_renderDre(tudo.dre);
+  } finally { esconderLoading(); }
 }
 
 async function t17_importarArquivo(inp, bloco) {
@@ -868,7 +892,15 @@ async function t17_importarArquivo(inp, bloco) {
   const r = await api.post(`/api/materiais-import/confirmar?projeto_id=${state.projetoId}`, { itens: preview.itens });
   avisoToast(`${r.itens_importados} item(ns) importado(s).`);
   inp.value = '';
-  t17_carregar();
+  mostrarLoading('Atualizando...');
+  try {
+    const tudo = await t17_carregarTudo(false);
+    t17_renderBlocos(tudo.composicao);
+    t17_renderResumo(tudo.resumo);
+    t17_renderTabelaOrcamento(tudo.composicao);
+    t17_renderComissionamento(tudo.comissionamento);
+    t17_renderDre(tudo.dre);
+  } finally { esconderLoading(); }
 }
 
 // ---------------- Resumo ----------------
