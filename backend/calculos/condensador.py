@@ -102,16 +102,18 @@ def _passa_filtro(modelo, filtro_fpi, filtro_polos_rpm):
 
 
 def corrente_por_tensao(modelo, tensao_equipamentos):
-    """Extrai os volts de 'tensao_equipamentos' (ex.: '380V/3F/60Hz') e devolve a corrente do
-    condensador na coluna correspondente — mesma convenção usada em Forçadores/UC: dado de 440V do
-    catálogo fica na coluna 'Corrente_460V' (não há coluna própria de 440V no schema)."""
-    volts = _num(re.match(r"(\d+)", tensao_equipamentos or "").group(1)) if tensao_equipamentos and re.match(r"(\d+)", tensao_equipamentos) else None
+    """Extrai volts e fases de 'tensao_equipamentos' (ex.: '220V/1F/60Hz', '380V/3F/60Hz') e
+    devolve a corrente do condensador na coluna correspondente."""
+    if not tensao_equipamentos:
+        return None
+    m_v = re.match(r"(\d+)", tensao_equipamentos)
+    volts = _num(m_v.group(1)) if m_v else None
     if volts == 220:
-        return modelo.corrente_220v
+        if "1F" in tensao_equipamentos.upper():
+            return modelo.corrente_220v_1f
+        return modelo.corrente_220v_3f
     if volts == 380:
         return modelo.corrente_380v
-    if volts in (440, 460):
-        return modelo.corrente_460v
     return None
 
 

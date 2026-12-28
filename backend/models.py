@@ -580,7 +580,7 @@ class LinhaCondensadorRemoto(Base):
     fabricante_id = Column(Integer, ForeignKey("cat_fabricantes.id"), nullable=False, index=True)
     nome = Column(String, nullable=False)
     versao_catalogo = Column(String)
-    tipo_estrutura = Column(String)  # "Plano (Fluxo Vertical)" | "V (Fluxo Horizontal)"
+    tipo_estrutura = Column(String)  # "Plano (Fluxo Vertical)" | "Plano Onboard" | "V (Fluxo Horizontal)"
     dt_catalogo_c = Column(Float)  # ΔT de condensação de referência das capacidades do catálogo
     ativo_comercial = Column(Boolean, default=True)
     observacao_versao = Column(Text)
@@ -614,9 +614,9 @@ class ModeloCondensadorRemoto(Base):
     num_fileiras = Column(Integer)
     capacidade_kcal_h = Column(Float)  # capacidade única de catálogo (corrigida por 5 fatores no cálculo)
     potencia_kw = Column(Float)
-    corrente_220v = Column(Float)
+    corrente_220v_1f = Column(Float)
+    corrente_220v_3f = Column(Float)
     corrente_380v = Column(Float)
-    corrente_460v = Column(Float)
     ruido_db = Column(Float)  # nível de ruído a 10m (dBa)
     carga_refrigerante_kg = Column(Float)
     coletor_entrada_pol = Column(String)

@@ -25,8 +25,8 @@ const C15_MODELO_COLS = [
   { k: 'vazao_ar_m3h', l: 'Vazão Ar (m³/h)', w: 90, n: true }, { k: 'polos_ou_rpm', l: 'Polos/RPM', w: 80 },
   { k: 'tipo_motor', l: 'Motor', w: 60 }, { k: 'num_fileiras', l: 'Fileiras', w: 60, n: true },
   { k: 'capacidade_kcal_h', l: 'Capac. (kcal/h)', w: 100, n: true }, { k: 'potencia_kw', l: 'Pot. (kW)', w: 70, n: true },
-  { k: 'corrente_220v', l: '220V (A)', w: 65, n: true }, { k: 'corrente_380v', l: '380V (A)', w: 65, n: true },
-  { k: 'corrente_460v', l: '460V (A)', w: 65, n: true }, { k: 'ruido_db', l: 'Ruído (dBa)', w: 70, n: true },
+  { k: 'corrente_220v_1f', l: '220V/1F (A)', w: 75, n: true }, { k: 'corrente_220v_3f', l: '220V/3F (A)', w: 75, n: true },
+  { k: 'corrente_380v', l: '380V/3F (A)', w: 75, n: true }, { k: 'ruido_db', l: 'Ruído (dBa)', w: 70, n: true },
   { k: 'carga_refrigerante_kg', l: 'Carga Ref. (kg)', w: 90, n: true },
   { k: 'coletor_entrada_pol', l: 'Colet. Ent.', w: 80 }, { k: 'coletor_saida_pol', l: 'Colet. Saída', w: 80 },
   { k: 'peso_liquido_kg', l: 'Peso Líq. (kg)', w: 85, n: true }, { k: 'peso_bruto_kg', l: 'Peso Bruto (kg)', w: 85, n: true },
@@ -42,7 +42,7 @@ const C15_FATORES_TIPOS = [
 ];
 
 const C15_CAMPO_BUSCA_SISTEMA_OPCOES = [
-  ['gas', 'Gás Refrigerante'], ['tensao_comando', 'Tensão Comando'], ['tensao_equipamentos', 'Tensão Equipamentos'],
+  ['gas_refrigerante', 'Gás Refrigerante'], ['tensao_comando', 'Tensão Comando'], ['tensao_equipamento', 'Tensão Equipamento'],
   ['fpi', 'FPI / Aletas por Polegada (catálogo)'], ['tipo_motor', 'Tipo Motor (catálogo)'],
   ['num_fileiras', 'Nº Fileiras (catálogo)'], ['qtd_ventiladores', 'Nº de Ventiladores (catálogo)'],
   ['polos_ou_rpm', 'Nº de Pólos / RPM (catálogo)'],
