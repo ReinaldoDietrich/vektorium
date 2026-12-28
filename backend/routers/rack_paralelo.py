@@ -387,7 +387,7 @@ def add_condensador(rack_id: int, payload: dict = Body(default={}), db: Session 
     bp.verificar_projeto_da(rack)
     bf.verificar_pai_aberto(rack)
     primeira = not bool(rack.condensadores)
-    kwargs = {"rack_id": rack_id, "considerado": primeira}
+    kwargs = {"rack_id": rack_id, "considerado": primeira, "folga_condensador_pct": 10}
     fab_id = payload.get("fabricante_id_condensador")
     linha_id = payload.get("linha_id_condensador")
     if fab_id:
@@ -780,6 +780,23 @@ def selecao_condensador(rack_id: int, db: Session = Depends(get_db)):
     }
     tipo_condensador = rack.tipo_condensador
 
+    q_global = db.query(m.ModeloCondensadorRemoto).join(
+        m.LinhaCondensadorRemoto,
+        m.ModeloCondensadorRemoto.linha_id == m.LinhaCondensadorRemoto.id
+    ).filter(m.LinhaCondensadorRemoto.ativo_comercial.is_(True))
+    if tipo_condensador:
+        q_global = q_global.filter(m.LinhaCondensadorRemoto.tipo_estrutura == tipo_condensador)
+    todos_modelos = q_global.all()
+    global_fpis = sorted({md.fpi for md in todos_modelos if md.fpi is not None})
+    polos_ac_global = sorted({str(int(md.polos_ou_rpm)) for md in todos_modelos
+                              if (md.tipo_motor or "").upper() == "AC" and md.polos_ou_rpm not in (None, "")},
+                             key=lambda v: int(v))
+    tem_ec_global = any((md.tipo_motor or "").upper() == "EC" for md in todos_modelos)
+    filtros_globais = {
+        "fpis": global_fpis,
+        "polos_rpm": (["AC"] if polos_ac_global else []) + polos_ac_global + (["EC"] if tem_ec_global else []),
+    }
+
     base = {
         "fabricante_condensador": rack.fabricante_condensador,
         "linha_condensador": rack.linha_condensador,
@@ -805,28 +822,17 @@ def selecao_condensador(rack_id: int, db: Session = Depends(get_db)):
         base["temp_apos_condensador"] = None
 
     opcoes_resultado = {}
-    filtros_merge = {"fpis": set(), "polos_rpm": []}
     for opt in rack.condensadores:
         res = _calcular_opcao_condensador(db, opt, contexto_base, calor_rejeitado, tipo_condensador, tensao_eq)
         opcoes_resultado[str(opt.id)] = res
-        if res.get("filtros_disponiveis"):
-            filtros_merge["fpis"].update(res["filtros_disponiveis"].get("fpis", []))
-            for p in res["filtros_disponiveis"].get("polos_rpm", []):
-                if p not in filtros_merge["polos_rpm"]:
-                    filtros_merge["polos_rpm"].append(p)
         if opt.considerado:
             base["selecao"] = res.get("selecao")
             base["linha_id"] = res.get("linha_id")
             base["dt_catalogo_c"] = res.get("dt_catalogo_c")
             base["nomenclatura_selecionada"] = res.get("nomenclatura_selecionada")
-            if res.get("selecao"):
-                base["filtros_disponiveis"] = res["filtros_disponiveis"]
             if res.get("aviso") and not base.get("aviso"):
                 base["aviso"] = res["aviso"]
-    base["filtros_disponiveis"] = {
-        "fpis": sorted(filtros_merge["fpis"]),
-        "polos_rpm": filtros_merge["polos_rpm"],
-    }
+    base["filtros_disponiveis"] = filtros_globais
     base["opcoes_resultado"] = opcoes_resultado
     return base
 
