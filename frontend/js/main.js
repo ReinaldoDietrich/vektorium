@@ -368,10 +368,7 @@ async function _flushTodasAsTelas() {
         break;
       } catch (err) {
         if (tentativa === 10) {
-          alert('ERRO: Não foi possível salvar ' + t.nome +
-                '.\n\nSeus dados NÃO foram salvos.' +
-                '\n\nO aplicativo NÃO será fechado.' +
-                '\nSalve manualmente antes de tentar sair novamente.');
+          avisoToast('ERRO: Não foi possível salvar ' + t.nome + '. Seus dados NÃO foram salvos. Salve manualmente antes de tentar sair novamente.', 10000);
           return false;
         }
         await new Promise(r => setTimeout(r, 500));

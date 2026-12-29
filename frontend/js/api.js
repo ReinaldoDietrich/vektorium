@@ -88,11 +88,11 @@ const api = {
       } catch (e) {
         if (noFbLeitura) throw e;
       }
-      const r2 = await fetch(path, { headers: {} });
+      const r2 = await _fetchComTimeout(path, { headers: {} }, 30000);
       if (!r2.ok) throw new Error(await _extrairErro(r2));
       return r2.json();
     }
-    const r = await fetch(path, { headers: { ..._authHeader() } });
+    const r = await _fetchComTimeout(path, { headers: { ..._authHeader() } }, 30000);
     if (!r.ok) throw new Error(await _extrairErro(r));
     return r.json();
   },
@@ -105,11 +105,11 @@ const api = {
         if (r.ok) return r.json();
         if (noFb) throw new Error(await _extrairErro(r));
       } catch (e) { if (noFb) throw e; }
-      const r2 = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+      const r2 = await _fetchComTimeout(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }, 30000);
       if (!r2.ok) await _falhaEscrita(r2);
       return r2.json();
     }
-    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ..._authHeader() }, body: JSON.stringify(body || {}) });
+    const r = await _fetchComTimeout(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ..._authHeader() }, body: JSON.stringify(body || {}) }, 30000);
     if (!r.ok) await _falhaEscrita(r);
     return r.json();
   },
@@ -122,11 +122,11 @@ const api = {
         if (r.ok) return r.json();
         if (noFb) throw new Error(await _extrairErro(r));
       } catch (e) { if (noFb) throw e; }
-      const r2 = await fetch(path, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+      const r2 = await _fetchComTimeout(path, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }, 30000);
       if (!r2.ok) await _falhaEscrita(r2);
       return r2.json();
     }
-    const r = await fetch(path, { method: 'PUT', headers: { 'Content-Type': 'application/json', ..._authHeader() }, body: JSON.stringify(body || {}) });
+    const r = await _fetchComTimeout(path, { method: 'PUT', headers: { 'Content-Type': 'application/json', ..._authHeader() }, body: JSON.stringify(body || {}) }, 30000);
     if (!r.ok) await _falhaEscrita(r);
     return r.json();
   },
@@ -139,11 +139,11 @@ const api = {
         if (r.ok) return r.json();
         if (noFb) throw new Error(await _extrairErro(r));
       } catch (e) { if (noFb) throw e; }
-      const r2 = await fetch(path, { method: 'DELETE', headers: {} });
+      const r2 = await _fetchComTimeout(path, { method: 'DELETE', headers: {} }, 30000);
       if (!r2.ok) await _falhaEscrita(r2);
       return r2.json();
     }
-    const r = await fetch(path, { method: 'DELETE', headers: { ..._authHeader() } });
+    const r = await _fetchComTimeout(path, { method: 'DELETE', headers: { ..._authHeader() } }, 30000);
     if (!r.ok) await _falhaEscrita(r);
     return r.json();
   },
@@ -169,11 +169,11 @@ const api = {
       const fd2 = new FormData();
       fd2.append('arquivo', file);
       Object.entries(extraFields || {}).forEach(([k, v]) => fd2.append(k, v));
-      const r2 = await fetch(path, { method: 'POST', body: fd2 });
+      const r2 = await _fetchComTimeout(path, { method: 'POST', body: fd2 }, 60000);
       if (!r2.ok) throw new Error(await _extrairErro(r2));
       return r2.json();
     }
-    const r = await fetch(path, { method: 'POST', headers: { ..._authHeader() }, body: fd });
+    const r = await _fetchComTimeout(path, { method: 'POST', headers: { ..._authHeader() }, body: fd }, 60000);
     if (!r.ok) throw new Error(await _extrairErro(r));
     return r.json();
   },
@@ -184,7 +184,7 @@ const api = {
   // Exportação Excel de tela de projeto: se o projeto tem "Pasta de Salvamento" (Tela 1), o backend
   // grava o arquivo direto na pasta e devolve JSON {salvo_em}; senão devolve o próprio arquivo (download).
   async baixarOuSalvar(url) {
-    const r = await fetch(url);
+    const r = await _fetchComTimeout(url, {}, 60000);
     if (!r.ok) throw new Error(await _extrairErro(r));
     const tipo = r.headers.get('Content-Type') || '';
     if (tipo.includes('application/json')) {

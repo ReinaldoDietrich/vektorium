@@ -70,15 +70,15 @@
     if (window.vektorium && window.vektorium.escolherArquivoPainel) {
       arquivo = await window.vektorium.escolherArquivoPainel({ titulo: 'Arquivo do Painel de Compras (.vkpcompras)', extensao: 'vkpcompras', nomeFilter: 'Painel de Compras' });
     } else {
-      arquivo = prompt('Caminho do arquivo do Painel de Compras (.vkpcompras):');
+      arquivo = await vkPromptAsync('Caminho do arquivo do Painel de Compras (.vkpcompras):');
     }
     if (!arquivo) return;
     try {
       var res = await api.post('/api/painel-compras/configurar-pasta', { pasta: arquivo });
-      if (res && res.ok === false) { alert('Erro: ' + (res.erro || 'Não foi possível acessar o arquivo.')); return; }
+      if (res && res.ok === false) { avisoToast('Erro: ' + (res.erro || 'Não foi possível acessar o arquivo.')); return; }
       _carregar();
     } catch (e) {
-      alert('Erro ao configurar arquivo: ' + (e.message || e));
+      avisoToast('Erro ao configurar arquivo: ' + (e.message || e));
     }
   };
 
@@ -226,7 +226,7 @@
         var file = new File([blob], files[i].split(/[\\/]/).pop(), { type: 'text/xml' });
         await _uploadNFe(projId, file);
       } catch (e) {
-        alert('Erro ao ler arquivo: ' + files[i]);
+        avisoToast('Erro ao ler arquivo: ' + files[i]);
       }
     }
     _carregar();
@@ -236,10 +236,10 @@
     try {
       var res = await api.upload('/api/painel-compras/projeto/' + projId + '/importar-nfe', file);
       if (res && res.ok === false) {
-        alert('Erro NF-e: ' + (res.erro || 'Falha'));
+        avisoToast('Erro NF-e: ' + (res.erro || 'Falha'));
       }
     } catch (e) {
-      alert('Erro ao importar NF-e: ' + (e.message || e));
+      avisoToast('Erro ao importar NF-e: ' + (e.message || e));
     }
   }
 
@@ -247,7 +247,7 @@
   window._t22_verDetalhe = async function (id) {
     try {
       var proj = await api.get('/api/painel-compras/projeto/' + id);
-      if (!proj || proj.ok === false) { alert(proj.erro || 'Não encontrado'); return; }
+      if (!proj || proj.ok === false) { avisoToast(proj.erro || 'Não encontrado'); return; }
 
       var html = '<div class="t21-modal-overlay" onclick="this.remove()">';
       html += '<div class="t21-modal t21-modal-lg" onclick="event.stopPropagation()" style="max-height:90vh;overflow-y:auto">';
@@ -325,7 +325,7 @@
       html += '</div></div>';
       document.body.insertAdjacentHTML('beforeend', html);
     } catch (e) {
-      alert('Erro: ' + (e.message || e));
+      avisoToast('Erro: ' + (e.message || e));
     }
   };
 
@@ -342,7 +342,7 @@
   window._t22_imprimirPDF = async function (projId, tipo) {
     try {
       var dados = await api.get('/api/painel-compras/projeto/' + projId + '/relatorio-html/' + tipo);
-      if (!dados || !dados.html) { alert('Erro ao gerar relatório.'); return; }
+      if (!dados || !dados.html) { avisoToast('Erro ao gerar relatório.'); return; }
       if (window.vektorium && window.vektorium.abrirImpressao) {
         window.vektorium.abrirImpressao(dados.html);
       } else {
@@ -352,7 +352,7 @@
         win.print();
       }
     } catch (e) {
-      alert('Erro: ' + (e.message || e));
+      avisoToast('Erro: ' + (e.message || e));
     }
   };
 

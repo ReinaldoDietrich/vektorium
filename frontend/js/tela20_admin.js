@@ -119,7 +119,7 @@
   };
 
   window._t20_excluirPapel = async function (id, nome) {
-    if (!confirm(`Excluir o tipo "${nome}"? Usuários atribuídos a ele devem ser reatribuídos primeiro.`)) return;
+    if (!await vkConfirm(`Excluir o tipo "${nome}"? Usuários atribuídos a ele devem ser reatribuídos primeiro.`)) return;
     try {
       await api.del(`/api/admin/papeis/${id}`);
       await carregarPapeis();
@@ -255,7 +255,7 @@
   };
 
   window._t20_concederVitalicia = async function (uid, email) {
-    if (!confirm(`Conceder assinatura VITALÍCIA para "${email}"?`)) return;
+    if (!await vkConfirm(`Conceder assinatura VITALÍCIA para "${email}"?`)) return;
     try {
       await api.post(`/api/admin/assinaturas/${uid}/conceder-vitalicia`);
       await carregarUsuarios();
@@ -263,7 +263,7 @@
   };
 
   window._t20_excluirUsuario = async function (uid, email) {
-    if (!confirm(`Excluir o usuário "${email}"?\n\nIsso removerá PERMANENTEMENTE do Supabase Auth e de todas as tabelas.`)) return;
+    if (!await vkConfirm(`Excluir o usuário "${email}"?\n\nIsso removerá PERMANENTEMENTE do Supabase Auth e de todas as tabelas.`)) return;
     try {
       await api.del(`/api/admin/usuarios/${uid}`);
       await carregarUsuarios();
@@ -295,7 +295,7 @@
   }
 
   window._t20_toggleDisp = async function (did, ativar) {
-    if (!confirm(ativar ? 'Ativar este dispositivo?' : 'Desativar este dispositivo? O usuário perderá acesso.')) return;
+    if (!await vkConfirm(ativar ? 'Ativar este dispositivo?' : 'Desativar este dispositivo? O usuário perderá acesso.')) return;
     try {
       await api.put(`/api/admin/dispositivos/${did}/${ativar ? 'ativar' : 'desativar'}`);
       await carregarDispositivos();

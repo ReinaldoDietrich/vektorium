@@ -306,7 +306,7 @@ async function t8_carregarCatalogo() {
     e.stopPropagation();
     const id = Number(b.dataset.excluirCat);
     const cat = cats.find(c => c.id === id);
-    if (!confirm(`Excluir o catálogo inteiro "${cat.nome}" e todas as suas unidades?`)) return;
+    if (!await vkConfirm(`Excluir o catálogo inteiro "${cat.nome}" e todas as suas unidades?`)) return;
     try {
       await api.del(`/api/uc/catalogos-detalhe/${id}`);
       try { localStorage.setItem('catalogosDirty', 'true'); } catch (_) {}
@@ -424,7 +424,7 @@ async function t8_renderCatalogoConteudo(container, catalogoId) {
   }));
   container.querySelectorAll('[data-excluir-uc]').forEach(b => b.addEventListener('click', async (e) => {
     e.stopPropagation();
-    if (!confirm('Excluir esta unidade?')) return;
+    if (!await vkConfirm('Excluir esta unidade?')) return;
     try {
       await api.del(`/api/uc/unidades/${b.dataset.excluirUc}`);
       try { localStorage.setItem('catalogosDirty', 'true'); } catch (_) {}
@@ -505,7 +505,7 @@ function t8_wireEletricas() {
     } catch (err) { avisoToast('Erro ao salvar elétrica: ' + err.message); }
   }));
   cont.querySelectorAll('[data-elet-excluir]').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm('Excluir esta linha de elétrica?')) return;
+    if (!await vkConfirm('Excluir esta linha de elétrica?')) return;
     try {
       await api.del(`/api/uc/eletricas/${b.dataset.eletExcluir}`);
       t8_abrir(t8_unidadeAtual);
@@ -566,7 +566,7 @@ function t8_fechar() {
 
 async function t8_excluir() {
   if (!t8_unidadeAtual) return;
-  if (!confirm('Excluir esta unidade inteira?')) return;
+  if (!await vkConfirm('Excluir esta unidade inteira?')) return;
   try {
     await api.del(`/api/uc/unidades/${t8_unidadeAtual}`);
     t8_fechar();

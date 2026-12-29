@@ -184,7 +184,7 @@ function t11_renderRacks() {
     await t11_recarregarRacks(true);
   }));
   el.querySelectorAll('[data-excluir-rack]').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm('Excluir este rack?')) return;
+    if (!await vkConfirm('Excluir este rack?')) return;
     await api.del(`/api/rack-paralelo/${b.dataset.excluirRack}`);
     t11_rackEditandoId = null;
     await t11_recarregarRacks(false);
@@ -725,7 +725,7 @@ function t11_renderOpcoesCondensador() {
     } finally { esconderLoading(); }
   }));
   el.querySelectorAll('[data-excluir-cond]').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm('Excluir esta opção de condensador?')) return;
+    if (!await vkConfirm('Excluir esta opção de condensador?')) return;
     mostrarLoading('Excluindo condensador...');
     try {
       await api.del(`/api/rack-paralelo/condensadores/${b.dataset.excluirCond}`);
@@ -762,7 +762,7 @@ async function t11_addOpcaoCondensador() {
   const fabId = document.getElementById('t11_cond_addFab').value || null;
   const linhaId = document.getElementById('t11_cond_addLinha').value || null;
   if (!fabId || !linhaId) {
-    alert('Selecione Fabricante e Linha.');
+    avisoToast('Selecione Fabricante e Linha.');
     return;
   }
   const body = { fabricante_id_condensador: Number(fabId), linha_id_condensador: Number(linhaId) };

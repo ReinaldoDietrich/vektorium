@@ -197,7 +197,7 @@ async function t6_carregarLinhas() {
   el.querySelectorAll('[data-excluir-linha]').forEach(b => b.addEventListener('click', async (e) => {
     e.stopPropagation();
     const nome = b.dataset.excluirNome || 'esta linha';
-    if (!confirm(`ATENÇÃO — EXCLUSÃO PERMANENTE\n\nLinha: "${nome}"\n\nTodos os modelos desta linha serão removidos e não podem ser recuperados. Só prossiga se tiver um backup do catálogo ou quiser reimportar depois.\n\nConfirmar exclusão?`)) return;
+    if (!await vkConfirm(`ATENÇÃO — EXCLUSÃO PERMANENTE\n\nLinha: "${nome}"\n\nTodos os modelos desta linha serão removidos e não podem ser recuperados. Só prossiga se tiver um backup do catálogo ou quiser reimportar depois.\n\nConfirmar exclusão?`)) return;
     try {
       await api.del(`/api/forcadores/linhas/${b.dataset.excluirLinha}`);
       if (t6_linhaAtualId === Number(b.dataset.excluirLinha)) t6_fecharLinha();
@@ -389,7 +389,7 @@ async function t6_carregarNomenclatura(idAbertura = t6_linhaAtualId) {
 
 async function t6_excluirLinhaAtual() {
   if (!t6_linhaAtualId) return;
-  if (!confirm('Excluir este catálogo (linha) inteiro e todos os seus modelos?')) return;
+  if (!await vkConfirm('Excluir este catálogo (linha) inteiro e todos os seus modelos?')) return;
   try {
     await api.del(`/api/forcadores/linhas/${t6_linhaAtualId}`);
     t6_fecharLinha();

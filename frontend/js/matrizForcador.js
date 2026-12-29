@@ -81,8 +81,8 @@ function mf_renderMatriz(container, matriz, opts) {
   `;
 
   if (!opts.readOnly) {
-    container.querySelectorAll('.mf-excluir-linha').forEach(b => b.addEventListener('click', () => {
-      if (!confirm('Excluir este modelo da grade?')) return;
+    container.querySelectorAll('.mf-excluir-linha').forEach(b => b.addEventListener('click', async () => {
+      if (!await vkConfirm('Excluir este modelo da grade?')) return;
       b.closest('tr').remove();
     }));
     const addBtn = container.querySelector('#mf-add-modelo');

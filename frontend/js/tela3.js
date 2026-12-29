@@ -237,7 +237,7 @@ async function t3_editarEntidade() {
 
 async function t3_excluirCamara() {
   if (!t3_editandoId) return;
-  if (!confirm('Excluir esta câmara?')) return;
+  if (!await vkConfirm('Excluir esta câmara?')) return;
   await api.del(`/api/camaras-simples/${t3_editandoId}`);
   t3_novaCamara();
   t3_carregarLista();
@@ -341,7 +341,7 @@ async function t3_upd_forcador(id, payload) {
   t3_carregarLista();
 }
 async function t3_del_forcador(id) {
-  if (!confirm('Excluir esta linha de forçador?')) return;
+  if (!await vkConfirm('Excluir esta linha de forçador?')) return;
   await api.del(`/api/camaras-simples/${t3_editandoId}/forcadores/${id}`);
   await t3_atualizarPainel(t3_editandoId);
   t3_carregarLista();

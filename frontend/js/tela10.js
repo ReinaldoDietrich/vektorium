@@ -88,7 +88,7 @@ function t10_celulaCamaraHtml(item, idCampoCamara, idCampoAmbiente) {
 
 async function t10_limparTudo() {
   if (!state.projetoId) return;
-  if (!confirm('Apagar TODOS os painéis e portas deste projeto? Não pode ser desfeito.')) return;
+  if (!await vkConfirm('Apagar TODOS os painéis e portas deste projeto? Não pode ser desfeito.')) return;
   try {
     const r = await api.del(`/api/paineis-portas/limpar?projeto_id=${state.projetoId}`);
     avisoToast(`Removidos: ${r.paineis_removidos} painéis, ${r.portas_removidas} portas.`);
@@ -284,7 +284,7 @@ function t10_wirePaineis(el) {
     }));
   });
   el.querySelectorAll('[data-excluir-painel]').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm('Excluir este painel?')) return;
+    if (!await vkConfirm('Excluir este painel?')) return;
     try {
       await api.del(`/api/paineis-portas/paineis/${b.dataset.excluirPainel}`);
       await t10_carregarPaineis();
@@ -411,7 +411,7 @@ function t10_wirePortas(el) {
     tr.querySelectorAll('[data-campo]').forEach(inp => inp.addEventListener('change', () => t10_onCampoPortaChange(tr, id, inp)));
   });
   el.querySelectorAll('[data-excluir-porta]').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm('Excluir esta porta?')) return;
+    if (!await vkConfirm('Excluir esta porta?')) return;
     try {
       await api.del(`/api/paineis-portas/portas/${b.dataset.excluirPorta}`);
       await t10_carregarPortas();

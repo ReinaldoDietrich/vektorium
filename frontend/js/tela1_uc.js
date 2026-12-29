@@ -264,7 +264,7 @@ function _t1uc_wireSystemHandlers(container) {
     } finally { esconderLoading(); }
   }));
   container.querySelectorAll('[data-uc-excluir]').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm('Excluir esta seleção de UC?')) return;
+    if (!await vkConfirm('Excluir esta seleção de UC?')) return;
     const sistemaId = _t1uc_selToSistema[b.dataset.ucExcluir];
     mostrarLoading('Excluindo seleção UC...');
     try {

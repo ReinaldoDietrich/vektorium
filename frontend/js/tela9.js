@@ -22,7 +22,7 @@ async function t9_salvarObservacao() {
 
 async function t9_restaurarObservacao() {
   if (!state.projetoId) return;
-  if (!confirm('Restaurar o texto padrão? A observação customizada atual será perdida.')) return;
+  if (!await vkConfirm('Restaurar o texto padrão? A observação customizada atual será perdida.')) return;
   try {
     await api.del(`/api/consumo/observacao?projeto_id=${state.projetoId}`);
     t9_carregar();

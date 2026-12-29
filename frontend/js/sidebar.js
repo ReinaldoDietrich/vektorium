@@ -716,7 +716,7 @@ function initLoginUI() {
         try { _lockResp = await api.post('/api/cloud/check-lock', { user_id: _uid, token: _jwt }); } catch (_) {}
         if (_lockResp && _lockResp.locked) {
           const _host = _lockResp.hostname || 'outro dispositivo';
-          if (!confirm(`Sessão ativa detectada em: ${_host}\n\nForçar entrada aqui? (A sessão anterior será encerrada.)`)) {
+          if (!await vkConfirm(`Sessão ativa detectada em: ${_host}\n\nForçar entrada aqui? (A sessão anterior será encerrada.)`)) {
             AUTH.limpar();
             throw new Error('Login cancelado.');
           }

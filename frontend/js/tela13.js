@@ -169,7 +169,7 @@ async function t13_carregarCatalogoComercial() {
       await t13_carregarCatalogoComercial();
     });
     document.querySelector(`[data-cc-excluir="${c.id}"]`).addEventListener('click', async () => {
-      if (!confirm(`Excluir "${c.nome}"?`)) return;
+      if (!await vkConfirm(`Excluir "${c.nome}"?`)) return;
       await api.del(`/api/catalogo-comercial/${c.id}`);
       await t13_carregarCatalogoComercial();
     });
@@ -228,7 +228,7 @@ async function t13_carregarFatores() {
     await api.put(`/api/composicao-preco/fatores/${tr.dataset.fatorId}`, { [campo]: valor });
   }));
   tbody.querySelectorAll('[data-del-fator]').forEach(b => b.addEventListener('click', async (e) => {
-    if (!confirm('Excluir este fator?')) return;
+    if (!await vkConfirm('Excluir este fator?')) return;
     const tr = e.target.closest('tr');
     try { await api.del(`/api/composicao-preco/fatores/${tr.dataset.fatorId}`); t13_carregarFatores(); }
     catch (err) { avisoToast('Erro ao excluir: ' + err.message); }
@@ -294,7 +294,7 @@ async function t13_carregarItensDefault() {
     await api.put(`/api/composicao-preco/itens-mestre/${tr.dataset.itemId}`, { [campo]: valor });
   }));
   tbody.querySelectorAll('[data-del-item]').forEach(b => b.addEventListener('click', async (e) => {
-    if (!confirm('Excluir este item?')) return;
+    if (!await vkConfirm('Excluir este item?')) return;
     const tr = e.target.closest('tr');
     try { await api.del(`/api/composicao-preco/itens-mestre/${tr.dataset.itemId}`); t13_carregarItensDefault(); }
     catch (err) { avisoToast('Erro ao excluir: ' + err.message); }
@@ -389,7 +389,7 @@ async function t13_carregarEmpresas() {
   }));
   tbody.querySelectorAll('[data-del-empresa]').forEach(b => b.addEventListener('click', async (ev) => {
     const tr = ev.target.closest('tr');
-    if (!confirm('Excluir esta empresa?')) return;
+    if (!await vkConfirm('Excluir esta empresa?')) return;
     try { await api.del(`/api/composicao-preco/empresas/${tr.dataset.empresaId}`); t13_carregarEmpresas(); }
     catch (err) { avisoToast('Erro ao excluir: ' + err.message); }
   }));

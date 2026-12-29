@@ -86,7 +86,7 @@ async function t4_salvarExpositor() {
 
 async function t4_excluirExpositor() {
   if (!t4_editandoId) return;
-  if (!confirm('Excluir este expositor?')) return;
+  if (!await vkConfirm('Excluir este expositor?')) return;
   await api.del(`/api/expositores/${t4_editandoId}`);
   t4_novoExpositor();
   t4_carregarLista();
@@ -148,7 +148,7 @@ function t4_renderModulos(modulos) {
   el.innerHTML = '<table class="list"><tbody>' + modulos.map(m =>
     `<tr><td>${m.qtd}x ${m.comprimento_modulo}m</td><td style="text-align:right;"><span class="btn-text danger" data-excluir-modulo="${m.id}">Excluir</span></td></tr>`).join('') + '</tbody></table>';
   el.querySelectorAll('[data-excluir-modulo]').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm('Excluir este módulo?')) return;
+    if (!await vkConfirm('Excluir este módulo?')) return;
     try {
       await api.del(`/api/expositores/${t4_editandoId}/modulos/${b.dataset.excluirModulo}`);
       t4_abrirExpositor(t4_editandoId);

@@ -292,7 +292,7 @@ async function t5_salvarObservacao() {
 
 async function t5_restaurarObservacao() {
   if (!state.projetoId) return;
-  if (!confirm('Restaurar o texto padrão? A observação customizada atual será perdida.')) return;
+  if (!await vkConfirm('Restaurar o texto padrão? A observação customizada atual será perdida.')) return;
   await api.del(`/api/compilacao/observacao?projeto_id=${state.projetoId}`);
   t5_carregar();
 }

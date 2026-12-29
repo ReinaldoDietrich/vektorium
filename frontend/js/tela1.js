@@ -35,7 +35,7 @@ async function t1_renderAcoesProjetoAtivo() {
     (pathVek ? `<span class="btn-text" id="apaDescarregar">Descarregar Arquivo</span>` : '') +
     `<span class="btn-text danger" id="apaExcluir">Excluir</span>`;
   document.getElementById('apaRevisar').addEventListener('click', async () => {
-    if (!confirm('Gerar uma nova revisão (cópia editável) deste projeto? A revisão anterior é preservada e continua editável.')) return;
+    if (!await vkConfirm('Gerar uma nova revisão (cópia editável) deste projeto? A revisão anterior é preservada e continua editável.')) return;
     mostrarLoading('Gerando revisão...');
     try {
       const novo = await api.post(`/api/projetos/${id}/revisao`, {});
@@ -58,7 +58,7 @@ async function t1_renderAcoesProjetoAtivo() {
   });
   document.getElementById('apaFechar').addEventListener('click', async () => {
     const acao = p.fechado ? 'reabrir' : 'fechar';
-    if (acao === 'fechar' && !confirm('Fechar este projeto? Ele ficará somente para visualização até ser reaberto — a ação é reversível a qualquer momento.')) return;
+    if (acao === 'fechar' && !await vkConfirm('Fechar este projeto? Ele ficará somente para visualização até ser reaberto — a ação é reversível a qualquer momento.')) return;
     try {
       await api.post(`/api/projetos/${id}/${acao}`, {});
       aplicarModoProjetoFechado(acao === 'fechar');
@@ -81,7 +81,7 @@ async function t1_renderAcoesProjetoAtivo() {
     });
   }
   document.getElementById('apaExcluir').addEventListener('click', async () => {
-    if (!confirm('EXCLUIR este projeto/revisão em definitivo? Todos os dados dele (sistemas, câmaras, seleções) serão apagados. Esta ação não pode ser desfeita.')) return;
+    if (!await vkConfirm('EXCLUIR este projeto/revisão em definitivo? Todos os dados dele (sistemas, câmaras, seleções) serão apagados. Esta ação não pode ser desfeita.')) return;
     try {
       await api.del(`/api/projetos/${id}`);
       await t1_fecharProjetoAtivo();
@@ -471,7 +471,7 @@ async function t1_carregarProjetos() {
   }));
   el.querySelectorAll('[data-revisar]').forEach(b => b.addEventListener('click', async (ev) => {
     ev.stopPropagation();   // não abrir o projeto ao clicar no botão dentro do card
-    if (!confirm('Gerar uma nova revisão (cópia editável) deste projeto? A revisão anterior é preservada e continua editável.')) return;
+    if (!await vkConfirm('Gerar uma nova revisão (cópia editável) deste projeto? A revisão anterior é preservada e continua editável.')) return;
     mostrarLoading('Gerando revisão...');
     try {
       const novo = await api.post(`/api/projetos/${b.dataset.revisar}/revisao`, {});
@@ -498,7 +498,7 @@ async function t1_carregarProjetos() {
     const id = b.dataset.toggleFechado;
     const estaFechado = b.dataset.fechado === '1';
     const acao = estaFechado ? 'reabrir' : 'fechar';
-    if (!estaFechado && !confirm('Fechar este projeto? Ele ficará somente para visualização até ser reaberto — a ação é reversível a qualquer momento.')) return;
+    if (!estaFechado && !await vkConfirm('Fechar este projeto? Ele ficará somente para visualização até ser reaberto — a ação é reversível a qualquer momento.')) return;
     try {
       await api.post(`/api/projetos/${id}/${acao}`, {});
       // se o projeto fechado/reaberto é o que está ativo na tela, liga/desliga o modo só-visualização na hora
@@ -510,7 +510,7 @@ async function t1_carregarProjetos() {
   }));
   el.querySelectorAll('[data-excluir-proj]').forEach(b => b.addEventListener('click', async (ev) => {
     ev.stopPropagation();
-    if (!confirm('EXCLUIR este projeto/revisão em definitivo? Todos os dados dele (sistemas, câmaras, seleções) serão apagados. Esta ação não pode ser desfeita.')) return;
+    if (!await vkConfirm('EXCLUIR este projeto/revisão em definitivo? Todos os dados dele (sistemas, câmaras, seleções) serão apagados. Esta ação não pode ser desfeita.')) return;
     const id = Number(b.dataset.excluirProj);
     try {
       await api.del(`/api/projetos/${id}`);
@@ -650,7 +650,7 @@ async function t1_carregarFiltroFabGlobal() {
 async function t1_aplicarFabGlobal(t) {
   const fab = document.getElementById(t.sel).value;
   if (!fab) { avisoToast('Selecione um fabricante elegível.'); return; }
-  if (!confirm(`Aplicar "${fab}" como fabricante considerado em todos os ${t.nome} do projeto?`)) return;
+  if (!await vkConfirm(`Aplicar "${fab}" como fabricante considerado em todos os ${t.nome} do projeto?`)) return;
   await api.post(`/api/projetos/${state.projetoId}/fabricante-global/aplicar`, { tipo: t.tipo, fabricante: fab });
   const msg = document.getElementById(t.msg);
   msg.style.color = 'var(--green)';
@@ -966,7 +966,7 @@ async function t1_excluirSistema(id) {
   const msg = vinculos > 0
     ? `Este sistema tem ${vinculos} lançamento(s) vinculado(s) (câmaras/expositores), que serão excluídos junto. Excluir mesmo assim?`
     : 'Excluir este sistema?';
-  if (!confirm(msg)) return;
+  if (!await vkConfirm(msg)) return;
   await api.del(`/api/sistemas/${id}`);
   if (t1_editandoSistemaId === id) t1_limparFormSistema();
   await carregarSistemasDoProjeto();

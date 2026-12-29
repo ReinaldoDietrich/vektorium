@@ -82,7 +82,7 @@ async function t7_carregarCentroCusto() {
   tbody.querySelectorAll('tr').forEach(tr => {
     tr.querySelectorAll('[data-campo]').forEach(inp => inp.addEventListener('change', () => t7_salvarCentroCusto(tr)));
     tr.querySelector('[data-excluir]').addEventListener('click', async () => {
-      if (!confirm('Excluir este centro de custo?')) return;
+      if (!await vkConfirm('Excluir este centro de custo?')) return;
       await api.del(`/api/tela10/centro-custo/${tr.dataset.id}`);
       t7_carregarCentroCusto();
     });
@@ -147,7 +147,7 @@ function t7_criarTabelaGenerica(containerId, apiPath, campos, defaults) {
     el.querySelectorAll('tbody tr').forEach(tr => {
       tr.querySelectorAll('[data-campo]').forEach(inp => inp.addEventListener('change', () => salvarLinha(tr)));
       tr.querySelector('[data-excluir]').addEventListener('click', async () => {
-        if (!confirm('Excluir este item?')) return;
+        if (!await vkConfirm('Excluir este item?')) return;
         try { await api.del(`${apiPath}/${tr.dataset.id}`); carregar(); }
         catch (err) { avisoToast('Erro ao excluir: ' + err.message); }
       });
@@ -270,7 +270,7 @@ const t7_paineisPortasMatriz = (function () {
     if (id) {
       if (val === '') {
         const it = cache.find(x => String(x.id) === String(id));
-        if (!confirm(`Excluir "${it ? it.valor : ''}" de ${cat}?`)) { render(); return; }
+        if (!await vkConfirm(`Excluir "${it ? it.valor : ''}" de ${cat}?`)) { render(); return; }
         await api.del(`${API}/${id}`);
       } else {
         await api.put(`${API}/${id}`, { valor: val });
@@ -581,7 +581,7 @@ const t7_arvoreIdsComerciais = (function () {
     el.querySelectorAll('tbody tr').forEach(tr => {
       tr.querySelectorAll('[data-campo]').forEach(inp => inp.addEventListener('change', () => salvarLinha(tr)));
       tr.querySelector('[data-excluir]').addEventListener('click', async () => {
-        if (!confirm('Excluir este item (e possíveis itens abaixo dele ficarão órfãos)?')) return;
+        if (!await vkConfirm('Excluir este item (e possíveis itens abaixo dele ficarão órfãos)?')) return;
         try { await api.del(`${apiPath}/${tr.querySelector('[data-excluir]').dataset.excluir}`); await carregar(); }
         catch (err) { avisoToast('Erro ao excluir: ' + err.message); }
       });
@@ -629,7 +629,7 @@ const t7_arvoreIdsComerciais = (function () {
       + `Códigos que vão mudar:\n${linhasMapa}\n\n`
       + `Referências que serão atualizadas junto:\n${linhasAfetados}\n\n`
       + `Confirma?`;
-    if (!confirm(msg)) return;
+    if (!await vkConfirm(msg)) return;
     await api.post(`${apiPath}/${origem.id}/mover-confirmar`, { novo_pai_codigo: novoPaiCodigo });
     await carregar();
   }
@@ -756,7 +756,7 @@ async function t7_carregarIsolamentoParedeTeto() {
 
   el.querySelectorAll('input[data-mat]').forEach(inp => inp.addEventListener('change', () => t7_salvarCelulaParedeTeto(inp)));
   el.querySelectorAll('[data-excluir-espessura]').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm(`Excluir a espessura ${b.dataset.excluirEspessura}mm (PIR e EPS)?`)) return;
+    if (!await vkConfirm(`Excluir a espessura ${b.dataset.excluirEspessura}mm (PIR e EPS)?`)) return;
     const e = Number(b.dataset.excluirEspessura);
     if (porEspessura[e].pir) await api.del(`/api/catalogos/isolamento-parede-teto/${porEspessura[e].pir.id}`);
     if (porEspessura[e].eps) await api.del(`/api/catalogos/isolamento-parede-teto/${porEspessura[e].eps.id}`);
@@ -838,7 +838,7 @@ async function t7_carregarIsolamentoPiso() {
     tr.querySelectorAll('[data-f]').forEach(inp => inp.addEventListener('change', () => t7_salvarLinhaPiso(tr)));
   });
   el.querySelectorAll('[data-excluir-piso]').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm('Excluir esta opção de piso?')) return;
+    if (!await vkConfirm('Excluir esta opção de piso?')) return;
     await api.del(`/api/catalogos/isolamento-piso/${b.dataset.excluirPiso}`);
     try { localStorage.setItem('catalogosDirty', 'true'); } catch (_) {}
     t7_carregarIsolamentoPiso();
@@ -999,11 +999,11 @@ async function t7_importarBanco() {
   if (window.vektorium && typeof window.vektorium.escolherArquivoDB === 'function') {
     caminho = await window.vektorium.escolherArquivoDB();
   } else {
-    caminho = prompt('Caminho completo do arquivo .db de backup:');
+    caminho = await vkPromptAsync('Caminho completo do arquivo .db de backup:');
   }
   if (!caminho) return;
 
-  const confirma = confirm(
+  const confirma = await vkConfirm(
     'ATENÇÃO: Isso substituirá o banco de dados ATUAL por este arquivo.\n\n' +
     'Um backup de segurança do banco atual será feito automaticamente.\n\n' +
     'Arquivo selecionado:\n' + caminho + '\n\n' +
@@ -1033,7 +1033,7 @@ async function t7_importarBanco() {
 async function t7_deploy() {
   if (!state.isMaster) { avisoToast('Função exclusiva do administrador.'); return; }
 
-  const confirma = confirm(
+  const confirma = await vkConfirm(
     'DEPLOY — Copiar código de desenvolvimento para Program Files.\n\n' +
     'Etapas automáticas:\n' +
     '  1. Backup do banco de dados\n' +
@@ -1072,7 +1072,7 @@ async function t7_deploy() {
 async function t7_buildExe() {
   if (!state.isMaster) { avisoToast('Função exclusiva do administrador.'); return; }
 
-  const confirma = confirm(
+  const confirma = await vkConfirm(
     'BUILD EXE — Gerar instalador do Vektorium.\n\n' +
     'Etapas automáticas:\n' +
     '  1. Backup do banco de dados\n' +

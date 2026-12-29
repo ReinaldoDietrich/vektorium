@@ -244,7 +244,7 @@ async function t17_carregarFatoresProjeto() {
     t17_renderDre(tudo.dre);
   }));
   tbody.querySelectorAll('[data-del-fator-proj]').forEach(b => b.addEventListener('click', async (e) => {
-    if (!confirm('Excluir este fator do projeto?')) return;
+    if (!await vkConfirm('Excluir este fator do projeto?')) return;
     const tr = e.target.closest('tr');
     try { await api.del(`/api/composicao-preco/fatores-projeto/${tr.dataset.fatorProjId}`); t17_carregarFatoresProjeto(); }
     catch (err) { avisoToast('Erro: ' + err.message); }
@@ -418,6 +418,7 @@ async function t17_salvarMargemNegociacao() {
     t17_renderTabelaOrcamento(tudo.composicao);
     t17_renderComissionamento(tudo.comissionamento);
     t17_renderDre(tudo.dre);
+    await t17_carregarCondicaoPagamento();
   } finally { esconderLoading(); }
 }
 
@@ -764,6 +765,7 @@ async function t17_addItem(bloco) {
     t17_renderTabelaOrcamento(tudo.composicao);
     t17_renderComissionamento(tudo.comissionamento);
     t17_renderDre(tudo.dre);
+    await t17_carregarCondicaoPagamento();
   } finally { esconderLoading(); }
 }
 
@@ -777,7 +779,7 @@ async function t17_salvarItem(itemId, inp) {
     if (campo === 'quantidade') {
       const it = t17_itemPorId.get(Number(itemId));
       if (it && it.origem === 'sistema' && valor !== it.quantidade) {
-        if (!confirm('Atenção: você está alterando uma quantidade calculada automaticamente pelo sistema.\n\nAo clicar em "Atualizar Valores", o sistema recalculará este valor.\n\nDeseja manter o valor digitado?')) {
+        if (!await vkConfirm('Atenção: você está alterando uma quantidade calculada automaticamente pelo sistema.\n\nAo clicar em "Atualizar Valores", o sistema recalculará este valor.\n\nDeseja manter o valor digitado?')) {
           inp.value = it.quantidade;
           return;
         }
@@ -867,7 +869,7 @@ function t17_atualizarBlocoDerivado(bloco, composicao) {
 }
 
 async function t17_excluirItem(itemId) {
-  if (!confirm('Excluir este item?')) return;
+  if (!await vkConfirm('Excluir este item?')) return;
   await api.del(`/api/composicao-preco/item/${itemId}`);
   mostrarLoading('Atualizando...');
   try {
@@ -877,6 +879,7 @@ async function t17_excluirItem(itemId) {
     t17_renderTabelaOrcamento(tudo.composicao);
     t17_renderComissionamento(tudo.comissionamento);
     t17_renderDre(tudo.dre);
+    await t17_carregarCondicaoPagamento();
   } finally { esconderLoading(); }
 }
 
@@ -900,6 +903,7 @@ async function t17_importarArquivo(inp, bloco) {
     t17_renderTabelaOrcamento(tudo.composicao);
     t17_renderComissionamento(tudo.comissionamento);
     t17_renderDre(tudo.dre);
+    await t17_carregarCondicaoPagamento();
   } finally { esconderLoading(); }
 }
 
@@ -1244,7 +1248,7 @@ async function t17_atualizarAgendaPagamento() {
 
   if (totalProposta === 0) {
     if (!existente) { avisoToast('Valor Total da Proposta é zero — nada a atualizar.'); return; }
-    if (!confirm('Valor Total da Proposta está zerado — a agenda de pagamento será apagada. Continuar?')) return;
+    if (!await vkConfirm('Valor Total da Proposta está zerado — a agenda de pagamento será apagada. Continuar?')) return;
     await api.del(`/api/composicao-preco/condicao-pagamento?projeto_id=${state.projetoId}`);
     t17_renderCondicaoPagamento({ parcelas: [], total: 0 });
     return;
@@ -1258,7 +1262,7 @@ async function t17_atualizarAgendaPagamento() {
     avisoToast('Preencha Data do Sinal, Quantidade de Parcelas e Periodicidade.');
     return;
   }
-  if (existente && !confirm('Já existe uma agenda gerada — atualizar substitui todas as linhas (inclusive as editadas manualmente). Continuar?')) return;
+  if (existente && !await vkConfirm('Já existe uma agenda gerada — atualizar substitui todas as linhas (inclusive as editadas manualmente). Continuar?')) return;
   const agenda = await api.post(`/api/composicao-preco/condicao-pagamento/gerar-agenda?projeto_id=${state.projetoId}`,
     { percentual_sinal, data_sinal, quantidade_parcelas, periodicidade_dias });
   t17_renderCondicaoPagamento(agenda);
@@ -1267,7 +1271,7 @@ async function t17_atualizarAgendaPagamento() {
 async function t17_excluirAgendaPagamento() {
   const existente = document.querySelectorAll('#t17_condicaoPagamento [data-parcela-id]').length;
   if (!existente) { avisoToast('Não há condição de pagamento para excluir.'); return; }
-  if (!confirm('Excluir a condição de pagamento? Esta ação não pode ser desfeita.')) return;
+  if (!await vkConfirm('Excluir a condição de pagamento? Esta ação não pode ser desfeita.')) return;
   await api.del(`/api/composicao-preco/condicao-pagamento?projeto_id=${state.projetoId}`);
   t17_renderCondicaoPagamento({ parcelas: [], total: 0 });
 }

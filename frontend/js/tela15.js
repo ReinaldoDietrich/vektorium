@@ -221,7 +221,7 @@ async function c15_carregarLinhas() {
   }));
   el.querySelectorAll('[data-excluir-linha]').forEach(b => b.addEventListener('click', async (e) => {
     e.stopPropagation();
-    if (!confirm('Excluir esta linha e todos os seus modelos?')) return;
+    if (!await vkConfirm('Excluir esta linha e todos os seus modelos?')) return;
     try {
       await api.del(`/api/condensadores/linhas/${b.dataset.excluirLinha}`);
       try { localStorage.setItem('catalogosDirty', 'true'); } catch (_) {}
@@ -279,7 +279,7 @@ async function c15_carregarModelos(idAbertura = c15_linhaAtualId) {
       try { localStorage.setItem('catalogosDirty', 'true'); } catch (_) {}
     }));
     tr.querySelector('[data-excluir-modelo]').addEventListener('click', async () => {
-      if (!confirm('Excluir este modelo?')) return;
+      if (!await vkConfirm('Excluir este modelo?')) return;
       try {
         await api.del(`/api/condensadores/modelos/${id}`);
         try { localStorage.setItem('catalogosDirty', 'true'); } catch (_) {}
@@ -398,7 +398,7 @@ function c15_fecharLinha() {
 
 async function c15_excluirLinhaAtual() {
   if (!c15_linhaAtualId) return;
-  if (!confirm('Excluir este catálogo (linha) inteiro e todos os seus modelos?')) return;
+  if (!await vkConfirm('Excluir este catálogo (linha) inteiro e todos os seus modelos?')) return;
   try {
     await api.del(`/api/condensadores/linhas/${c15_linhaAtualId}`);
     c15_fecharLinha();

@@ -289,7 +289,7 @@ async function t2_editarEntidade() {
 
 async function t2_excluirCamara() {
   if (!t2_editandoId) return;
-  if (!confirm('Excluir esta câmara?')) return;
+  if (!await vkConfirm('Excluir esta câmara?')) return;
   await api.del(`/api/camaras-completo/${t2_editandoId}`);
   t2_novaCamara();
   t2_carregarLista();
@@ -452,7 +452,7 @@ function t2_renderEquipamentos(itens) {
   el.querySelectorAll('[data-equip-qtd]').forEach(i => i.addEventListener('change', () => salvarEquip(i.dataset.equipQtd)));
   el.querySelectorAll('[data-equip-tempo]').forEach(i => i.addEventListener('change', () => salvarEquip(i.dataset.equipTempo)));
   el.querySelectorAll('[data-excluir-equip]').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm('Excluir este equipamento?')) return;
+    if (!await vkConfirm('Excluir este equipamento?')) return;
     try {
       await api.del(`/api/camaras-completo/${t2_editandoId}/equipamentos/${b.dataset.excluirEquip}`);
       t2_atualizarPainel(t2_editandoId);
@@ -552,7 +552,7 @@ function t2_renderPortas(portas) {
 }
 
 async function t2_delPorta(id) {
-  if (!confirm('Excluir esta porta?')) return;
+  if (!await vkConfirm('Excluir esta porta?')) return;
   try {
     await api.del(`/api/camaras-completo/portas/${id}`);
     await t2_atualizarPainelPortas();
@@ -587,7 +587,7 @@ async function t2_upd_forcador(id, payload) {
   t2_carregarLista();
 }
 async function t2_del_forcador(id) {
-  if (!confirm('Excluir esta linha de forçador?')) return;
+  if (!await vkConfirm('Excluir esta linha de forçador?')) return;
   await api.del(`/api/camaras-completo/${t2_editandoId}/forcadores/${id}`);
   await t2_atualizarPainel(t2_editandoId);
   t2_carregarLista();
@@ -672,7 +672,7 @@ async function t2_confirmarImportacaoValvulas() {
   const jaPreenchidas = (t2_previewValvulasItens || []).filter(it => it.encontrado && it.ja_preenchida).length;
   let sobrepor = true;
   if (jaPreenchidas > 0) {
-    sobrepor = confirm(`${jaPreenchidas} válvula(s) deste projeto JÁ possuem seleção gravada.\n\n`
+    sobrepor = await vkConfirm(`${jaPreenchidas} válvula(s) deste projeto JÁ possuem seleção gravada.\n\n`
       + `OK = SOBREPOR os dados existentes com os da planilha.\n`
       + `Cancelar = MANTER os existentes e importar apenas as válvulas ainda vazias.`);
   }

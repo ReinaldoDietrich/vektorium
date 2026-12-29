@@ -29,6 +29,76 @@ function vkPrompt(titulo, campos, callback) {
   });
 }
 
+function vkConfirm(msg) {
+  return new Promise(resolve => {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;';
+    const box = document.createElement('div');
+    box.style.cssText = 'background:#fff;border-radius:8px;padding:24px;min-width:340px;max-width:480px;box-shadow:0 8px 32px rgba(0,0,0,.25);';
+    box.innerHTML = '<p style="margin:0 0 20px;font-size:14px;white-space:pre-wrap;">' + msg.replace(/</g, '&lt;') + '</p>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;">' +
+      '<button class="vk-cf-cancel" style="padding:8px 16px;border:1px solid #d1d5db;border-radius:4px;background:#fff;cursor:pointer;">Cancelar</button>' +
+      '<button class="vk-cf-ok" style="padding:8px 16px;border:none;border-radius:4px;background:#1668c7;color:#fff;cursor:pointer;font-weight:bold;">OK</button></div>';
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    function fechar(r) { overlay.remove(); resolve(r); }
+    box.querySelector('.vk-cf-cancel').addEventListener('click', () => fechar(false));
+    box.querySelector('.vk-cf-ok').addEventListener('click', () => fechar(true));
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) fechar(false); });
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') fechar(false);
+      if (e.key === 'Enter') { e.preventDefault(); fechar(true); }
+    });
+    box.querySelector('.vk-cf-ok').focus();
+  });
+}
+
+function vkAlert(msg) {
+  return new Promise(resolve => {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;';
+    const box = document.createElement('div');
+    box.style.cssText = 'background:#fff;border-radius:8px;padding:24px;min-width:340px;max-width:480px;box-shadow:0 8px 32px rgba(0,0,0,.25);';
+    box.innerHTML = '<p style="margin:0 0 20px;font-size:14px;white-space:pre-wrap;">' + msg.replace(/</g, '&lt;') + '</p>' +
+      '<div style="text-align:right;"><button class="vk-al-ok" style="padding:8px 16px;border:none;border-radius:4px;background:#1668c7;color:#fff;cursor:pointer;font-weight:bold;">OK</button></div>';
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    function fechar() { overlay.remove(); resolve(); }
+    box.querySelector('.vk-al-ok').addEventListener('click', fechar);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) fechar(); });
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); fechar(); }
+    });
+    box.querySelector('.vk-al-ok').focus();
+  });
+}
+
+function vkPromptAsync(msg, valorPadrao) {
+  return new Promise(resolve => {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;';
+    const box = document.createElement('div');
+    box.style.cssText = 'background:#fff;border-radius:8px;padding:24px;min-width:340px;max-width:480px;box-shadow:0 8px 32px rgba(0,0,0,.25);';
+    box.innerHTML = '<p style="margin:0 0 12px;font-size:14px;white-space:pre-wrap;">' + msg.replace(/</g, '&lt;') + '</p>' +
+      '<input type="text" class="vk-pr-input" value="' + (valorPadrao != null ? String(valorPadrao).replace(/"/g, '&quot;') : '') + '" style="display:block;width:100%;padding:6px 8px;border:1px solid #d1d5db;border-radius:4px;font-size:14px;box-sizing:border-box;margin-bottom:16px;" autofocus>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;">' +
+      '<button class="vk-pr-cancel" style="padding:8px 16px;border:1px solid #d1d5db;border-radius:4px;background:#fff;cursor:pointer;">Cancelar</button>' +
+      '<button class="vk-pr-ok" style="padding:8px 16px;border:none;border-radius:4px;background:#1668c7;color:#fff;cursor:pointer;font-weight:bold;">OK</button></div>';
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    const inp = box.querySelector('.vk-pr-input');
+    inp.focus(); inp.select();
+    function fechar(v) { overlay.remove(); resolve(v); }
+    box.querySelector('.vk-pr-cancel').addEventListener('click', () => fechar(null));
+    box.querySelector('.vk-pr-ok').addEventListener('click', () => fechar(inp.value));
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) fechar(null); });
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') fechar(null);
+      if (e.key === 'Enter') { e.preventDefault(); fechar(inp.value); }
+    });
+  });
+}
+
 /* Componente reaproveitado pelas Telas 2 e 3 — Seção 8 Forçadores e 8.1 Válvulas
    (mesmo padrão de add-row + lista agrupada por fabricante + Excluir). */
 
@@ -351,8 +421,8 @@ function nomenc_criarEditorCampos(containerId, buscaOpcoes) {
     const carrossel = el.querySelector(':scope > div');
     if (carrossel) carrossel.scrollLeft = scrollAnterior;
 
-    el.querySelectorAll('[data-remover-campo]').forEach(b => b.addEventListener('click', () => {
-      if (!confirm('Remover esta coluna de nomenclatura?')) return;
+    el.querySelectorAll('[data-remover-campo]').forEach(b => b.addEventListener('click', async () => {
+      if (!await vkConfirm('Remover esta coluna de nomenclatura?')) return;
       const c2 = estado();
       c2.splice(Number(b.dataset.removerCampo), 1);
       salvarEstadoLocal(c2);
@@ -364,8 +434,8 @@ function nomenc_criarEditorCampos(containerId, buscaOpcoes) {
       salvarEstadoLocal(c2);
       redesenhar();
     }));
-    el.querySelectorAll('[data-remover-opcao]').forEach(b => b.addEventListener('click', () => {
-      if (!confirm('Remover esta opção?')) return;
+    el.querySelectorAll('[data-remover-opcao]').forEach(b => b.addEventListener('click', async () => {
+      if (!await vkConfirm('Remover esta opção?')) return;
       const [ci, oi] = b.dataset.removerOpcao.split(':').map(Number);
       const c2 = estado();
       c2[ci].opcoes.splice(oi, 1);
