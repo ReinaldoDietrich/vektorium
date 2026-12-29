@@ -1,4 +1,5 @@
 // SE-258 — Painel Comercial (Fase 1)
+// SE-300 — Gráficos, Equipe de Vendas, Sazonalidade, Maturação, Edição Vendedor, Exclusão
 (function () {
   'use strict';
 
@@ -19,6 +20,8 @@
   let _filtroStatus = '';
   let _filtroVendedor = '';
   let _filtroDias = '';
+  let _chartLoaded = false;
+  let _chartInstances = [];
 
   function _fmt(v) {
     if (v == null) return '—';
@@ -30,10 +33,24 @@
     return Number(v).toFixed(1) + '%';
   }
 
+  function _fmtCompacto(v) {
+    if (v == null) return '—';
+    if (v >= 1000000) return 'R$ ' + (v / 1000000).toFixed(1) + 'M';
+    if (v >= 1000) return 'R$ ' + (v / 1000).toFixed(1) + 'k';
+    return _fmt(v);
+  }
+
   function _diasDesde(iso) {
     if (!iso) return 999;
     const d = new Date(iso);
     return Math.floor((Date.now() - d.getTime()) / 86400000);
+  }
+
+  function _diasEntre(iso1, iso2) {
+    if (!iso1 || !iso2) return null;
+    var d1 = new Date(iso1);
+    var d2 = new Date(iso2);
+    return Math.floor((d2.getTime() - d1.getTime()) / 86400000);
   }
 
   function _agingClass(dias) {
@@ -45,6 +62,20 @@
   function _agingLabel(dias) {
     if (dias <= 0) return 'hoje';
     return dias + 'd';
+  }
+
+  function _loadChartJs(cb) {
+    if (_chartLoaded || window.Chart) { _chartLoaded = true; cb(); return; }
+    var sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js';
+    sc.onload = function () { _chartLoaded = true; cb(); };
+    sc.onerror = function () { cb(); };
+    document.head.appendChild(sc);
+  }
+
+  function _destroyCharts() {
+    _chartInstances.forEach(function (c) { try { c.destroy(); } catch (e) {} });
+    _chartInstances = [];
   }
 
   async function _carregar() {
@@ -66,6 +97,7 @@
       ]);
       _registros = regs;
       _dashboard = dash;
+      _destroyCharts();
       _render();
     } catch (e) {
       const corpo = document.getElementById('t21_corpo');
@@ -91,15 +123,15 @@
     if (window.vektorium && window.vektorium.escolherArquivoPainel) {
       arquivo = await window.vektorium.escolherArquivoPainel({ titulo: 'Arquivo do Painel Comercial (.vkpc)', extensao: 'vkpc', nomeFilter: 'Painel Comercial' });
     } else {
-      arquivo = prompt('Caminho do arquivo do Painel Comercial (.vkpc):');
+      arquivo = await vkPromptAsync('Caminho do arquivo do Painel Comercial (.vkpc):');
     }
     if (!arquivo) return;
     try {
       var res = await api.post('/api/painel-comercial/configurar-pasta', { pasta: arquivo });
-      if (res && res.ok === false) { alert('Erro: ' + (res.erro || 'Não foi possível acessar o arquivo.')); return; }
+      if (res && res.ok === false) { avisoToast('Erro: ' + (res.erro || 'Não foi possível acessar o arquivo.')); return; }
       _carregar();
     } catch (e) {
-      alert('Erro ao configurar arquivo: ' + (e.message || e));
+      avisoToast('Erro ao configurar arquivo: ' + (e.message || e));
     }
   };
 
@@ -116,7 +148,7 @@
 
     let html = '';
 
-    // Totalizadores
+    // Totalizadores - linha 1
     const t = (_dashboard && _dashboard.totais) || {};
     const ps = (_dashboard && _dashboard.por_status) || {};
     var _ps = function (st) { return ps[st] || {count: 0, valor: 0}; };
@@ -126,12 +158,37 @@
     html += _card('Fechadas', (t.n_fechadas || 0) + ' proposta(s)', _fmt(t.fechadas));
     html += _card('Perdidas', (t.n_perdidas || 0) + ' proposta(s)', _fmt(_ps('Perdida').valor));
     html += '</div>';
+    // Totalizadores - linha 2
     html += '<div class="t21-cards">';
     html += _card('Emitidas', _ps('Emitida').count + ' proposta(s)', _fmt(_ps('Emitida').valor));
     html += _card('Em Negociação', _ps('Em Negociação').count + ' proposta(s)', _fmt(_ps('Em Negociação').valor));
     html += _card('Proposta Final', _ps('Proposta Final').count + ' proposta(s)', _fmt(_ps('Proposta Final').valor));
     html += _card('Taxa de Conversão', _fmtPct(t.win_rate), (t.n_fechadas || 0) + 'F / ' + (t.n_perdidas || 0) + 'P');
     html += '</div>';
+    // Totalizadores - linha 3 (novos)
+    html += '<div class="t21-cards">';
+    html += _card('Ticket Médio', _fmtCompacto(t.ticket_medio), 'Valor médio por proposta');
+    html += _card('Ciclo Médio', (t.ciclo_medio || 0).toFixed(0) + ' dias', 'Da criação ao fechamento');
+    html += _card('Velocity', _fmtCompacto(t.velocity) + '/dia', 'Valor previsto por dia');
+    html += '</div>';
+
+    // Gráficos
+    html += '<div class="t21-sec-title">Gráficos de Análise</div>';
+    html += '<div class="t21-charts">';
+    html += '<div><canvas id="t21_chartFunil" height="220"></canvas></div>';
+    html += '<div><canvas id="t21_chartVendedor" height="220"></canvas></div>';
+    html += '</div>';
+    html += '<div class="t21-charts">';
+    html += '<div><canvas id="t21_chartDistrib" height="220"></canvas></div>';
+    html += '<div><canvas id="t21_chartSazonalidade" height="220"></canvas></div>';
+    html += '</div>';
+    html += '<div class="t21-charts">';
+    html += '<div><canvas id="t21_chartMaturacao" height="220"></canvas></div>';
+    html += '<div></div>';
+    html += '</div>';
+
+    // Equipe de Vendas
+    html += _renderEquipe();
 
     // Filtros
     html += '<div class="t21-filtros">';
@@ -166,10 +223,166 @@
     corpo.innerHTML = html;
 
     if (_vistaAtual === 'kanban') _initDragDrop();
+
+    _loadChartJs(function () { _renderCharts(); });
   }
 
   function _card(titulo, valor, sub) {
     return '<div class="t21-card"><div class="t21-card-titulo">' + titulo + '</div><div class="t21-card-valor">' + valor + '</div><div class="t21-card-sub">' + sub + '</div></div>';
+  }
+
+  // --- Gráficos Chart.js ---
+  function _renderCharts() {
+    if (!window.Chart) return;
+    var ps = (_dashboard && _dashboard.por_status) || {};
+    var pv = (_dashboard && _dashboard.por_vendedor) || {};
+    var saz = (_dashboard && _dashboard.sazonalidade) || [];
+    var mat = (_dashboard && _dashboard.maturacao) || [];
+
+    // 1. Funil de vendas (bar horizontal)
+    var funilEl = document.getElementById('t21_chartFunil');
+    if (funilEl) {
+      var funilLabels = STATUS_COLS;
+      var funilValores = funilLabels.map(function (s) { return (ps[s] || {}).valor || 0; });
+      var funilCores = funilLabels.map(function (s) { return STATUS_CORES[s] || '#6b7280'; });
+      _chartInstances.push(new Chart(funilEl, {
+        type: 'bar',
+        data: {
+          labels: funilLabels,
+          datasets: [{ label: 'Valor (R$)', data: funilValores, backgroundColor: funilCores }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          plugins: { title: { display: true, text: 'Funil de Vendas — Valor por Status' }, legend: { display: false } },
+          scales: { x: { beginAtZero: true, ticks: { callback: function (v) { return _fmtCompacto(v); } } } }
+        }
+      }));
+    }
+
+    // 2. Valor por vendedor (bar vertical)
+    var vendEl = document.getElementById('t21_chartVendedor');
+    if (vendEl) {
+      var vendNomes = Object.keys(pv).filter(function (n) { return n; });
+      var vendValores = vendNomes.map(function (n) { return pv[n].valor_total || 0; });
+      var vendFechados = vendNomes.map(function (n) { return pv[n].valor_fechado || 0; });
+      _chartInstances.push(new Chart(vendEl, {
+        type: 'bar',
+        data: {
+          labels: vendNomes.map(function (n) { return n || '(sem nome)'; }),
+          datasets: [
+            { label: 'Valor Orçado', data: vendValores, backgroundColor: '#3b82f6' },
+            { label: 'Valor Fechado', data: vendFechados, backgroundColor: '#10b981' }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: { title: { display: true, text: 'Valor por Vendedor' } },
+          scales: { y: { beginAtZero: true, ticks: { callback: function (v) { return _fmtCompacto(v); } } } }
+        }
+      }));
+    }
+
+    // 3. Distribuição pipeline (doughnut)
+    var distEl = document.getElementById('t21_chartDistrib');
+    if (distEl) {
+      var distNomes = Object.keys(pv).filter(function (n) { return n && (pv[n].n_ativas || 0) > 0; });
+      var distValores = distNomes.map(function (n) {
+        var stats = pv[n].por_status || {};
+        var total = 0;
+        for (var st in stats) { if (st !== 'Fechada' && st !== 'Perdida' && st !== 'Cancelada') total += stats[st].valor || 0; }
+        return total;
+      });
+      var distCores = ['#3b82f6', '#f59e0b', '#8b5cf6', '#10b981', '#ef4444', '#06b6d4', '#f97316', '#84cc16'];
+      if (distNomes.length) {
+        _chartInstances.push(new Chart(distEl, {
+          type: 'doughnut',
+          data: {
+            labels: distNomes,
+            datasets: [{ data: distValores, backgroundColor: distCores.slice(0, distNomes.length) }]
+          },
+          options: {
+            responsive: true,
+            plugins: { title: { display: true, text: 'Distribuição do Pipeline por Vendedor' } }
+          }
+        }));
+      }
+    }
+
+    // 4. Sazonalidade (line)
+    var sazEl = document.getElementById('t21_chartSazonalidade');
+    if (sazEl && saz.length) {
+      _chartInstances.push(new Chart(sazEl, {
+        type: 'line',
+        data: {
+          labels: saz.map(function (s) { return s.mes; }),
+          datasets: [
+            { label: 'Emitidas', data: saz.map(function (s) { return s.emitidas; }), borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.1)', fill: true, tension: 0.3 },
+            { label: 'Fechadas', data: saz.map(function (s) { return s.fechadas; }), borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.1)', fill: true, tension: 0.3 }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: { title: { display: true, text: 'Sazonalidade — Propostas por Mês' } },
+          scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+      }));
+    }
+
+    // 5. Maturação (bar)
+    var matEl = document.getElementById('t21_chartMaturacao');
+    if (matEl && mat.length) {
+      _chartInstances.push(new Chart(matEl, {
+        type: 'bar',
+        data: {
+          labels: mat.map(function (m) { return m.codigo; }),
+          datasets: [{ label: 'Dias até fechamento', data: mat.map(function (m) { return m.dias; }), backgroundColor: '#8b5cf6' }]
+        },
+        options: {
+          responsive: true,
+          plugins: { title: { display: true, text: 'Tempo de Maturação — Propostas Fechadas' } },
+          scales: { y: { beginAtZero: true } }
+        }
+      }));
+    }
+  }
+
+  // --- Equipe de Vendas ---
+  function _renderEquipe() {
+    var pv = (_dashboard && _dashboard.por_vendedor) || {};
+    var nomes = Object.keys(pv).filter(function (n) { return n; });
+    if (!nomes.length) return '';
+
+    var totalGeral = nomes.reduce(function (s, n) { return s + (pv[n].valor_total || 0); }, 0);
+
+    var html = '<div class="t21-sec-title">Equipe de Vendas</div>';
+    html += '<div class="t21-equipe"><table class="list">';
+    html += '<thead><tr>';
+    html += '<th>Vendedor</th><th>Ativas</th><th>Fechadas</th><th>Perdidas</th>';
+    html += '<th>Valor Orçado</th><th>Valor Fechado</th><th>% do Total</th>';
+    html += '<th>Win Rate</th><th>Ticket Médio</th>';
+    html += '</tr></thead><tbody>';
+
+    nomes.sort(function (a, b) { return (pv[b].valor_total || 0) - (pv[a].valor_total || 0); });
+
+    nomes.forEach(function (nome) {
+      var v = pv[nome];
+      var pct = totalGeral > 0 ? (v.valor_total / totalGeral * 100) : 0;
+      html += '<tr>';
+      html += '<td><strong>' + _esc(nome) + '</strong></td>';
+      html += '<td style="text-align:center">' + (v.n_ativas || 0) + '</td>';
+      html += '<td style="text-align:center;color:#10b981;font-weight:600">' + (v.n_fechadas || 0) + '</td>';
+      html += '<td style="text-align:center;color:#ef4444;font-weight:600">' + (v.n_perdidas || 0) + '</td>';
+      html += '<td>' + _fmt(v.valor_total) + '</td>';
+      html += '<td>' + _fmt(v.valor_fechado) + '</td>';
+      html += '<td style="text-align:center">' + pct.toFixed(1) + '%</td>';
+      html += '<td style="text-align:center;font-weight:600">' + _fmtPct(v.win_rate) + '</td>';
+      html += '<td>' + _fmtCompacto(v.ticket_medio) + '</td>';
+      html += '</tr>';
+    });
+
+    html += '</tbody></table></div>';
+    return html;
   }
 
   function _renderKanban() {
@@ -218,13 +431,15 @@
     html += '<thead><tr>';
     html += '<th>Código</th><th>Cliente</th><th>Cidade</th><th>Vendedor</th>';
     html += '<th>Status</th><th>Prob.</th><th>Valor</th><th>Margem</th>';
-    html += '<th>Criação</th><th>Atualização</th><th>Aging</th><th>Ações</th>';
+    html += '<th>Criação</th><th>Atualização</th><th>Aging</th><th>Ciclo</th><th>Ações</th>';
     html += '</tr></thead><tbody>';
 
     _registros.forEach(function (r) {
       var dias = _diasDesde(r.data_atualizacao);
       var agCls = (r.status !== 'Fechada' && r.status !== 'Perdida' && r.status !== 'Cancelada') ? _agingClass(dias) : '';
       var cor = STATUS_CORES[r.status] || '#6b7280';
+      var ciclo = _diasEntre(r.data_criacao, r.data_fechamento);
+      var cicloCriacao = _diasDesde(r.data_criacao);
 
       html += '<tr>';
       html += '<td><strong>' + _esc(r.codigo_projeto || r.codigo_base) + '</strong></td>';
@@ -238,23 +453,18 @@
       html += '<td style="font-size:11px">' + (r.data_criacao || '—').substring(0, 10) + '</td>';
       html += '<td style="font-size:11px">' + (r.data_atualizacao || '—').substring(0, 10) + '</td>';
       html += '<td class="' + agCls + '" style="text-align:center;font-weight:600">' + (agCls ? _agingLabel(dias) : '—') + '</td>';
-      html += '<td>';
+      html += '<td style="text-align:center;font-size:11px">' + (ciclo != null ? ciclo + 'd' : (cicloCriacao < 999 ? cicloCriacao + 'd*' : '—')) + '</td>';
+      html += '<td style="white-space:nowrap">';
       html += '<button class="btn-text" onclick="window._t21_mudarStatus(' + r.id + ',\'' + _esc(r.status) + '\')" style="font-size:11px">Status</button> ';
-      html += '<button class="btn-text" onclick="window._t21_verDetalhe(' + r.id + ')" style="font-size:11px">Ver</button>';
+      html += '<button class="btn-text" onclick="window._t21_editarVendedor(' + r.id + ',' + JSON.stringify(_esc(r.vendedor_principal || '')) + ')" style="font-size:11px">Vendedor</button> ';
+      html += '<button class="btn-text" onclick="window._t21_verDetalhe(' + r.id + ')" style="font-size:11px">Ver</button> ';
+      html += '<button class="btn-text" onclick="window._t21_excluirRegistro(' + r.id + ',' + JSON.stringify(_esc(r.codigo_projeto || r.codigo_base || '')) + ')" style="font-size:11px;color:#ef4444">Excluir</button>';
       html += '</td>';
       html += '</tr>';
     });
 
     html += '</tbody></table></div>';
     return html;
-  }
-
-  // Enriquecer registros com valor/margem da última versão
-  function _enriquecer() {
-    _registros.forEach(function (r) {
-      r._valor_ultimo = 0;
-      r._margem_ultimo = 0;
-    });
   }
 
   function _initDragDrop() {
@@ -297,6 +507,7 @@
 
   window._t21_mudarVista = function (v) {
     _vistaAtual = v;
+    _destroyCharts();
     _render();
   };
 
@@ -353,19 +564,20 @@
       if (modal) modal.remove();
       _carregar();
     } catch (e) {
-      alert('Erro: ' + (e.message || e));
+      avisoToast('Erro: ' + (e.message || e));
     }
   }
 
   window._t21_verDetalhe = async function (id) {
     try {
       var reg = await api.get('/api/painel-comercial/registro/' + id);
-      if (!reg || reg.ok === false) { alert(reg.erro || 'Não encontrado'); return; }
+      if (!reg || reg.ok === false) { avisoToast(reg.erro || 'Não encontrado'); return; }
 
       var html = '<div class="t21-modal-overlay" onclick="this.remove()">';
       html += '<div class="t21-modal t21-modal-lg" onclick="event.stopPropagation()">';
       html += '<h3 style="margin:0 0 4px">' + _esc(reg.codigo_projeto || reg.codigo_base) + '</h3>';
-      html += '<p style="font-size:12px;color:var(--muted);margin:0 0 16px">' + _esc(reg.cliente) + (reg.cidade ? ' — ' + _esc(reg.cidade) : '') + '</p>';
+      html += '<p style="font-size:12px;color:var(--muted);margin:0 0 8px">' + _esc(reg.cliente) + (reg.cidade ? ' — ' + _esc(reg.cidade) : '') + '</p>';
+      html += '<p style="font-size:12px;margin:0 0 16px">Vendedor: <strong>' + _esc(reg.vendedor_principal || '—') + '</strong></p>';
 
       var cor = STATUS_CORES[reg.status] || '#6b7280';
       html += '<div style="margin-bottom:12px">';
@@ -397,19 +609,21 @@
         html += '<p style="font-size:12px;color:var(--muted)">Nenhuma versão registrada.</p>';
       }
 
-      html += '<div style="margin-top:16px;text-align:right">';
-      html += '<button class="btn-text" onclick="window._t21_mudarStatus(' + reg.id + ',\'' + _esc(reg.status) + '\')">Alterar Status</button> ';
+      html += '<div style="margin-top:16px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">';
+      html += '<button class="btn-text" onclick="window._t21_mudarStatus(' + reg.id + ',\'' + _esc(reg.status) + '\')">Alterar Status</button>';
+      html += '<button class="btn-text" onclick="window._t21_editarVendedor(' + reg.id + ',' + JSON.stringify(_esc(reg.vendedor_principal || '')) + ')">Editar Vendedor</button>';
+      html += '<button class="btn-text" style="color:#ef4444" onclick="window._t21_excluirRegistro(' + reg.id + ',' + JSON.stringify(_esc(reg.codigo_projeto || reg.codigo_base || '')) + ')">Excluir</button>';
       html += '<button class="btn-text" style="color:var(--muted)" onclick="this.closest(\'.t21-modal-overlay\').remove()">Fechar</button>';
       html += '</div>';
       html += '</div></div>';
       document.body.insertAdjacentHTML('beforeend', html);
     } catch (e) {
-      alert('Erro: ' + (e.message || e));
+      avisoToast('Erro: ' + (e.message || e));
     }
   };
 
   window._t21_editarComentario = async function (versaoId, atual, regId) {
-    var texto = prompt('Observação da versão:', atual || '');
+    var texto = await vkPromptAsync('Observação da versão:', atual || '');
     if (texto === null) return;
     try {
       await api.post('/api/painel-comercial/versao/' + versaoId + '/comentario', { comentario: texto });
@@ -417,7 +631,32 @@
       if (modal) modal.remove();
       window._t21_verDetalhe(regId);
     } catch (e) {
-      alert('Erro ao salvar: ' + (e.message || e));
+      avisoToast('Erro ao salvar: ' + (e.message || e));
+    }
+  };
+
+  window._t21_editarVendedor = async function (id, atual) {
+    var novo = await vkPromptAsync('Nome do vendedor:', atual || '');
+    if (novo === null) return;
+    try {
+      await api.put('/api/painel-comercial/registro/' + id, { vendedor_principal: novo });
+      var modal = document.querySelector('.t21-modal-overlay');
+      if (modal) modal.remove();
+      _carregar();
+    } catch (e) {
+      avisoToast('Erro ao atualizar vendedor: ' + (e.message || e));
+    }
+  };
+
+  window._t21_excluirRegistro = async function (id, codigo) {
+    if (!await vkConfirm('Excluir a proposta "' + codigo + '" e todas as suas versões?\n\nEsta ação é irreversível.')) return;
+    try {
+      await api.del('/api/painel-comercial/registro/' + id);
+      var modal = document.querySelector('.t21-modal-overlay');
+      if (modal) modal.remove();
+      _carregar();
+    } catch (e) {
+      avisoToast('Erro ao excluir: ' + (e.message || e));
     }
   };
 

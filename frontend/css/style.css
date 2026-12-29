@@ -331,3 +331,10 @@ body.licenca-inativa .shell { height:calc(100vh - 46px - 36px); }
 .t21-modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:900; display:flex; align-items:center; justify-content:center; }
 .t21-modal { background:#fff; border-radius:10px; padding:20px 24px; max-width:420px; width:90%; max-height:80vh; overflow-y:auto; box-shadow:0 8px 30px rgba(0,0,0,.18); }
 .t21-modal-lg { max-width:700px; }
+
+.t21-charts { display:flex; gap:16px; margin:14px 0; flex-wrap:wrap; }
+.t21-charts > div { flex:1; min-width:280px; max-width:50%; }
+.t21-equipe { margin:14px 0; }
+.t21-equipe table { width:100%; }
+.t21-equipe th, .t21-equipe td { font-size:12px; padding:6px 8px; }
+.t21-sec-title { font-size:13px; font-weight:700; color:var(--ink); margin:16px 0 6px; border-bottom:1px solid var(--line); padding-bottom:4px; }

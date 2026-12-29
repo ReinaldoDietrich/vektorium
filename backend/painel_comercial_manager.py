@@ -362,7 +362,7 @@ class PainelComercialManager:
         if not self._conn:
             if not self.abrir():
                 return None
-        permitidos = {"observacoes", "desconto_pct"}
+        permitidos = {"observacoes", "desconto_pct", "vendedor_principal"}
         updates = []
         params = []
         for k, v in campos.items():
@@ -422,11 +422,32 @@ class PainelComercialManager:
             "ORDER BY v.revisao DESC LIMIT 1), 0)) "
             "FROM proposta_registro GROUP BY vendedor_principal, status"
         )
-        por_vendedor = {}
+        por_vendedor_raw = {}
         for vendedor, status, count, valor in cur.fetchall():
-            if vendedor not in por_vendedor:
-                por_vendedor[vendedor] = {}
-            por_vendedor[vendedor][status] = {"count": count, "valor": valor or 0}
+            if vendedor not in por_vendedor_raw:
+                por_vendedor_raw[vendedor] = {}
+            por_vendedor_raw[vendedor][status] = {"count": count, "valor": valor or 0}
+
+        por_vendedor = {}
+        for vend, stats in por_vendedor_raw.items():
+            n_f = stats.get("Fechada", {}).get("count", 0)
+            n_p = stats.get("Perdida", {}).get("count", 0)
+            v_total = sum(s["valor"] for s in stats.values())
+            v_fechado = stats.get("Fechada", {}).get("valor", 0)
+            n_total = sum(s["count"] for s in stats.values())
+            n_at = sum(s["count"] for st, s in stats.items() if st not in ("Fechada", "Perdida", "Cancelada"))
+            wr = (n_f / (n_f + n_p) * 100) if (n_f + n_p) > 0 else 0
+            tm = v_total / n_total if n_total > 0 else 0
+            por_vendedor[vend] = {
+                "por_status": stats,
+                "n_ativas": n_at,
+                "n_fechadas": n_f,
+                "n_perdidas": n_p,
+                "valor_total": round(v_total, 2),
+                "valor_fechado": round(v_fechado, 2),
+                "win_rate": round(wr, 1),
+                "ticket_medio": round(tm, 2),
+            }
 
         cur.execute("SELECT COUNT(*) FROM proposta_registro WHERE status NOT IN ('Fechada','Perdida','Cancelada')")
         n_ativas = cur.fetchone()[0]
@@ -448,9 +469,54 @@ class PainelComercialManager:
 
         velocity = (n_ativas * ticket_medio * win_rate / 100 / ciclo_medio) if ciclo_medio > 0 else 0
 
+        cur.execute(
+            "SELECT strftime('%%Y-%%m', data_criacao) AS mes, "
+            "COUNT(*) AS emitidas, "
+            "SUM(CASE WHEN status = 'Fechada' THEN 1 ELSE 0 END) AS fechadas, "
+            "SUM(COALESCE("
+            "(SELECT v.valor_total FROM proposta_versao v "
+            "WHERE v.registro_id = proposta_registro.id "
+            "ORDER BY v.revisao DESC LIMIT 1), 0)) AS valor_emitido, "
+            "SUM(CASE WHEN status = 'Fechada' THEN COALESCE("
+            "(SELECT v.valor_total FROM proposta_versao v "
+            "WHERE v.registro_id = proposta_registro.id "
+            "ORDER BY v.revisao DESC LIMIT 1), 0) ELSE 0 END) AS valor_fechado "
+            "FROM proposta_registro "
+            "WHERE data_criacao IS NOT NULL "
+            "GROUP BY mes ORDER BY mes"
+        )
+        sazonalidade = []
+        for row in cur.fetchall():
+            sazonalidade.append({
+                "mes": row[0], "emitidas": row[1], "fechadas": row[2],
+                "valor_emitido": round(row[3] or 0, 2),
+                "valor_fechado": round(row[4] or 0, 2),
+            })
+
+        cur.execute(
+            "SELECT codigo_projeto, codigo_base, "
+            "CAST(julianday(data_fechamento) - julianday(data_criacao) AS INTEGER) AS dias, "
+            "COALESCE("
+            "(SELECT v.valor_total FROM proposta_versao v "
+            "WHERE v.registro_id = proposta_registro.id "
+            "ORDER BY v.revisao DESC LIMIT 1), 0) AS valor "
+            "FROM proposta_registro "
+            "WHERE status = 'Fechada' AND data_fechamento IS NOT NULL AND data_criacao IS NOT NULL "
+            "ORDER BY data_fechamento DESC"
+        )
+        maturacao = []
+        for row in cur.fetchall():
+            maturacao.append({
+                "codigo": row[0] or row[1] or "?",
+                "dias": row[2] or 0,
+                "valor": round(row[3] or 0, 2),
+            })
+
         return {
             "por_status": por_status,
             "por_vendedor": por_vendedor,
+            "sazonalidade": sazonalidade,
+            "maturacao": maturacao,
             "totais": {
                 "pipeline": total_pipeline,
                 "forecast": total_forecast,
@@ -474,6 +540,16 @@ class PainelComercialManager:
             (comentario, versao_id),
         )
         self._conn.commit()
+
+    def excluir_registro(self, reg_id: int):
+        if not self._conn:
+            if not self.abrir():
+                return False
+        cur = self._conn.cursor()
+        cur.execute("DELETE FROM proposta_versao WHERE registro_id = ?", (reg_id,))
+        cur.execute("DELETE FROM proposta_registro WHERE id = ?", (reg_id,))
+        self._conn.commit()
+        return cur.rowcount > 0
 
 
 painel_manager = PainelComercialManager()

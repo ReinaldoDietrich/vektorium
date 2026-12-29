@@ -22,6 +22,7 @@ class AtualizarStatusBody(BaseModel):
 class AtualizarRegistroBody(BaseModel):
     observacoes: Optional[str] = None
     desconto_pct: Optional[float] = None
+    vendedor_principal: Optional[str] = None
 
 
 class ComentarioBody(BaseModel):
@@ -82,10 +83,20 @@ def atualizar_registro(reg_id: int, body: AtualizarRegistroBody):
         campos["observacoes"] = body.observacoes
     if body.desconto_pct is not None:
         campos["desconto_pct"] = body.desconto_pct
+    if body.vendedor_principal is not None:
+        campos["vendedor_principal"] = body.vendedor_principal
     reg = painel_manager.atualizar_registro(reg_id, campos)
     if not reg:
         return {"ok": False, "erro": "Registro não encontrado."}
     return reg
+
+
+@router.delete("/registro/{reg_id}")
+def excluir_registro(reg_id: int):
+    ok = painel_manager.excluir_registro(reg_id)
+    if not ok:
+        return {"ok": False, "erro": "Registro não encontrado."}
+    return {"ok": True}
 
 
 @router.get("/dashboard")
