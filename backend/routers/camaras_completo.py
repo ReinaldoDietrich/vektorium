@@ -366,12 +366,21 @@ def add_forcador_auto(camara_id: int, payload: dict = Body(...), db: Session = D
     linhas = (db.query(m.LinhaForcador)
               .filter_by(fabricante_id=fabricante_id, ativo_comercial=True)
               .all())
-    linhas = [l for l in linhas
-              if _operacao_compativel(l.operacao_sugerida, classificacao)
-              and _degelo_compativel(l.tipo_degelo_linha, tipo_degelo)
-              and (not l.pdl_referencia_m or not camara.pedireito or camara.pedireito <= l.pdl_referencia_m)]
+    por_operacao = [l for l in linhas if _operacao_compativel(l.operacao_sugerida, classificacao)]
+    por_degelo = [l for l in por_operacao if _degelo_compativel(l.tipo_degelo_linha, tipo_degelo)]
+    linhas = [l for l in por_degelo
+              if not l.pdl_referencia_m or not camara.pedireito or camara.pedireito <= l.pdl_referencia_m]
     if not linhas:
-        raise HTTPException(404, f"Nenhuma linha compatível para classificação '{classificacao}' e degelo '{tipo_degelo}'.")
+        motivos = []
+        if not por_operacao:
+            motivos.append(f"nenhuma linha atende a classificação '{classificacao}'")
+        elif not por_degelo:
+            motivos.append(f"nenhuma linha compatível com degelo '{tipo_degelo}' para classificação '{classificacao}'")
+        else:
+            pdl = camara.pedireito or 0
+            nomes = ", ".join(l.nome for l in por_degelo)
+            motivos.append(f"linha(s) compatível(eis) ({nomes}) possuem PDL máximo inferior ao pé-direito da câmara ({pdl}m)")
+        raise HTTPException(404, "Nenhuma linha compatível: " + "; ".join(motivos))
     candidatos = []
     for linha in linhas:
         modelos_calc = [_modelo_para_calculo(md) for md in linha.modelos
