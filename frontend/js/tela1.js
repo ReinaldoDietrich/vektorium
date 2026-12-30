@@ -744,6 +744,7 @@ async function t1_resolverClima() {
   }
 }
 
+// SE-305: payload replicado em _autoSaveFlush (main.js) — ao alterar campos, alterar lá também.
 async function t1_salvarProjeto() {
   const payload = {
     codigo_projeto: document.getElementById('p_codigo_projeto').value,

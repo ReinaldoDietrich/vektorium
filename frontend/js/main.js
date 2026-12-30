@@ -308,6 +308,136 @@ function mostrarPopupTrocarProjeto() {
   });
 }
 
+// SE-305: Flush exclusivo do auto-save — apenas PUTs, sem renders/reloads/definirProjetoAtivo.
+// _flushTodasAsTelas (abaixo) continua sendo usada por sairDoApp, logoutDoApp e sidebar.
+// Payload da Tela 1 replica tela1.js:748-773 — ao alterar campos lá, alterar aqui também.
+async function _autoSaveFlush() {
+  if (!state.projetoId) return true;
+  const tarefas = [
+    { nome: 'Dados Gerais (Tela 1)', fn: async () => {
+        if (!t1_editandoProjetoId || !document.getElementById('p_pasta_salvamento').value) return;
+        const payload = {
+          codigo_projeto: document.getElementById('p_codigo_projeto').value,
+          data: document.getElementById('p_data').value || null,
+          cliente: document.getElementById('p_cliente').value,
+          cidade_instalacao: document.getElementById('p_cidade_instalacao').value,
+          razao_social_faturamento: document.getElementById('p_razao_social_faturamento').value || null,
+          cnpj_faturamento: document.getElementById('p_cnpj_faturamento').value || null,
+          cep_faturamento: document.getElementById('p_cep_faturamento').value || null,
+          endereco_faturamento: document.getElementById('p_endereco_faturamento').value || null,
+          endereco_obra: document.getElementById('p_endereco_obra').value || null,
+          cep_obra: document.getElementById('p_cep_obra').value || null,
+          altitude_m: parseNumBR(document.getElementById('p_altitude_m').value),
+          estado_uf: document.getElementById('p_estado_uf').value || null,
+          estacao_inmet_id: t1_estacaoSelecionadaId,
+          temp_ambiente: parseNumBR(document.getElementById('p_temp_ambiente').value) || null,
+          ur_externa: parseNumBR(document.getElementById('p_ur_externa').value),
+          contato: document.getElementById('p_contato').value,
+          telefone: document.getElementById('p_telefone').value,
+          tipo_comando: document.getElementById('p_tipo_comando').value,
+          tensao_equipamentos: document.getElementById('p_tensao_equipamentos').value,
+          tensao_comando: document.getElementById('p_tensao_comando').value,
+          custo_energia: parseNumBR(document.getElementById('p_custo_energia').value) || null,
+          pasta_salvamento: document.getElementById('p_pasta_salvamento').value || null,
+          condicao_salao: document.getElementById('p_condicao_salao').value,
+          considerar_iluminacao_ambiente: document.getElementById('p_considerar_iluminacao_ambiente').value === '1',
+          observacoes_revisao: document.getElementById('p_observacoes_revisao').value || null,
+        };
+        await api.put(`/api/projetos/${t1_editandoProjetoId}`, payload);
+      }},
+    { nome: 'Câmara Completo (Tela 2)', fn: async () => {
+        if (!t2_editandoId || t2_fechada) return;
+        const payload = t2_coletarPayload();
+        if (!payload.sistema_id) return;
+        if (payload.utilizar_valv_reg_pressao === 'Sim') {
+          const dt = payload.dt_evaporacao_desejado;
+          if (dt == null || !(dt > 4 && dt < 10)) return;
+        }
+        await api.put(`/api/camaras-completo/${t2_editandoId}`, payload);
+      }},
+    { nome: 'Câmara Simples (Tela 3)', fn: async () => {
+        if (!t3_editandoId || t3_fechada) return;
+        const payload = t3_coletarPayload();
+        if (!payload.sistema_id) return;
+        if (payload.utilizar_valv_reg_pressao === 'Sim') {
+          const dt = payload.dt_evaporacao_desejado;
+          if (dt == null || !(dt > 4 && dt < 10)) return;
+        }
+        await api.put(`/api/camaras-simples/${t3_editandoId}`, payload);
+      }},
+    { nome: 'Expositor (Tela 4)', fn: async () => {
+        if (!t4_editandoId || t4_fechada) return;
+        const payload = {};
+        T4_CAMPOS.forEach(c => { const el = document.getElementById('c4_' + c); payload[c] = el.value ? Number(el.value) : null; });
+        if (!payload.sistema_id) return;
+        await api.put(`/api/expositores/${t4_editandoId}`, payload);
+      }},
+    { nome: 'Observação Compilação (Tela 5)', fn: async () => {
+        if (!state.projetoId) return;
+        await api.put(`/api/compilacao/observacao?projeto_id=${state.projetoId}`, { texto: document.getElementById('t5_observacao').value });
+      }},
+    { nome: 'Tensão Quadro Linhas (Tela 5)', fn: async () => {
+        if (!state.projetoId) return;
+        await api.put(`/api/projetos/${state.projetoId}`, { quadro_linhas_tensao_fonte: document.getElementById('t5_quadroTensaoFonte').value });
+      }},
+    { nome: 'Observação Consumo (Tela D)', fn: async () => {
+        if (!state.projetoId) return;
+        await api.put(`/api/consumo/observacao?projeto_id=${state.projetoId}`, { texto: document.getElementById('t9_observacao').value });
+      }},
+    { nome: 'Placas e Dimensões (Tela E)', fn: async () => {
+        if (!state.projetoId || _t10_salvandoPlacas) return;
+        await api.put(`/api/projetos/${state.projetoId}`, {
+          largura_placa_painel_m: parseNumBR(document.getElementById('t10_largPlaca').value),
+          piso_placa_largura_m: parseNumBR(document.getElementById('t10_pisoLarg').value),
+          piso_placa_comprimento_m: parseNumBR(document.getElementById('t10_pisoComp').value),
+          largura_min_aproveitamento_placa_m: parseNumBR(document.getElementById('t10_larguraMinAprov').value),
+        });
+      }},
+    { nome: 'Rack Paralelo (Tela F)', fn: async () => {
+        if (!t11_rackAtual || t11_fechada) return;
+        const payload = {};
+        T11_CAMPOS_TEXTO.forEach(c => { payload[c] = document.getElementById('t11_' + c).value || null; });
+        T11_CAMPOS_NUM.forEach(c => { payload[c] = parseNumBR(document.getElementById('t11_' + c).value); });
+        const filtroMotorSalvar = document.getElementById('t11_filtro_motor_compressor').value;
+        payload.filtro_motor_compressor = filtroMotorSalvar ? Number(filtroMotorSalvar) : null;
+        if (payload.fabricante_compressor === 'Outros') {
+          payload.linha_compressor = document.getElementById('t11_outros_linha_compressor').value || null;
+        }
+        await api.put(`/api/rack-paralelo/${t11_rackAtual.id}`, payload);
+      }},
+    { nome: 'Margem Negociação (Tela G)', fn: async () => {
+        if (!state.projetoId || !document.getElementById('t17_margemNegociacao')) return;
+        const v = parseNumBR(document.getElementById('t17_margemNegociacao').value) / 100;
+        await api.put(`/api/composicao-preco/margem-negociacao?projeto_id=${state.projetoId}`, { percentual: v });
+      }},
+    { nome: 'Impostos Projeto (Tela G)', fn: async () => {
+        if (!state.projetoId || !document.getElementById('t17_snapVendas')) return;
+        const v = parseNumBR(document.getElementById('t17_snapVendas').value) / 100;
+        const s = parseNumBR(document.getElementById('t17_snapServicos').value) / 100;
+        await api.put(`/api/composicao-preco/impostos-projeto?projeto_id=${state.projetoId}`,
+          { pct_imposto_vendas: v, pct_imposto_servicos: s });
+      }},
+    { nome: 'Itens Composição pendentes (Tela G)', fn: () => {
+        if (typeof t17_waitForSaves === 'function') return t17_waitForSaves();
+      }},
+  ];
+  for (const t of tarefas) {
+    for (let tentativa = 1; tentativa <= 10; tentativa++) {
+      try {
+        await t.fn();
+        break;
+      } catch (err) {
+        if (tentativa === 10) {
+          avisoToast('ERRO: Não foi possível salvar ' + t.nome + '. Seus dados NÃO foram salvos. Salve manualmente.', 10000);
+          return false;
+        }
+        await new Promise(r => setTimeout(r, 500));
+      }
+    }
+  }
+  return true;
+}
+
 async function _flushTodasAsTelas() {
   if (!state.projetoId) return true;
   const tarefas = [
@@ -525,10 +655,13 @@ async function logoutDoApp() {
     const cfg = cfgs.find(c => c.chave === 'intervalo_auto_salvamento_min');
     if (cfg && cfg.valor > 0) minutos = cfg.valor;
   } catch (_) {}
+  // SE-305: auto-save usa _autoSaveFlush (apenas PUTs) em vez de _flushTodasAsTelas
+  // (que dispara definirProjetoAtivo/renders/reloads). sairDoApp/logoutDoApp/sidebar
+  // continuam usando _flushTodasAsTelas.
   setInterval(async () => {
     mostrarLoading('Salvando todos os dados...');
     try {
-      await _flushTodasAsTelas();
+      await _autoSaveFlush();
       await api.post('/api/workspace/salvar-todos');
     } catch (_) {}
     esconderLoading();
