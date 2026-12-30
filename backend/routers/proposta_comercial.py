@@ -130,7 +130,11 @@ def obter_projeto_config(projeto_id: int, db: Session = Depends(get_db)):
 
 @router.put("/projeto-config")
 def gravar_projeto_config(projeto_id: int, payload: dict = Body(...), db: Session = Depends(get_db)):
-    return config.salvar_projeto_config(projeto_id, payload or {}, db=db)
+    # SE-314: salvar_projeto_config faz apenas flush() quando recebe db do router;
+    # sem commit explícito, get_db().close() descarta os dados (rollback implícito)
+    resultado = config.salvar_projeto_config(projeto_id, payload or {}, db=db)
+    db.commit()
+    return resultado
 
 
 @router.post("/upload")
@@ -149,6 +153,7 @@ async def upload_arquivo(tipo: str, arquivo: UploadFile = File(...), projeto_id:
         config.salvar_defaults({f"{tipo}_path": nome})
     elif tipo == "planta" and projeto_id:
         config.salvar_projeto_config(projeto_id, {"planta_path": nome}, db=db)
+        db.commit()  # SE-314: persistir planta_path (mesmo padrão de gravar_projeto_config)
     return {"path": nome}
 
 
@@ -191,7 +196,8 @@ def gerar(projeto_id: int, opcoes: dict = Body(default=None), db: Session = Depe
 
     try:
         from ..painel_comercial_manager import painel_manager
-        painel_manager.registrar_proposta(db, projeto_id)
+        # SE-314: passar vendedor_id da proposta para registrar o vendedor correto no painel
+        painel_manager.registrar_proposta(db, projeto_id, vendedor_id=opcoes.get("vendedor_id"))
     except Exception:
         pass
 

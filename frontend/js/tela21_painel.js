@@ -254,6 +254,7 @@
         options: {
           indexAxis: 'y',
           responsive: true,
+          maintainAspectRatio: false,
           plugins: { title: { display: true, text: 'Funil de Vendas — Valor por Status' }, legend: { display: false } },
           scales: { x: { beginAtZero: true, ticks: { callback: function (v) { return _fmtCompacto(v); } } } }
         }
@@ -277,6 +278,7 @@
         },
         options: {
           responsive: true,
+          maintainAspectRatio: false,
           plugins: { title: { display: true, text: 'Valor por Vendedor' } },
           scales: { y: { beginAtZero: true, ticks: { callback: function (v) { return _fmtCompacto(v); } } } }
         }
@@ -303,6 +305,7 @@
           },
           options: {
             responsive: true,
+            maintainAspectRatio: false,
             plugins: { title: { display: true, text: 'Distribuição do Pipeline por Vendedor' } }
           }
         }));
@@ -323,6 +326,7 @@
         },
         options: {
           responsive: true,
+          maintainAspectRatio: false,
           plugins: { title: { display: true, text: 'Sazonalidade — Propostas por Mês' } },
           scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
         }
@@ -340,6 +344,7 @@
         },
         options: {
           responsive: true,
+          maintainAspectRatio: false,
           plugins: { title: { display: true, text: 'Tempo de Maturação — Propostas Fechadas' } },
           scales: { y: { beginAtZero: true } }
         }
@@ -456,9 +461,9 @@
       html += '<td style="text-align:center;font-size:11px">' + (ciclo != null ? ciclo + 'd' : (cicloCriacao < 999 ? cicloCriacao + 'd*' : '—')) + '</td>';
       html += '<td style="white-space:nowrap">';
       html += '<button class="btn-text" onclick="window._t21_mudarStatus(' + r.id + ',\'' + _esc(r.status) + '\')" style="font-size:11px">Status</button> ';
-      html += '<button class="btn-text" onclick="window._t21_editarVendedor(' + r.id + ',' + JSON.stringify(_esc(r.vendedor_principal || '')) + ')" style="font-size:11px">Vendedor</button> ';
+      // SE-314: botão Vendedor removido da tabela — duplicidade com "Editar Vendedor" na janela VER
       html += '<button class="btn-text" onclick="window._t21_verDetalhe(' + r.id + ')" style="font-size:11px">Ver</button> ';
-      html += '<button class="btn-text" onclick="window._t21_excluirRegistro(' + r.id + ',' + JSON.stringify(_esc(r.codigo_projeto || r.codigo_base || '')) + ')" style="font-size:11px;color:#ef4444">Excluir</button>';
+      html += '<button class="btn-text" onclick="window._t21_excluirRegistro(' + r.id + ',\'' + _esc(r.codigo_projeto || r.codigo_base || '').replace(/'/g, '&#39;') + '\')" style="font-size:11px;color:#ef4444">Excluir</button>';
       html += '</td>';
       html += '</tr>';
     });
@@ -560,8 +565,8 @@
   async function _doMudarStatus(id, status, motivo) {
     try {
       await api.put('/api/painel-comercial/registro/' + id + '/status', { status: status, motivo_perda: motivo });
-      var modal = document.querySelector('.t21-modal-overlay');
-      if (modal) modal.remove();
+      // SE-314: fechar TODOS os overlays empilhados (VER + Status)
+      document.querySelectorAll('.t21-modal-overlay').forEach(function(m) { m.remove(); });
       _carregar();
     } catch (e) {
       avisoToast('Erro: ' + (e.message || e));
@@ -601,7 +606,7 @@
           html += '<td>' + _fmt(v.custo_total) + '</td>';
           html += '<td>' + _fmtPct(v.margem_pct) + '</td>';
           html += '<td>' + _fmt(v.comissao_total) + '</td>';
-          html += '<td style="max-width:180px;word-break:break-word">' + (v.comentario ? _esc(v.comentario) : '<span style="color:var(--muted)">—</span>') + ' <a href="#" style="font-size:10px;margin-left:4px" onclick="event.preventDefault();window._t21_editarComentario(' + v.id + ',' + JSON.stringify(_esc(v.comentario || '')) + ',' + reg.id + ')">editar</a></td>';
+          html += '<td style="max-width:180px;word-break:break-word">' + (v.comentario ? _esc(v.comentario) : '<span style="color:var(--muted)">—</span>') + ' <a href="#" style="font-size:10px;margin-left:4px" onclick="event.preventDefault();window._t21_editarComentario(' + v.id + ',\'' + _esc(v.comentario || '').replace(/'/g, '&#39;') + '\',' + reg.id + ')">editar</a></td>';
           html += '</tr>';
         });
         html += '</tbody></table>';
@@ -611,8 +616,8 @@
 
       html += '<div style="margin-top:16px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">';
       html += '<button class="btn-text" onclick="window._t21_mudarStatus(' + reg.id + ',\'' + _esc(reg.status) + '\')">Alterar Status</button>';
-      html += '<button class="btn-text" onclick="window._t21_editarVendedor(' + reg.id + ',' + JSON.stringify(_esc(reg.vendedor_principal || '')) + ')">Editar Vendedor</button>';
-      html += '<button class="btn-text" style="color:#ef4444" onclick="window._t21_excluirRegistro(' + reg.id + ',' + JSON.stringify(_esc(reg.codigo_projeto || reg.codigo_base || '')) + ')">Excluir</button>';
+      html += '<button class="btn-text" onclick="window._t21_editarVendedor(' + reg.id + ',\'' + _esc(reg.vendedor_principal || '').replace(/'/g, '&#39;') + '\')">Editar Vendedor</button>';
+      html += '<button class="btn-text" style="color:#ef4444" onclick="window._t21_excluirRegistro(' + reg.id + ',\'' + _esc(reg.codigo_projeto || reg.codigo_base || '').replace(/'/g, '&#39;') + '\')">Excluir</button>';
       html += '<button class="btn-text" style="color:var(--muted)" onclick="this.closest(\'.t21-modal-overlay\').remove()">Fechar</button>';
       html += '</div>';
       html += '</div></div>';
@@ -627,8 +632,8 @@
     if (texto === null) return;
     try {
       await api.post('/api/painel-comercial/versao/' + versaoId + '/comentario', { comentario: texto });
-      var modal = document.querySelector('.t21-modal-overlay');
-      if (modal) modal.remove();
+      // SE-314: fechar TODOS os overlays empilhados
+      document.querySelectorAll('.t21-modal-overlay').forEach(function(m) { m.remove(); });
       window._t21_verDetalhe(regId);
     } catch (e) {
       avisoToast('Erro ao salvar: ' + (e.message || e));
@@ -640,8 +645,8 @@
     if (novo === null) return;
     try {
       await api.put('/api/painel-comercial/registro/' + id, { vendedor_principal: novo });
-      var modal = document.querySelector('.t21-modal-overlay');
-      if (modal) modal.remove();
+      // SE-314: fechar TODOS os overlays empilhados
+      document.querySelectorAll('.t21-modal-overlay').forEach(function(m) { m.remove(); });
       _carregar();
     } catch (e) {
       avisoToast('Erro ao atualizar vendedor: ' + (e.message || e));
@@ -652,8 +657,8 @@
     if (!await vkConfirm('Excluir a proposta "' + codigo + '" e todas as suas versões?\n\nEsta ação é irreversível.')) return;
     try {
       await api.del('/api/painel-comercial/registro/' + id);
-      var modal = document.querySelector('.t21-modal-overlay');
-      if (modal) modal.remove();
+      // SE-314: fechar TODOS os overlays empilhados
+      document.querySelectorAll('.t21-modal-overlay').forEach(function(m) { m.remove(); });
       _carregar();
     } catch (e) {
       avisoToast('Erro ao excluir: ' + (e.message || e));

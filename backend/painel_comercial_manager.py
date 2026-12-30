@@ -160,7 +160,8 @@ class PainelComercialManager:
             "aberto": self._conn is not None,
         }
 
-    def registrar_proposta(self, db_local, projeto_id: int):
+    def registrar_proposta(self, db_local, projeto_id: int, vendedor_id: int = None):
+        """SE-314: vendedor_id recebido da proposta para registrar o vendedor correto."""
         if not self._conn:
             if not self.abrir():
                 return None
@@ -193,16 +194,23 @@ class PainelComercialManager:
                     (agora, reg_id),
                 )
         else:
-            vendedores = (
-                db_local.query(m.ComissaoVendedorProjeto)
-                .filter_by(projeto_id=projeto_id)
-                .all()
-            )
+            # SE-314: usar vendedor selecionado na proposta quando fornecido,
+            # em vez de pegar o primeiro da lista de comissão (que era sempre o primeiro cadastrado)
             vendedor_principal = ""
-            if vendedores:
-                v = vendedores[0]
-                if v.vendedor:
-                    vendedor_principal = v.vendedor.nome or ""
+            if vendedor_id:
+                v_obj = db_local.get(m.Vendedor, vendedor_id)
+                if v_obj:
+                    vendedor_principal = v_obj.nome or ""
+            if not vendedor_principal:
+                vendedores = (
+                    db_local.query(m.ComissaoVendedorProjeto)
+                    .filter_by(projeto_id=projeto_id)
+                    .all()
+                )
+                if vendedores:
+                    v = vendedores[0]
+                    if v.vendedor:
+                        vendedor_principal = v.vendedor.nome or ""
 
             cur.execute(
                 "INSERT INTO proposta_registro "
