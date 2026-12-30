@@ -369,6 +369,29 @@
             </div>
           </div>
           </details>
+
+          <details class="cfg-accordion" id="accListaEquipamentos">
+          <summary class="sec-title">6. Lista de Equipamentos</summary>
+          <div id="listaEquipWrap" style="padding:4px 0;">
+            <div class="grid g3" style="align-items:end;margin-bottom:8px;">
+              <div><label class="lbl">Filtro por Fabricante</label>
+                <select id="eqListaFiltroFab"><option value="">Todos</option></select></div>
+              <div><label class="lbl">Filtro por Tipo</label>
+                <select id="eqListaFiltroTipo">
+                  <option value="">Todos</option>
+                  <option value="Forçador de Ar">Forçador de Ar</option>
+                  <option value="Unidade Condensadora">Unidade Condensadora</option>
+                  <option value="Condensador">Condensador</option>
+                </select></div>
+              <div style="display:flex;gap:6px;align-self:end;">
+                <button class="btn-wide" id="btnEqListaCarregar">Carregar</button>
+                <button class="btn-wide" id="btnEqListaExcel" disabled>Excel</button>
+                <button class="btn-wide" id="btnEqListaPdf" disabled>PDF</button>
+              </div>
+            </div>
+            <div id="eqListaTabela" style="max-height:400px;overflow-y:auto;border:1px solid var(--line);font-size:12px;"></div>
+          </div>
+          </details>
         </div>
       </div>
     </div>

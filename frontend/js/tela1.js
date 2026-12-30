@@ -120,6 +120,11 @@ async function initTela1() {
   document.getElementById('btnCancelarEdicaoSistema').addEventListener('click', t1_cancelarEdicaoSistema);
   document.getElementById('btnFecharProjetoAtivo').addEventListener('click', t1_fecharProjetoAtivo);
   T1_FAB_TIPOS.forEach(t => document.getElementById(t.btn).addEventListener('click', () => t1_aplicarFabGlobal(t)));
+  document.getElementById('btnEqListaCarregar').addEventListener('click', t1_carregarEquipamentosLista);
+  document.getElementById('btnEqListaExcel').addEventListener('click', () => t1_exportarEquipamentos('excel'));
+  document.getElementById('btnEqListaPdf').addEventListener('click', () => t1_exportarEquipamentos('pdf'));
+  document.getElementById('eqListaFiltroFab').addEventListener('change', t1_filtrarEquipamentosLista);
+  document.getElementById('eqListaFiltroTipo').addEventListener('change', t1_filtrarEquipamentosLista);
   document.getElementById('sTipoCompressao').addEventListener('change', t1_atualizarVisibilidadeCamposSistema);
   document.getElementById('sAutomacao').addEventListener('change', t1_atualizarVisibilidadeCamposSistema);
   document.getElementById('sPartida').addEventListener('change', t1_atualizarVisibilidadeCamposSistema);
@@ -647,12 +652,67 @@ async function t1_carregarFiltroFabGlobal() {
   });
 }
 
+function _t1_modalDesambiguacao(conflitos, fabricante) {
+  return new Promise(resolve => {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;';
+    const box = document.createElement('div');
+    box.style.cssText = 'background:#fff;border-radius:8px;padding:24px;min-width:380px;max-width:520px;box-shadow:0 8px 32px rgba(0,0,0,.25);max-height:80vh;overflow-y:auto;';
+    const titulo = document.createElement('p');
+    titulo.style.cssText = 'margin:0 0 16px;font-size:14px;font-weight:bold;';
+    titulo.textContent = `"${fabricante}" possui múltiplas opções em algumas unidades. Selecione qual manter como "Considerar":`;
+    box.appendChild(titulo);
+    const selects = [];
+    for (const c of conflitos) {
+      const grupo = document.createElement('div');
+      grupo.style.cssText = 'margin-bottom:12px;';
+      const lbl = document.createElement('label');
+      lbl.style.cssText = 'display:block;font-size:13px;font-weight:bold;margin-bottom:4px;';
+      lbl.textContent = c.unidade_nome;
+      grupo.appendChild(lbl);
+      const sel = document.createElement('select');
+      sel.style.cssText = 'width:100%;padding:4px 6px;border:1px solid #d1d5db;border-radius:4px;font-size:13px;';
+      sel.dataset.unidadeIdx = c.unidade_idx;
+      for (const o of c.opcoes) {
+        const opt = document.createElement('option');
+        opt.value = o.opcao_idx;
+        opt.textContent = o.label;
+        sel.appendChild(opt);
+      }
+      grupo.appendChild(sel);
+      box.appendChild(grupo);
+      selects.push(sel);
+    }
+    const btns = document.createElement('div');
+    btns.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;margin-top:16px;';
+    btns.innerHTML = '<button class="ds-cancel" style="padding:8px 16px;border:1px solid #d1d5db;border-radius:4px;background:#fff;cursor:pointer;">Cancelar</button>' +
+      '<button class="ds-ok" style="padding:8px 16px;border:none;border-radius:4px;background:#1668c7;color:#fff;cursor:pointer;font-weight:bold;">Aplicar</button>';
+    box.appendChild(btns);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    function fechar(v) { overlay.remove(); resolve(v); }
+    btns.querySelector('.ds-cancel').addEventListener('click', () => fechar(null));
+    btns.querySelector('.ds-ok').addEventListener('click', () => {
+      const res = {};
+      for (const s of selects) res[s.dataset.unidadeIdx] = parseInt(s.value);
+      fechar(res);
+    });
+    overlay.addEventListener('click', e => { if (e.target === overlay) fechar(null); });
+    box.addEventListener('keydown', e => { if (e.key === 'Escape') fechar(null); });
+  });
+}
+
 async function t1_aplicarFabGlobal(t) {
   const fab = document.getElementById(t.sel).value;
   if (!fab) { avisoToast('Selecione um fabricante elegível.'); return; }
   if (!await vkConfirm(`Aplicar "${fab}" como fabricante considerado em todos os ${t.nome} do projeto?`)) return;
-  await api.post(`/api/projetos/${state.projetoId}/fabricante-global/aplicar`, { tipo: t.tipo, fabricante: fab });
   const msg = document.getElementById(t.msg);
+  const r = await api.post(`/api/projetos/${state.projetoId}/fabricante-global/aplicar`, { tipo: t.tipo, fabricante: fab });
+  if (r.desambiguacao) {
+    const selecoes = await _t1_modalDesambiguacao(r.conflitos, fab);
+    if (!selecoes) { msg.textContent = 'Cancelado.'; msg.style.color = '#6b7280'; return; }
+    await api.post(`/api/projetos/${state.projetoId}/fabricante-global/desambiguar`, { tipo: t.tipo, fabricante: fab, selecoes });
+  }
   msg.style.color = 'var(--green)';
   msg.textContent = `Aplicado: ${fab}.`;
 }
@@ -976,6 +1036,68 @@ async function t1_excluirSistema(id) {
 async function t1_recarregarSistemas() {
   await carregarSistemasDoProjeto();
   t1_renderSistemas();
+}
+
+let _t1_equipItems = [];
+
+async function t1_carregarEquipamentosLista() {
+  if (!state.projetoId) { avisoToast('Nenhum projeto selecionado.'); return; }
+  const wrap = document.getElementById('eqListaTabela');
+  wrap.innerHTML = '<p style="padding:8px;color:#6b7280;">Carregando...</p>';
+  const r = await api.get(`/api/projetos/${state.projetoId}/equipamentos-lista`);
+  _t1_equipItems = r.items || [];
+  const fabSet = new Set(_t1_equipItems.map(i => i.fabricante));
+  const selFab = document.getElementById('eqListaFiltroFab');
+  const valAtual = selFab.value;
+  selFab.innerHTML = '<option value="">Todos</option>' + [...fabSet].sort().map(f => `<option value="${f}">${f}</option>`).join('');
+  selFab.value = valAtual;
+  document.getElementById('btnEqListaExcel').disabled = false;
+  document.getElementById('btnEqListaPdf').disabled = false;
+  t1_filtrarEquipamentosLista();
+}
+
+function t1_filtrarEquipamentosLista() {
+  const fab = document.getElementById('eqListaFiltroFab').value;
+  const tipo = document.getElementById('eqListaFiltroTipo').value;
+  let filtrado = _t1_equipItems;
+  if (fab) filtrado = filtrado.filter(i => i.fabricante === fab);
+  if (tipo) filtrado = filtrado.filter(i => i.tipo_equip === tipo);
+  const wrap = document.getElementById('eqListaTabela');
+  if (!filtrado.length) {
+    wrap.innerHTML = '<p style="padding:8px;color:#6b7280;">Nenhum equipamento encontrado.</p>';
+    return;
+  }
+  const esc = s => (s || '—').replace(/</g, '&lt;');
+  let html = '<table style="width:100%;border-collapse:collapse;"><thead><tr style="background:#374151;color:#fff;font-size:11px;">' +
+    '<th style="padding:4px 6px;">Nº</th><th style="padding:4px 6px;text-align:left;">Descrição</th>' +
+    '<th style="padding:4px 6px;text-align:left;">Modelo Pesquisa</th>' +
+    '<th style="padding:4px 6px;">Fabricante</th><th style="padding:4px 6px;">Unid.</th>' +
+    '<th style="padding:4px 6px;">Qtd.</th><th style="padding:4px 6px;">Tipo</th>' +
+    '<th style="padding:4px 6px;">Cons.</th></tr></thead><tbody>';
+  filtrado.forEach((it, idx) => {
+    const bg = idx % 2 === 0 ? '#fff' : '#f9fafb';
+    const cons = it.considerado ? '✔' : '';
+    html += `<tr style="background:${bg};"><td style="padding:3px 6px;text-align:center;">${idx+1}</td>` +
+      `<td style="padding:3px 6px;">${esc(it.descricao)}</td>` +
+      `<td style="padding:3px 6px;">${esc(it.modelo_pesquisa)}</td>` +
+      `<td style="padding:3px 6px;text-align:center;">${esc(it.fabricante)}</td>` +
+      `<td style="padding:3px 6px;text-align:center;">${esc(it.unidade)}</td>` +
+      `<td style="padding:3px 6px;text-align:center;">${it.quantidade}</td>` +
+      `<td style="padding:3px 6px;text-align:center;font-size:10px;">${esc(it.tipo_equip)}</td>` +
+      `<td style="padding:3px 6px;text-align:center;">${cons}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+async function t1_exportarEquipamentos(formato) {
+  if (!state.projetoId) return;
+  const fab = document.getElementById('eqListaFiltroFab').value;
+  const tipo = document.getElementById('eqListaFiltroTipo').value;
+  let url = `/api/projetos/${state.projetoId}/equipamentos-lista/${formato}?`;
+  if (fab) url += `fabricante=${encodeURIComponent(fab)}&`;
+  if (tipo) url += `tipo=${encodeURIComponent(tipo)}&`;
+  await api.get(url);
 }
 
 window.initTela1 = initTela1;

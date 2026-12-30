@@ -1,8 +1,10 @@
+import io
 import shutil
 from datetime import datetime
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from .. import models as m
 from ..database import get_db, DB_PATH, BASE_DIR
 from ..utils import model_to_dict, list_to_dict, chave_ordem_camara
@@ -847,9 +849,8 @@ def _elegiveis(unidades):
     if not unidades:
         return []
     candidatos = {nome for u in unidades for nome, _ in u["opcoes"]}
-    # precisa estar em TODA unidade do tipo, exatamente 1 vez (uma linha por fabricante por unidade)
     return [f for f in sorted(candidatos)
-            if all(sum(1 for nome, _ in u["opcoes"] if nome == f) == 1 for u in unidades)]
+            if all(any(nome == f for nome, _ in u["opcoes"]) for u in unidades)]
 
 
 @router.get("/projetos/{projeto_id}/fabricante-global")
@@ -858,6 +859,33 @@ def listar_fabricante_global(projeto_id: int, db: Session = Depends(get_db)):
         raise HTTPException(404, "Projeto não encontrado")
     un = _unidades_por_tipo(db, projeto_id)
     return {tipo: _elegiveis(unidades) for tipo, unidades in un.items()}
+
+
+def _nome_unidade(u, tipo):
+    obj0 = u["opcoes"][0][1] if u["opcoes"] else None
+    if not obj0:
+        return "?"
+    if tipo == "forcador":
+        cam = getattr(obj0, "camara_completo", None) or getattr(obj0, "camara_simples", None)
+        return cam.nome if cam else "?"
+    if tipo == "uc":
+        sis = getattr(obj0, "sistema", None)
+        return sis.nome if sis else "?"
+    rack = getattr(obj0, "rack", None)
+    sis = rack.sistema if rack else None
+    return f"Rack {sis.nome}" if sis else "?"
+
+
+def _opcao_label(obj, tipo):
+    if tipo == "forcador":
+        linha = getattr(obj, "linha", None)
+        return linha.nome if linha else f"ID {obj.id}"
+    if tipo == "uc":
+        cat = getattr(obj, "catalogo", None)
+        if cat:
+            return cat.modelo or f"Catálogo {cat.id}"
+        return obj.fabricante_uc or f"ID {obj.id}"
+    return getattr(obj, "linha_condensador", None) or f"ID {obj.id}"
 
 
 @router.post("/projetos/{projeto_id}/fabricante-global/aplicar")
@@ -873,16 +901,182 @@ def aplicar_fabricante_global(projeto_id: int, payload: dict = Body(...), db: Se
     unidades = un[tipo]
     if fabricante not in _elegiveis(unidades):
         raise HTTPException(400, "Fabricante não elegível para esse tipo (não cobre todo o escopo).")
+    conflitos = []
+    for idx, u in enumerate(unidades):
+        ops_fab = [(i, nome, obj) for i, (nome, obj) in enumerate(u["opcoes"]) if nome == fabricante]
+        if len(ops_fab) > 1:
+            conflitos.append({
+                "unidade_idx": idx,
+                "unidade_nome": _nome_unidade(u, tipo),
+                "opcoes": [{"opcao_idx": i, "label": _opcao_label(obj, tipo)} for i, _, obj in ops_fab],
+            })
+    if conflitos:
+        return {"desambiguacao": True, "tipo": tipo, "fabricante": fabricante, "conflitos": conflitos}
     for u in unidades:
         for nome, obj in u["opcoes"]:
             obj.considerado = (nome == fabricante)
-        if u["rack"]:  # espelha a opção considerada nas colunas do rack (compilação lê de lá)
+        if u["rack"]:
             cons = next((o for _, o in u["opcoes"] if o.considerado), None)
             if cons:
                 for campo in m.CAMPOS_CONDENSADOR:
                     setattr(u["rack"], campo, getattr(cons, campo))
     db.commit()
     return {"ok": True, "tipo": tipo, "fabricante": fabricante}
+
+
+@router.post("/projetos/{projeto_id}/fabricante-global/desambiguar")
+def desambiguar_fabricante_global(projeto_id: int, payload: dict = Body(...), db: Session = Depends(get_db)):
+    if not db.get(m.Projeto, projeto_id):
+        raise HTTPException(404, "Projeto não encontrado")
+    bp.verificar_projeto_aberto(db, projeto_id)
+    tipo = (payload.get("tipo") or "").strip()
+    fabricante = (payload.get("fabricante") or "").strip()
+    selecoes = payload.get("selecoes") or {}
+    un = _unidades_por_tipo(db, projeto_id)
+    if tipo not in un:
+        raise HTTPException(400, "Tipo inválido.")
+    unidades = un[tipo]
+    if fabricante not in _elegiveis(unidades):
+        raise HTTPException(400, "Fabricante não elegível.")
+    for idx, u in enumerate(unidades):
+        ops_fab = [(i, nome, obj) for i, (nome, obj) in enumerate(u["opcoes"]) if nome == fabricante]
+        escolhido_idx = selecoes.get(str(idx))
+        for i, nome, obj in u["opcoes"]:
+            if nome != fabricante:
+                obj.considerado = False
+            elif len(ops_fab) == 1:
+                obj.considerado = True
+            else:
+                obj.considerado = (i == escolhido_idx)
+        if u["rack"]:
+            cons = next((o for _, o in u["opcoes"] if o.considerado), None)
+            if cons:
+                for campo in m.CAMPOS_CONDENSADOR:
+                    setattr(u["rack"], campo, getattr(cons, campo))
+    db.commit()
+    return {"ok": True, "tipo": tipo, "fabricante": fabricante}
+
+
+def _listar_equipamentos(db: Session, projeto_id: int):
+    from ..calc_service import calcular_camara_completo_seguro, calcular_camara_simples_seguro
+    from .unidades_condensadoras import obter_selecao as uc_obter_selecao
+    from .rack_paralelo import selecao_condensador as rack_selecao_condensador
+    projeto = db.get(m.Projeto, projeto_id)
+    if not projeto:
+        raise HTTPException(404, "Projeto não encontrado")
+    sistemas = (db.query(m.SistemaRefrigeracao).filter_by(projeto_id=projeto_id)
+                .options(selectinload(m.SistemaRefrigeracao.camaras_completo).selectinload(m.CamaraCompleto.forcadores),
+                         selectinload(m.SistemaRefrigeracao.camaras_simples).selectinload(m.CamaraSimples.forcadores),
+                         selectinload(m.SistemaRefrigeracao.racks).selectinload(m.RackParalelo.condensadores))
+                .all())
+    items = []
+    n = 0
+    for sis in sistemas:
+        for cam in list(sis.camaras_completo) + list(sis.camaras_simples):
+            tipo = "completo" if isinstance(cam, m.CamaraCompleto) else "simples"
+            calc = calcular_camara_completo_seguro(db, cam) if tipo == "completo" else calcular_camara_simples_seguro(db, cam)
+            for f in calc.get("forcadores", []):
+                if not f.get("modelo_resultante"):
+                    continue
+                n += 1
+                items.append({
+                    "n": n, "tipo_equip": "Forçador de Ar",
+                    "descricao": f.get("modelo_comercial") or f.get("modelo_resultante") or "—",
+                    "modelo_pesquisa": f.get("modelo_resultante") or "—",
+                    "fabricante": f.get("fabricante") or "—",
+                    "unidade": "pç", "quantidade": f.get("quantidade") or 1,
+                    "considerado": bool(f.get("considerado")),
+                    "sistema": sis.nome, "camara": cam.nome,
+                })
+        ucs_sistema = db.query(m.UnidadeSelecaoSistema).filter_by(sistema_id=sis.id).all()
+        if any(u.fabricante_uc for u in ucs_sistema):
+            resp_uc = uc_obter_selecao(sis.id, db)
+            sel_map = {s["id"]: s for s in resp_uc.get("selecoes", [])}
+            for sel_uc in ucs_sistema:
+                if not sel_uc.fabricante_uc:
+                    continue
+                s = sel_map.get(sel_uc.id)
+                if not s:
+                    continue
+                mr = s.get("modelo_resultante") or ""
+                if not mr or mr.startswith("—"):
+                    continue
+                n += 1
+                items.append({
+                    "n": n, "tipo_equip": "Unidade Condensadora",
+                    "descricao": s.get("codigo_comercial") or mr or "—",
+                    "modelo_pesquisa": mr or "—",
+                    "fabricante": s.get("fabricante_uc") or "—",
+                    "unidade": "pç",
+                    "quantidade": max(s.get("quantidade_paralelo") or 1, 1),
+                    "considerado": bool(s.get("considerado")),
+                    "sistema": sis.nome, "camara": None,
+                })
+        for rack in sis.racks:
+            try:
+                dados_cond = rack_selecao_condensador(rack.id, db)
+            except Exception:
+                continue
+            for opt in rack.condensadores:
+                opt_res = (dados_cond.get("opcoes_resultado") or {}).get(str(opt.id))
+                if not opt_res:
+                    continue
+                sel_cond = opt_res.get("selecao")
+                if not sel_cond:
+                    continue
+                esc = sel_cond.get("escolhido")
+                if not esc:
+                    continue
+                n += 1
+                qtd = sel_cond.get("quantidade_condensadores") or 1
+                items.append({
+                    "n": n, "tipo_equip": "Condensador",
+                    "descricao": esc.get("codigo_comercial") or esc.get("modelo") or "—",
+                    "modelo_pesquisa": esc.get("modelo") or "—",
+                    "fabricante": opt.fabricante_condensador or "—",
+                    "unidade": "pç", "quantidade": qtd,
+                    "considerado": bool(opt.considerado),
+                    "sistema": sis.nome, "camara": None,
+                })
+    return items, projeto
+
+
+@router.get("/projetos/{projeto_id}/equipamentos-lista")
+def listar_equipamentos(projeto_id: int, db: Session = Depends(get_db)):
+    items, _ = _listar_equipamentos(db, projeto_id)
+    return {"items": items}
+
+
+@router.get("/projetos/{projeto_id}/equipamentos-lista/excel")
+def exportar_equipamentos_excel(projeto_id: int, fabricante: str = Query(""), tipo: str = Query(""),
+                                 db: Session = Depends(get_db)):
+    items, projeto = _listar_equipamentos(db, projeto_id)
+    if fabricante:
+        items = [i for i in items if i["fabricante"] == fabricante]
+    if tipo:
+        items = [i for i in items if i["tipo_equip"] == tipo]
+    for idx, it in enumerate(items, 1):
+        it["n"] = idx
+    from ..exportacao.equipamentos_export import gerar_excel_equipamentos
+    dados = gerar_excel_equipamentos(items, projeto)
+    return StreamingResponse(io.BytesIO(dados), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                             headers={"Content-Disposition": f'attachment; filename="equipamentos_{projeto.codigo_projeto or projeto_id}.xlsx"'})
+
+
+@router.get("/projetos/{projeto_id}/equipamentos-lista/pdf")
+def exportar_equipamentos_pdf(projeto_id: int, fabricante: str = Query(""), tipo: str = Query(""),
+                               db: Session = Depends(get_db)):
+    items, projeto = _listar_equipamentos(db, projeto_id)
+    if fabricante:
+        items = [i for i in items if i["fabricante"] == fabricante]
+    if tipo:
+        items = [i for i in items if i["tipo_equip"] == tipo]
+    for idx, it in enumerate(items, 1):
+        it["n"] = idx
+    from ..exportacao.equipamentos_export import gerar_pdf_equipamentos
+    dados = gerar_pdf_equipamentos(items, projeto)
+    return StreamingResponse(io.BytesIO(dados), media_type="application/pdf",
+                             headers={"Content-Disposition": f'attachment; filename="equipamentos_{projeto.codigo_projeto or projeto_id}.pdf"'})
 
 
 @router.get("/projetos/{projeto_id}/sistemas")
