@@ -83,7 +83,14 @@ def _importar_registro_para_compras(reg):
     valor_total = 0
     custo_total = 0
     if versoes:
-        v = versoes[0]
+        # SE-316: usar revisão fechada quando disponível, senão última revisão.
+        # Garante que o painel de compras receba o valor aceito pelo cliente.
+        vfid = det.get("versao_fechada_id")
+        v = None
+        if vfid:
+            v = next((x for x in versoes if x.get("id") == vfid), None)
+        if not v:
+            v = versoes[0]
         valor_total = v.get("valor_total", 0)
         custo_total = v.get("custo_total", 0)
     itens = _extrair_itens_orcamento(codigo_base)
