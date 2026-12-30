@@ -1901,6 +1901,7 @@ class CondicaoPagamentoProjeto(Base):
     id = Column(Integer, primary_key=True)
     projeto_id = Column(Integer, ForeignKey("projetos.id"), nullable=False, unique=True)
     percentual_sinal = Column(Float, default=0)
+    percentual_retencao = Column(Float, default=0)  # SE-306: % do total retido para a última parcela
     data_sinal = Column(String)
     quantidade_parcelas = Column(Integer, default=0)
     periodicidade_dias = Column(Integer, default=30)

@@ -772,13 +772,15 @@ def gerar_agenda_pagamento(projeto_id: int, payload: dict = Body(...), db: Sessi
     if cond_existente:
         bf.verificar_entidade_aberta(cond_existente)
     percentual_sinal = payload.get("percentual_sinal")
+    percentual_retencao = payload.get("percentual_retencao", 0)  # SE-306
     data_sinal = payload.get("data_sinal")
     quantidade_parcelas = payload.get("quantidade_parcelas")
     periodicidade_dias = payload.get("periodicidade_dias")
     if percentual_sinal is None or not data_sinal or not quantidade_parcelas or not periodicidade_dias:
         raise HTTPException(400, "percentual_sinal, data_sinal, quantidade_parcelas e periodicidade_dias são obrigatórios")
     return cp.gerar_agenda_pagamento(db, projeto_id, percentual_sinal, data_sinal,
-                                      int(quantidade_parcelas), int(periodicidade_dias))
+                                      int(quantidade_parcelas), int(periodicidade_dias),
+                                      percentual_retencao=percentual_retencao or 0)
 
 
 @router.delete("/condicao-pagamento")

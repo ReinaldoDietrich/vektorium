@@ -864,6 +864,7 @@ def _aba_condicoes_pagamento_formulas(wb, projeto, agenda, orc_total_row=None):
     config = agenda.get("config")
     ref_total = None
     ref_pct_sinal = None
+    ref_pct_retencao = None  # SE-306
 
     if config and orc_total_row:
         barra(ws, linha, "PARÂMETROS", ncols)
@@ -877,33 +878,46 @@ def _aba_condicoes_pagamento_formulas(wb, projeto, agenda, orc_total_row=None):
         _celula_editavel(ws, linha, 2, config["percentual_sinal"] or 0)
         ws.cell(row=linha, column=2).number_format = '0.0%'
         ref_pct_sinal = f"B{linha}"
+        linha += 1
+        # SE-306: percentual de retenção
+        celula(ws, linha, 1, "Percentual Retenção (%)", negrito=True, alinhamento=ESQUERDA)
+        _celula_editavel(ws, linha, 2, config.get("percentual_retencao") or 0)
+        ws.cell(row=linha, column=2).number_format = '0.0%'
+        ref_pct_retencao = f"B{linha}"
         linha += 2
 
     cabecalho_tabela(ws, linha, colunas)
     linha += 1
 
     parcelas = agenda["parcelas"]
-    qtd_parcelas = len([p for p in parcelas if p.get("ordem", 0) > 0])
+    # SE-306: parcelas normais excluem Sinal (ordem 0) e Retenção (descrição "Retenção")
+    qtd_parcelas = len([p for p in parcelas if p.get("ordem", 0) > 0 and p.get("descricao") != "Retenção"])
     valor_linhas = []
     sinal_linha = None
+    # SE-306: fórmula de desconto da retenção no saldo das parcelas
+    desc_retencao = f"-ROUND({ref_total}*{ref_pct_retencao},2)" if ref_pct_retencao else ""
 
     for p in parcelas:
         celula(ws, linha, 1, p.get("descricao") or "—", alinhamento=ESQUERDA)
         _celula_editavel(ws, linha, 2, p.get("data") or "—")
         ordem = p.get("ordem", 0)
+        eh_retencao = p.get("descricao") == "Retenção"
 
         if ref_total and ref_pct_sinal:
             if ordem == 0:
                 _celula_formula(ws, linha, 3, f"=ROUND({ref_total}*{ref_pct_sinal},2)")
                 sinal_linha = linha
+            elif eh_retencao and ref_pct_retencao:
+                # SE-306: linha de Retenção = Total * % Retenção
+                _celula_formula(ws, linha, 3, f"=ROUND({ref_total}*{ref_pct_retencao},2)")
             elif sinal_linha and ordem == qtd_parcelas and qtd_parcelas > 1:
                 anteriores = "+".join(f"C{vl}" for vl in valor_linhas if vl != sinal_linha)
                 if anteriores:
-                    _celula_formula(ws, linha, 3, f"={ref_total}-C{sinal_linha}-({anteriores})")
+                    _celula_formula(ws, linha, 3, f"={ref_total}-C{sinal_linha}{desc_retencao}-({anteriores})")
                 else:
-                    _celula_formula(ws, linha, 3, f"={ref_total}-C{sinal_linha}")
+                    _celula_formula(ws, linha, 3, f"={ref_total}-C{sinal_linha}{desc_retencao}")
             elif sinal_linha and qtd_parcelas > 0:
-                _celula_formula(ws, linha, 3, f"=ROUND(({ref_total}-C{sinal_linha})/{qtd_parcelas},2)")
+                _celula_formula(ws, linha, 3, f"=ROUND(({ref_total}-C{sinal_linha}{desc_retencao})/{qtd_parcelas},2)")
             else:
                 _celula_editavel(ws, linha, 3, p.get("valor") or 0)
         else:

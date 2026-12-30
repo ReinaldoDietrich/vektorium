@@ -211,14 +211,14 @@ def _bloco_forcadores(db, camara, calc, tensao_comando):
 
     return {
         "quantidade": considerado.get("quantidade"), "fornecedor": considerado.get("fabricante"),
-        # Modelo EVP usa a nomenclatura COMPLETA (código comercial composto), não só o código base
-        # do catálogo — mesma composição já usada no painel de nomenclatura das Telas 2/3.
-        "modelo_evp": _nomenclatura_completa_forcador(db, considerado, tensao_comando) or considerado.get("modelo_resultante"),
+        # SE-307: usar o modelo_comercial já calculado pelo calc_service (_modelo_comercial_forcador)
+        # em vez de recomputar via _nomenclatura_completa_forcador — a nomenclatura comercial da
+        # composição de preço deve ser a mesma da seleção do forçador nas Telas 2/3.
+        "modelo_evp": considerado.get("modelo_comercial") or considerado.get("modelo_resultante"),
         "modelo_pesquisa": considerado.get("modelo_resultante"),
         "modelo_exibicao": f"{considerado.get('quantidade') or 1}x {considerado.get('modelo_resultante')}" if considerado.get("modelo_resultante") else None,
-        # Modelo Comercial do forçador — ainda sem fonte de dado definida (usuário vai decidir depois
-        # qual composição/valor usar aqui, mesmo espírito do Modelo Comercial do Rack).
-        "modelo_comercial": None,
+        # SE-307: propagar modelo_comercial do calc_service
+        "modelo_comercial": considerado.get("modelo_comercial"),
         "fabricante_valvula": (valv or {}).get("fabricante") or (idc.nome_por_codigo(db, camara.sistema.fabricante_valvula_expansao) if camara.sistema.fabricante_valvula_expansao else camara.sistema.fabricante_valvula),
         "modelo_valvula": rotulo_valv if rotulo_valv != "—" else None,
         "modelo_valvula_base": rotulo_valv_base if rotulo_valv_base != "—" else None,

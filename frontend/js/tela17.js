@@ -76,6 +76,7 @@ function initTela17() {
       if (agenda.config) {
         const novaAgenda = await api.post(`/api/composicao-preco/condicao-pagamento/gerar-agenda?projeto_id=${state.projetoId}`, {
           percentual_sinal: agenda.config.percentual_sinal,
+          percentual_retencao: agenda.config.percentual_retencao || 0,  // SE-306
           data_sinal: agenda.config.data_sinal,
           quantidade_parcelas: agenda.config.quantidade_parcelas,
           periodicidade_dias: agenda.config.periodicidade_dias,
@@ -1205,6 +1206,7 @@ async function t17_carregarCondicaoPagamento() {
   const agenda = await api.get(`/api/composicao-preco/condicao-pagamento?projeto_id=${state.projetoId}`);
   if (agenda.config) {
     document.getElementById('t17_cpSinalPct').value = (agenda.config.percentual_sinal * 100).toFixed(1);
+    document.getElementById('t17_cpRetencaoPct').value = ((agenda.config.percentual_retencao || 0) * 100).toFixed(1);  // SE-306
     document.getElementById('t17_cpDataSinal').value = agenda.config.data_sinal || '';
     document.getElementById('t17_cpQtdParcelas').value = agenda.config.quantidade_parcelas;
     document.getElementById('t17_cpPeriodicidade').value = agenda.config.periodicidade_dias;
@@ -1255,6 +1257,7 @@ async function t17_atualizarAgendaPagamento() {
   }
 
   const percentual_sinal = parseNumBR(document.getElementById('t17_cpSinalPct').value) / 100;
+  const percentual_retencao = parseNumBR(document.getElementById('t17_cpRetencaoPct').value) / 100;  // SE-306
   const data_sinal = document.getElementById('t17_cpDataSinal').value;
   const quantidade_parcelas = parseInt(document.getElementById('t17_cpQtdParcelas').value, 10);
   const periodicidade_dias = parseInt(document.getElementById('t17_cpPeriodicidade').value, 10);
@@ -1264,7 +1267,7 @@ async function t17_atualizarAgendaPagamento() {
   }
   if (existente && !await vkConfirm('Já existe uma agenda gerada — atualizar substitui todas as linhas (inclusive as editadas manualmente). Continuar?')) return;
   const agenda = await api.post(`/api/composicao-preco/condicao-pagamento/gerar-agenda?projeto_id=${state.projetoId}`,
-    { percentual_sinal, data_sinal, quantidade_parcelas, periodicidade_dias });
+    { percentual_sinal, percentual_retencao, data_sinal, quantidade_parcelas, periodicidade_dias });
   t17_renderCondicaoPagamento(agenda);
 }
 

@@ -669,10 +669,11 @@ def sincronizar_comissoes_indicacao(db: Session, projeto_id: int):
             ordem_max += 1
 
     chaves_atuais = {f"comissao-indicacao::{fab}" for fab in grupos}
+    # SE-308: remover itens órfãos do bloco de comissões — custo é 100% automático
+    # (custoTravado no frontend, nunca editado manualmente), não há razão para preservá-los
     for chave, item in existentes.items():
         if chave not in chaves_atuais:
-            item.custo_unitario = 0
-            item.incluir_orcamento = False
+            db.delete(item)
     db.commit()
 
 
@@ -1172,6 +1173,7 @@ def listar_agenda_pagamento(db: Session, projeto_id: int) -> dict:
     return {
         "config": {
             "percentual_sinal": config.percentual_sinal,
+            "percentual_retencao": config.percentual_retencao or 0,  # SE-306
             "data_sinal": config.data_sinal,
             "quantidade_parcelas": config.quantidade_parcelas,
             "periodicidade_dias": config.periodicidade_dias,
@@ -1185,10 +1187,11 @@ def listar_agenda_pagamento(db: Session, projeto_id: int) -> dict:
 
 def gerar_agenda_pagamento(db: Session, projeto_id: int, percentual_sinal: float,
                             data_sinal_str: str, quantidade_parcelas: int,
-                            periodicidade_dias: int) -> dict:
-    """Gera (substituindo a agenda anterior) o Sinal de Negócio + N parcelas iguais sobre o Valor
-    Total da Proposta, com vencimentos a cada periodicidade_dias a partir da Data do Sinal, cada
-    data individualmente ajustada pra dia útil. Última parcela absorve a sobra de arredondamento.
+                            periodicidade_dias: int,
+                            percentual_retencao: float = 0) -> dict:
+    """SE-306: Gera Sinal + N parcelas iguais + Retenção (opcional) sobre o Valor Total da Proposta.
+    Retenção = % do total retido para a última linha, com data na mesma periodicidade após a última
+    parcela. Parcelas = (Total - Sinal - Retenção) / N. Última parcela absorve arredondamento.
     As linhas geradas ficam editáveis depois (ver PUT /condicao-pagamento/parcela/{id}) — regerar
     substitui qualquer edição manual feita na agenda anterior."""
     dados = montar_composicao(db, projeto_id)
@@ -1196,9 +1199,10 @@ def gerar_agenda_pagamento(db: Session, projeto_id: int, percentual_sinal: float
     data_sinal = datetime.date.fromisoformat(data_sinal_str)
 
     valor_sinal = round(total * (percentual_sinal or 0), 2)
-    saldo = total - valor_sinal
+    valor_retencao = round(total * (percentual_retencao or 0), 2)
+    saldo_parcelas = total - valor_sinal - valor_retencao
     qtd = quantidade_parcelas or 0
-    valor_parcela = round(saldo / qtd, 2) if qtd else 0.0
+    valor_parcela = round(saldo_parcelas / qtd, 2) if qtd else 0.0
 
     db.query(m.CondicaoPagamentoParcela).filter_by(projeto_id=projeto_id).delete()
 
@@ -1209,17 +1213,25 @@ def gerar_agenda_pagamento(db: Session, projeto_id: int, percentual_sinal: float
     soma_parcelas = 0.0
     for i in range(1, qtd + 1):
         data_i = _ajustar_dia_util(data_sinal + datetime.timedelta(days=periodicidade_dias * i))
-        valor_i = valor_parcela if i < qtd else round(saldo - soma_parcelas, 2)
+        valor_i = valor_parcela if i < qtd else round(saldo_parcelas - soma_parcelas, 2)
         soma_parcelas += valor_i
         db.add(m.CondicaoPagamentoParcela(
             projeto_id=projeto_id, ordem=i, descricao=f"Parc. {i:02d}",
             data=data_i.isoformat(), valor=valor_i))
+
+    # SE-306: linha de Retenção após a última parcela (mesma periodicidade)
+    if valor_retencao:
+        data_ret = _ajustar_dia_util(data_sinal + datetime.timedelta(days=periodicidade_dias * (qtd + 1)))
+        db.add(m.CondicaoPagamentoParcela(
+            projeto_id=projeto_id, ordem=qtd + 1, descricao="Retenção",
+            data=data_ret.isoformat(), valor=valor_retencao))
 
     config = db.query(m.CondicaoPagamentoProjeto).filter_by(projeto_id=projeto_id).first()
     if not config:
         config = m.CondicaoPagamentoProjeto(projeto_id=projeto_id)
         db.add(config)
     config.percentual_sinal = percentual_sinal
+    config.percentual_retencao = percentual_retencao
     config.data_sinal = data_sinal_str
     config.quantidade_parcelas = quantidade_parcelas
     config.periodicidade_dias = periodicidade_dias
