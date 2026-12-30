@@ -561,7 +561,9 @@ def obter_selecao(sistema_id: int, db: Session = Depends(get_db), itens_precompu
 @router.post("/sistemas/{sistema_id}/selecao")
 def add_selecao(sistema_id: int, payload: dict = Body(...), db: Session = Depends(get_db)):
     bp.verificar_projeto_da(db.get(m.SistemaRefrigeracao, sistema_id))
-    if db.query(m.UnidadeSelecaoSistema).filter_by(sistema_id=sistema_id).count() >= 5:
+    # SE-310: contar existentes para definir considerado=True na primeira inserção (mesmo padrão de forçadores e condensadores)
+    existentes = db.query(m.UnidadeSelecaoSistema).filter_by(sistema_id=sistema_id).count()
+    if existentes >= 5:
         raise HTTPException(400, "Máximo de 5 opções por sistema.")
     sel = m.UnidadeSelecaoSistema(sistema_id=sistema_id, fabricante_uc=payload.get("fabricante_uc"),
                                   catalogo_id=payload.get("catalogo_id"),
@@ -569,7 +571,8 @@ def add_selecao(sistema_id: int, payload: dict = Body(...), db: Session = Depend
                                   fabricante_compressor=payload.get("fabricante_compressor"),
                                   numero_compressores=payload.get("numero_compressores"),
                                   faixa_operacao=payload.get("faixa_operacao"),
-                                  folga_desejada=payload.get("folga_desejada", 10))
+                                  folga_desejada=payload.get("folga_desejada", 10),
+                                  considerado=(existentes == 0))
     db.add(sel)
     db.commit()
     return model_to_dict(sel)

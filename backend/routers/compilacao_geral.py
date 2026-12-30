@@ -126,17 +126,17 @@ RESPONSABILIDADE_DADOS_ENTRADA_PADRAO = (
 
 
 def _fmt_isolamento(iso):
+    # SE-311: retorna apenas iso.material — campo material já inclui espessura na descrição (ex: "PIR 50mm"), concatenar espessura_mm duplicava ("PIR 50mm 50mm")
     if not iso:
         return None
-    esp = f" {iso.espessura_mm}mm" if iso.espessura_mm else ""
-    return f"{iso.material}{esp}"
+    return iso.material
 
 
 def _fmt_isolamento_piso(iso):
+    # SE-311: mesma correção — material já inclui espessura (ex: "PIR 50mm (placa única)")
     if not iso:
         return None
-    esp = f" {iso.espessura_mm}mm" if iso.espessura_mm else ""
-    return f"{iso.material}{esp}"
+    return iso.material
 
 
 def _bloco_dados_entrada(camara, tipo, projeto):

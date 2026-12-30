@@ -98,10 +98,12 @@ function iniciarBackend() {
   } else {
     python = path.join(__dirname, '..', 'venv', 'Scripts', 'python.exe');
     cwd = path.join(__dirname, '..');
+    // SE-312: setar VEKTORIUM_APPDATA em dev mode para que configs de painel não sejam criados na raiz do projeto e empacotados no EXE
     env = {
       ...process.env,
       PYTHONDONTWRITEBYTECODE: '1',
       ELECTRON: '1',
+      VEKTORIUM_APPDATA: pastaAppData(),
       VEKTORIUM_VERSION: app.getVersion()
     };
   }

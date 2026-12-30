@@ -456,8 +456,7 @@ def remove_condensador(opt_id: int, db: Session = Depends(get_db)):
     bp.verificar_projeto_da(opt.rack)
     bf.verificar_pai_aberto(opt.rack)
     rack = opt.rack
-    if len(rack.condensadores) <= 1:
-        raise HTTPException(400, "O rack precisa ter ao menos uma opção de condensador.")
+    # SE-309: removida restrição de mínimo 1 condensador — rack pode operar sem condensador remoto selecionado
     era = opt.considerado
     db.delete(opt)
     db.flush()
