@@ -198,7 +198,9 @@ def gerar(projeto_id: int, opcoes: dict = Body(default=None), db: Session = Depe
         from ..painel_comercial_manager import painel_manager
         # SE-314: passar vendedor_id da proposta para registrar o vendedor correto no painel
         painel_manager.registrar_proposta(db, projeto_id, vendedor_id=opcoes.get("vendedor_id"))
-    except Exception:
-        pass
+    except Exception as e:
+        # SE-316D: tornar erro visível (antes era silenciado com pass)
+        import logging
+        logging.getLogger("proposta").warning("registrar_proposta falhou: %s", e)
 
     return {"aberto": True, "caminho": str(caminho)}

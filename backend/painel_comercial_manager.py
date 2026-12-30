@@ -247,7 +247,9 @@ class PainelComercialManager:
             reg_id = cur.lastrowid
 
         try:
-            dados_tudo = cp.obter_tudo(db_local, projeto_id, sincronizar=False)
+            # SE-316D: sincronizar=True para que os valores gravados no painel sejam
+            # idênticos aos da Tela 17 (antes era False e os valores divergiam)
+            dados_tudo = cp.obter_tudo(db_local, projeto_id, sincronizar=True)
             dre = dados_tudo["dre"]
             com = dados_tudo["comissionamento"]
             resumo = dados_tudo["resumo"]
@@ -276,30 +278,53 @@ class PainelComercialManager:
 
         soma_pct = sum(v.get("percentual", 0) for v in vendedores_list)
 
+        rev = proj.revisao or 0
+        codigo_rev = f"{proj.codigo_projeto or ''}-R{rev:02d}"
+        vendedores_j = json.dumps(vendedores_list, ensure_ascii=False)
+        blocos_j = json.dumps(blocos_dict, ensure_ascii=False)
+
+        # SE-316D: se já existe versão com mesma revisão, ATUALIZAR em vez de duplicar.
+        # Antes sempre fazia INSERT, criando versões duplicadas com valores divergentes.
         cur.execute(
-            "INSERT INTO proposta_versao "
-            "(registro_id, codigo_revisao, revisao, data_geracao, "
-            "valor_total, custo_total, margem_pct, impostos_total, "
-            "comissao_total, soma_comissao_pct, receita_liquida, resultado, "
-            "vendedores_json, blocos_json) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                reg_id,
-                f"{proj.codigo_projeto or ''}-R{proj.revisao or 0:02d}",
-                proj.revisao or 0,
-                agora,
-                receita_bruta,
-                custo,
-                margem_pct * 100,
-                dre.get("impostos", 0),
-                com.get("total_comissoes", 0),
-                soma_pct,
-                dre.get("receita_liquida", 0),
-                dre.get("resultado", 0),
-                json.dumps(vendedores_list, ensure_ascii=False),
-                json.dumps(blocos_dict, ensure_ascii=False),
-            ),
+            "SELECT id FROM proposta_versao WHERE registro_id = ? AND revisao = ?",
+            (reg_id, rev),
         )
+        versao_existente = cur.fetchone()
+        if versao_existente:
+            cur.execute(
+                "UPDATE proposta_versao SET "
+                "codigo_revisao = ?, data_geracao = ?, "
+                "valor_total = ?, custo_total = ?, margem_pct = ?, impostos_total = ?, "
+                "comissao_total = ?, soma_comissao_pct = ?, receita_liquida = ?, resultado = ?, "
+                "vendedores_json = ?, blocos_json = ? "
+                "WHERE id = ?",
+                (
+                    codigo_rev, agora,
+                    receita_bruta, custo, margem_pct * 100,
+                    dre.get("impostos", 0),
+                    com.get("total_comissoes", 0), soma_pct,
+                    dre.get("receita_liquida", 0), dre.get("resultado", 0),
+                    vendedores_j, blocos_j,
+                    versao_existente[0],
+                ),
+            )
+        else:
+            cur.execute(
+                "INSERT INTO proposta_versao "
+                "(registro_id, codigo_revisao, revisao, data_geracao, "
+                "valor_total, custo_total, margem_pct, impostos_total, "
+                "comissao_total, soma_comissao_pct, receita_liquida, resultado, "
+                "vendedores_json, blocos_json) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    reg_id, codigo_rev, rev, agora,
+                    receita_bruta, custo, margem_pct * 100,
+                    dre.get("impostos", 0),
+                    com.get("total_comissoes", 0), soma_pct,
+                    dre.get("receita_liquida", 0), dre.get("resultado", 0),
+                    vendedores_j, blocos_j,
+                ),
+            )
 
         self._conn.commit()
         return reg_id
@@ -341,7 +366,7 @@ class PainelComercialManager:
             if not vrow:
                 cur.execute(
                     "SELECT valor_total, margem_pct FROM proposta_versao "
-                    "WHERE registro_id = ? ORDER BY revisao DESC LIMIT 1",
+                    "WHERE registro_id = ? ORDER BY revisao DESC, id DESC LIMIT 1",
                     (reg["id"],),
                 )
                 vrow = cur.fetchone()
@@ -361,7 +386,7 @@ class PainelComercialManager:
             return None
         registro = dict(zip(cols, row))
         cur.execute(
-            "SELECT * FROM proposta_versao WHERE registro_id = ? ORDER BY revisao DESC",
+            "SELECT * FROM proposta_versao WHERE registro_id = ? ORDER BY revisao DESC, id DESC",
             (reg_id,),
         )
         vcols = [d[0] for d in cur.description]
@@ -439,7 +464,7 @@ class PainelComercialManager:
             "WHERE v.id = proposta_registro.versao_fechada_id), "
             "(SELECT v.valor_total FROM proposta_versao v "
             "WHERE v.registro_id = proposta_registro.id "
-            "ORDER BY v.revisao DESC LIMIT 1))"
+            "ORDER BY v.revisao DESC, v.id DESC LIMIT 1))"
         )
 
         cur.execute(

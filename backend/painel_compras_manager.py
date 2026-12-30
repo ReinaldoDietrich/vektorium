@@ -170,9 +170,21 @@ class PainelComprasManager:
                 return None
         cur = self._conn.cursor()
         cur.execute("SELECT id FROM projeto_compras WHERE codigo_base = ?", (codigo_base,))
-        if cur.fetchone():
-            return None
+        existente = cur.fetchone()
         agora = _agora()
+        if existente:
+            # SE-316D: atualizar projeto existente com dados atuais (vendedor, valores,
+            # cliente, cidade). Antes retornava None e os dados ficavam congelados.
+            proj_id = existente[0]
+            cur.execute(
+                "UPDATE projeto_compras SET codigo_projeto = ?, cliente = ?, "
+                "cidade = ?, vendedor_principal = ?, valor_total = ?, "
+                "custo_total = ?, data_fechamento = ? WHERE id = ?",
+                (codigo_projeto, cliente, cidade, vendedor_principal,
+                 valor_total, custo_total, data_fechamento, proj_id),
+            )
+            self._conn.commit()
+            return proj_id
         cur.execute(
             "INSERT INTO projeto_compras "
             "(codigo_base, codigo_projeto, cliente, cidade, vendedor_principal, "
