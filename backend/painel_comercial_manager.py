@@ -135,6 +135,14 @@ class PainelComercialManager:
             self._conn.execute("PRAGMA busy_timeout=5000")
             self._conn.executescript(_SCHEMA)
             self._conn.execute("UPDATE proposta_registro SET status='Fechada' WHERE status='Ganha'")
+            # SE-316: migração — coluna versao_fechada_id para rastrear qual revisão
+            # foi aceita pelo cliente ao fechar a proposta (confiabilidade do painel)
+            cols = [r[1] for r in self._conn.execute("PRAGMA table_info(proposta_registro)").fetchall()]
+            if "versao_fechada_id" not in cols:
+                self._conn.execute(
+                    "ALTER TABLE proposta_registro ADD COLUMN versao_fechada_id INTEGER "
+                    "REFERENCES proposta_versao(id)"
+                )
             self._conn.commit()
             self._pasta = pasta
             return True
@@ -175,43 +183,52 @@ class PainelComercialManager:
         codigo_base = proj.codigo_base or proj.codigo_projeto or ""
         agora = _agora()
 
+        # SE-316: determinar vendedor ANTES do if/else para usar no UPDATE de registros
+        # existentes também (antes só era usado no INSERT de registros novos)
+        # SE-314: usar vendedor selecionado na proposta quando fornecido,
+        # em vez de pegar o primeiro da lista de comissão (que era sempre o primeiro cadastrado)
+        vendedor_principal = ""
+        if vendedor_id:
+            v_obj = db_local.get(m.Vendedor, vendedor_id)
+            if v_obj:
+                vendedor_principal = v_obj.nome or ""
+        if not vendedor_principal:
+            vendedores = (
+                db_local.query(m.ComissaoVendedorProjeto)
+                .filter_by(projeto_id=projeto_id)
+                .all()
+            )
+            if vendedores:
+                v = vendedores[0]
+                if v.vendedor:
+                    vendedor_principal = v.vendedor.nome or ""
+
         cur = self._conn.cursor()
         cur.execute("SELECT id, status FROM proposta_registro WHERE codigo_base = ?", (codigo_base,))
         row = cur.fetchone()
 
         if row:
             reg_id, status_atual = row
+            # SE-316: ao re-registrar proposta, atualizar vendedor/cliente/cidade/codigo_projeto
+            # para manter dados do painel sincronizados com o projeto atual
             if status_atual in ("Fechada", "Perdida"):
                 cur.execute(
                     "UPDATE proposta_registro SET status = 'Em Negociação', "
                     "probabilidade = 40, data_atualizacao = ?, data_fechamento = NULL, "
-                    "motivo_perda = NULL WHERE id = ?",
-                    (agora, reg_id),
+                    "motivo_perda = NULL, vendedor_principal = ?, cliente = ?, "
+                    "cidade = ?, codigo_projeto = ? WHERE id = ?",
+                    (agora, vendedor_principal, proj.cliente or "",
+                     proj.cidade_instalacao or "", proj.codigo_projeto or "", reg_id),
                 )
             else:
                 cur.execute(
-                    "UPDATE proposta_registro SET data_atualizacao = ? WHERE id = ?",
-                    (agora, reg_id),
+                    "UPDATE proposta_registro SET data_atualizacao = ?, "
+                    "vendedor_principal = ?, cliente = ?, cidade = ?, "
+                    "codigo_projeto = ? WHERE id = ?",
+                    (agora, vendedor_principal, proj.cliente or "",
+                     proj.cidade_instalacao or "", proj.codigo_projeto or "", reg_id),
                 )
         else:
-            # SE-314: usar vendedor selecionado na proposta quando fornecido,
-            # em vez de pegar o primeiro da lista de comissão (que era sempre o primeiro cadastrado)
-            vendedor_principal = ""
-            if vendedor_id:
-                v_obj = db_local.get(m.Vendedor, vendedor_id)
-                if v_obj:
-                    vendedor_principal = v_obj.nome or ""
-            if not vendedor_principal:
-                vendedores = (
-                    db_local.query(m.ComissaoVendedorProjeto)
-                    .filter_by(projeto_id=projeto_id)
-                    .all()
-                )
-                if vendedores:
-                    v = vendedores[0]
-                    if v.vendedor:
-                        vendedor_principal = v.vendedor.nome or ""
-
             cur.execute(
                 "INSERT INTO proposta_registro "
                 "(codigo_base, codigo_projeto, cliente, cidade, vendedor_principal, "
@@ -310,12 +327,24 @@ class PainelComercialManager:
         cols = [d[0] for d in cur.description]
         registros = [dict(zip(cols, row)) for row in cur.fetchall()]
         for reg in registros:
-            cur.execute(
-                "SELECT valor_total, margem_pct FROM proposta_versao "
-                "WHERE registro_id = ? ORDER BY revisao DESC LIMIT 1",
-                (reg["id"],),
-            )
-            vrow = cur.fetchone()
+            # SE-316: usar valor da revisão fechada (versao_fechada_id) quando disponível,
+            # senão fallback para última revisão — confiabilidade do painel comercial
+            vfid = reg.get("versao_fechada_id")
+            if vfid:
+                cur.execute(
+                    "SELECT valor_total, margem_pct FROM proposta_versao WHERE id = ?",
+                    (vfid,),
+                )
+                vrow = cur.fetchone()
+            else:
+                vrow = None
+            if not vrow:
+                cur.execute(
+                    "SELECT valor_total, margem_pct FROM proposta_versao "
+                    "WHERE registro_id = ? ORDER BY revisao DESC LIMIT 1",
+                    (reg["id"],),
+                )
+                vrow = cur.fetchone()
             reg["_valor_ultimo"] = vrow[0] if vrow else 0
             reg["_margem_ultimo"] = vrow[1] if vrow else 0
         return registros
@@ -339,7 +368,9 @@ class PainelComercialManager:
         registro["versoes"] = [dict(zip(vcols, r)) for r in cur.fetchall()]
         return registro
 
-    def atualizar_status(self, reg_id: int, novo_status: str, motivo_perda: str = None):
+    def atualizar_status(self, reg_id: int, novo_status: str, motivo_perda: str = None,
+                         versao_id: int = None):
+        """SE-316: versao_id identifica qual revisão o cliente aceitou ao fechar."""
         if not self._conn:
             if not self.abrir():
                 return None
@@ -349,11 +380,16 @@ class PainelComercialManager:
         prob = _PROBABILIDADE_STATUS.get(novo_status, 0)
         data_fech = agora if novo_status in ("Fechada", "Perdida", "Cancelada") else None
 
+        # SE-316: gravar versao_fechada_id quando status é "Fechada" para rastrear
+        # qual revisão foi aceita pelo cliente (confiabilidade do painel comercial)
+        vfech = versao_id if novo_status == "Fechada" and versao_id else None
+
         cur = self._conn.cursor()
         cur.execute(
             "UPDATE proposta_registro SET status = ?, probabilidade = ?, "
-            "data_atualizacao = ?, data_fechamento = ?, motivo_perda = ? WHERE id = ?",
-            (novo_status, prob, agora, data_fech, motivo_perda, reg_id),
+            "data_atualizacao = ?, data_fechamento = ?, motivo_perda = ?, "
+            "versao_fechada_id = ? WHERE id = ?",
+            (novo_status, prob, agora, data_fech, motivo_perda, vfech, reg_id),
         )
         self._conn.commit()
         if novo_status == "Fechada":
@@ -394,11 +430,20 @@ class PainelComercialManager:
                 return {}
         cur = self._conn.cursor()
 
-        cur.execute(
-            "SELECT status, COUNT(*), SUM(COALESCE("
+        # SE-316: subquery COALESCE — usa valor da revisão fechada (versao_fechada_id)
+        # quando disponível, senão fallback para última revisão. Garante confiabilidade
+        # das estatísticas comerciais.
+        _VQ = (
+            "COALESCE("
+            "(SELECT v.valor_total FROM proposta_versao v "
+            "WHERE v.id = proposta_registro.versao_fechada_id), "
             "(SELECT v.valor_total FROM proposta_versao v "
             "WHERE v.registro_id = proposta_registro.id "
-            "ORDER BY v.revisao DESC LIMIT 1), 0)) "
+            "ORDER BY v.revisao DESC LIMIT 1))"
+        )
+
+        cur.execute(
+            "SELECT status, COUNT(*), SUM(COALESCE(" + _VQ + ", 0)) "
             "FROM proposta_registro GROUP BY status"
         )
         por_status = {}
@@ -424,10 +469,7 @@ class PainelComercialManager:
 
         cur.execute(
             "SELECT vendedor_principal, status, COUNT(*), "
-            "SUM(COALESCE("
-            "(SELECT v.valor_total FROM proposta_versao v "
-            "WHERE v.registro_id = proposta_registro.id "
-            "ORDER BY v.revisao DESC LIMIT 1), 0)) "
+            "SUM(COALESCE(" + _VQ + ", 0)) "
             "FROM proposta_registro GROUP BY vendedor_principal, status"
         )
         por_vendedor_raw = {}
@@ -461,10 +503,7 @@ class PainelComercialManager:
         n_ativas = cur.fetchone()[0]
 
         cur.execute(
-            "SELECT AVG(COALESCE("
-            "(SELECT v.valor_total FROM proposta_versao v "
-            "WHERE v.registro_id = proposta_registro.id "
-            "ORDER BY v.revisao DESC LIMIT 1), 0)) "
+            "SELECT AVG(COALESCE(" + _VQ + ", 0)) "
             "FROM proposta_registro WHERE status NOT IN ('Cancelada')"
         )
         ticket_medio = cur.fetchone()[0] or 0
@@ -481,14 +520,8 @@ class PainelComercialManager:
             "SELECT strftime('%%Y-%%m', data_criacao) AS mes, "
             "COUNT(*) AS emitidas, "
             "SUM(CASE WHEN status = 'Fechada' THEN 1 ELSE 0 END) AS fechadas, "
-            "SUM(COALESCE("
-            "(SELECT v.valor_total FROM proposta_versao v "
-            "WHERE v.registro_id = proposta_registro.id "
-            "ORDER BY v.revisao DESC LIMIT 1), 0)) AS valor_emitido, "
-            "SUM(CASE WHEN status = 'Fechada' THEN COALESCE("
-            "(SELECT v.valor_total FROM proposta_versao v "
-            "WHERE v.registro_id = proposta_registro.id "
-            "ORDER BY v.revisao DESC LIMIT 1), 0) ELSE 0 END) AS valor_fechado "
+            "SUM(COALESCE(" + _VQ + ", 0)) AS valor_emitido, "
+            "SUM(CASE WHEN status = 'Fechada' THEN COALESCE(" + _VQ + ", 0) ELSE 0 END) AS valor_fechado "
             "FROM proposta_registro "
             "WHERE data_criacao IS NOT NULL "
             "GROUP BY mes ORDER BY mes"
@@ -504,10 +537,7 @@ class PainelComercialManager:
         cur.execute(
             "SELECT codigo_projeto, codigo_base, "
             "CAST(julianday(data_fechamento) - julianday(data_criacao) AS INTEGER) AS dias, "
-            "COALESCE("
-            "(SELECT v.valor_total FROM proposta_versao v "
-            "WHERE v.registro_id = proposta_registro.id "
-            "ORDER BY v.revisao DESC LIMIT 1), 0) AS valor "
+            "COALESCE(" + _VQ + ", 0) AS valor "
             "FROM proposta_registro "
             "WHERE status = 'Fechada' AND data_fechamento IS NOT NULL AND data_criacao IS NOT NULL "
             "ORDER BY data_fechamento DESC"

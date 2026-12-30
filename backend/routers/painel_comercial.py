@@ -17,6 +17,8 @@ class ConfigurarPastaBody(BaseModel):
 class AtualizarStatusBody(BaseModel):
     status: str
     motivo_perda: Optional[str] = None
+    # SE-316: identificar qual revisão foi aceita pelo cliente ao fechar a proposta
+    versao_id: Optional[int] = None
 
 
 class AtualizarRegistroBody(BaseModel):
@@ -70,7 +72,7 @@ def obter_registro(reg_id: int):
 def atualizar_status(reg_id: int, body: AtualizarStatusBody):
     if body.status not in STATUS_VALIDOS:
         return {"ok": False, "erro": f"Status inválido. Válidos: {STATUS_VALIDOS}"}
-    reg = painel_manager.atualizar_status(reg_id, body.status, body.motivo_perda)
+    reg = painel_manager.atualizar_status(reg_id, body.status, body.motivo_perda, body.versao_id)
     if not reg:
         return {"ok": False, "erro": "Registro não encontrado."}
     return reg

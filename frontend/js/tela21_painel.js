@@ -549,7 +549,9 @@
     document.body.insertAdjacentHTML('beforeend', html);
   };
 
-  window._t21_confirmarStatus = function (id, novoStatus) {
+  // SE-316: ao fechar proposta, perguntar qual revisão o cliente aceitou
+  // para rastrear o valor correto nas estatísticas do painel comercial
+  window._t21_confirmarStatus = async function (id, novoStatus) {
     if (novoStatus === 'Perdida') {
       var div = document.getElementById('t21_motivoPerda');
       if (div) div.style.display = 'block';
@@ -559,12 +561,47 @@
       };
       return;
     }
+    if (novoStatus === 'Fechada') {
+      try {
+        var reg = await api.get('/api/painel-comercial/registro/' + id);
+        if (reg && reg.versoes && reg.versoes.length > 0) {
+          var html2 = '<div class="t21-modal-overlay" onclick="this.remove()">';
+          html2 += '<div class="t21-modal" onclick="event.stopPropagation()">';
+          html2 += '<h3 style="margin:0 0 12px">Qual revisão foi fechada?</h3>';
+          html2 += '<p style="font-size:12px;color:var(--muted);margin:0 0 12px">Selecione a revisão aceita pelo cliente:</p>';
+          html2 += '<div style="display:flex;flex-direction:column;gap:6px">';
+          reg.versoes.forEach(function (v) {
+            html2 += '<button style="padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:transparent;cursor:pointer;font-size:12px;text-align:left" ';
+            html2 += 'onclick="window._t21_fecharComVersao(' + id + ',' + v.id + ')">';
+            html2 += '<strong>' + _esc(v.codigo_revisao) + '</strong>';
+            html2 += ' — ' + _fmt(v.valor_total);
+            html2 += ' <span style="color:var(--muted)">(' + (v.data_geracao || '').substring(0, 10) + ')</span>';
+            html2 += '</button>';
+          });
+          html2 += '</div>';
+          html2 += '<button class="btn-text" style="margin-top:12px;color:var(--muted)" onclick="this.closest(\'.t21-modal-overlay\').remove()">Cancelar</button>';
+          html2 += '</div></div>';
+          document.body.insertAdjacentHTML('beforeend', html2);
+          return;
+        }
+      } catch (e) { /* sem versões — fechar sem versao_id */ }
+      _doMudarStatus(id, 'Fechada', null);
+      return;
+    }
     _doMudarStatus(id, novoStatus, null);
   };
 
-  async function _doMudarStatus(id, status, motivo) {
+  // SE-316: fechar proposta com a revisão selecionada pelo usuário
+  window._t21_fecharComVersao = function (regId, versaoId) {
+    _doMudarStatus(regId, 'Fechada', null, versaoId);
+  };
+
+  // SE-316: versao_id identifica qual revisão foi aceita ao fechar (confiabilidade do painel)
+  async function _doMudarStatus(id, status, motivo, versaoId) {
     try {
-      await api.put('/api/painel-comercial/registro/' + id + '/status', { status: status, motivo_perda: motivo });
+      var body = { status: status, motivo_perda: motivo };
+      if (versaoId) body.versao_id = versaoId;
+      await api.put('/api/painel-comercial/registro/' + id + '/status', body);
       // SE-314: fechar TODOS os overlays empilhados (VER + Status)
       document.querySelectorAll('.t21-modal-overlay').forEach(function(m) { m.remove(); });
       _carregar();
@@ -640,12 +677,37 @@
     }
   };
 
+  // SE-316: editar vendedor com SELECT de vendedores cadastrados no sistema,
+  // em vez de texto livre (vkPromptAsync) que permitia qualquer nome digitado
   window._t21_editarVendedor = async function (id, atual) {
-    var novo = await vkPromptAsync('Nome do vendedor:', atual || '');
-    if (novo === null) return;
     try {
-      await api.put('/api/painel-comercial/registro/' + id, { vendedor_principal: novo });
-      // SE-314: fechar TODOS os overlays empilhados
+      var vendedores = await api.get('/api/composicao-preco/vendedores');
+      var html = '<div class="t21-modal-overlay" onclick="this.remove()">';
+      html += '<div class="t21-modal" onclick="event.stopPropagation()">';
+      html += '<h3 style="margin:0 0 12px">Editar Vendedor</h3>';
+      html += '<select id="t21_selVendedor" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:4px;font-size:13px;margin-bottom:12px">';
+      html += '<option value="">— Selecionar —</option>';
+      vendedores.forEach(function (v) {
+        var sel = (v.nome === atual) ? ' selected' : '';
+        html += '<option value="' + _esc(v.nome) + '"' + sel + '>' + _esc(v.nome) + '</option>';
+      });
+      html += '</select>';
+      html += '<div style="display:flex;gap:8px;justify-content:flex-end">';
+      html += '<button class="btn-text" style="color:var(--muted)" onclick="this.closest(\'.t21-modal-overlay\').remove()">Cancelar</button>';
+      html += '<button class="btn-text" onclick="window._t21_salvarVendedor(' + id + ')">Salvar</button>';
+      html += '</div>';
+      html += '</div></div>';
+      document.body.insertAdjacentHTML('beforeend', html);
+    } catch (e) {
+      avisoToast('Erro ao carregar vendedores: ' + (e.message || e));
+    }
+  };
+
+  window._t21_salvarVendedor = async function (id) {
+    var sel = document.getElementById('t21_selVendedor');
+    if (!sel || !sel.value) { avisoToast('Selecione um vendedor.'); return; }
+    try {
+      await api.put('/api/painel-comercial/registro/' + id, { vendedor_principal: sel.value });
       document.querySelectorAll('.t21-modal-overlay').forEach(function(m) { m.remove(); });
       _carregar();
     } catch (e) {

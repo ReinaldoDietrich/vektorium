@@ -243,6 +243,8 @@ async function t17_carregarFatoresProjeto() {
     t17_renderTabelaOrcamento(tudo.composicao);
     t17_renderComissionamento(tudo.comissionamento);
     t17_renderDre(tudo.dre);
+    // SE-316: atualizar condição de pagamento quando valores mudam (fator de venda alterado)
+    await t17_carregarCondicaoPagamento();
   }));
   tbody.querySelectorAll('[data-del-fator-proj]').forEach(b => b.addEventListener('click', async (e) => {
     if (!await vkConfirm('Excluir este fator do projeto?')) return;
@@ -695,6 +697,8 @@ async function t17_aplicarCCBloco(bloco) {
     t17_renderTabelaOrcamento(tudo.composicao);
     t17_renderComissionamento(tudo.comissionamento);
     t17_renderDre(tudo.dre);
+    // SE-316: atualizar condição de pagamento quando valores mudam (centro de custo aplicado)
+    await t17_carregarCondicaoPagamento();
   } finally { esconderLoading(); }
 }
 
@@ -713,6 +717,8 @@ async function t17_aplicarFVBloco(bloco) {
     t17_renderTabelaOrcamento(tudo.composicao);
     t17_renderComissionamento(tudo.comissionamento);
     t17_renderDre(tudo.dre);
+    // SE-316: atualizar condição de pagamento quando valores mudam (fator de venda aplicado em bloco)
+    await t17_carregarCondicaoPagamento();
   } finally { esconderLoading(); }
 }
 
@@ -803,6 +809,8 @@ async function t17_salvarItem(itemId, inp) {
           t17_renderTabelaOrcamento(tudo.composicao);
           t17_renderComissionamento(tudo.comissionamento);
           t17_renderDre(tudo.dre);
+          // SE-316: atualizar condição de pagamento quando valores mudam (item editado)
+          await t17_carregarCondicaoPagamento();
         } finally { esconderLoading(); }
         resolve();
       }, 250);
@@ -826,6 +834,8 @@ async function t17_selecionarTodosBloco(bloco, marcar) {
     t17_renderTabelaOrcamento(tudo.composicao);
     t17_renderComissionamento(tudo.comissionamento);
     t17_renderDre(tudo.dre);
+    // SE-316: atualizar condição de pagamento quando valores mudam (selecionar/desselecionar todos)
+    await t17_carregarCondicaoPagamento();
   } catch (e) { avisoToast('Erro: ' + (e.message || e)); }
   finally { esconderLoading(); }
 }
@@ -955,6 +965,8 @@ function t17_renderComissionamento(com) {
     t17_renderTabelaOrcamento(tudo.composicao);
     t17_renderComissionamento(tudo.comissionamento);
     t17_renderDre(tudo.dre);
+    // SE-316: atualizar condição de pagamento quando valores mudam (comissão alterada)
+    await t17_carregarCondicaoPagamento();
   }));
   tbody.querySelectorAll('[data-del-vinc]').forEach(b => b.addEventListener('click', async (e) => {
     const tr = e.target.closest('tr');
@@ -965,6 +977,8 @@ function t17_renderComissionamento(com) {
     t17_renderTabelaOrcamento(tudo.composicao);
     t17_renderComissionamento(tudo.comissionamento);
     t17_renderDre(tudo.dre);
+    // SE-316: atualizar condição de pagamento quando valores mudam (vendedor excluído)
+    await t17_carregarCondicaoPagamento();
   }));
 }
 
@@ -978,6 +992,8 @@ async function t17_vincularVendedor() {
   t17_renderTabelaOrcamento(tudo.composicao);
   t17_renderComissionamento(tudo.comissionamento);
   t17_renderDre(tudo.dre);
+  // SE-316: atualizar condição de pagamento quando valores mudam (vendedor vinculado)
+  await t17_carregarCondicaoPagamento();
 }
 
 // ---------------- DRE ----------------
