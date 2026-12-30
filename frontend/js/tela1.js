@@ -120,9 +120,13 @@ async function initTela1() {
   document.getElementById('btnCancelarEdicaoSistema').addEventListener('click', t1_cancelarEdicaoSistema);
   document.getElementById('btnFecharProjetoAtivo').addEventListener('click', t1_fecharProjetoAtivo);
   T1_FAB_TIPOS.forEach(t => document.getElementById(t.btn).addEventListener('click', () => t1_aplicarFabGlobal(t)));
-  document.getElementById('btnEqListaCarregar').addEventListener('click', t1_carregarEquipamentosLista);
+  // SE-313: carregamento automático ao abrir accordion (mesmo padrão accSelecaoUC linha 156), botões no padrão btn-text, limpar filtros
+  document.getElementById('accListaEquipamentos').addEventListener('toggle', () => {
+    if (document.getElementById('accListaEquipamentos').open) t1_carregarEquipamentosLista();
+  });
   document.getElementById('btnEqListaExcel').addEventListener('click', () => t1_exportarEquipamentos('excel'));
   document.getElementById('btnEqListaPdf').addEventListener('click', () => t1_exportarEquipamentos('pdf'));
+  document.getElementById('btnEqListaLimpar').addEventListener('click', t1_limparEquipamentosLista);
   document.getElementById('eqListaFiltroFab').addEventListener('change', t1_filtrarEquipamentosLista);
   document.getElementById('eqListaFiltroTipo').addEventListener('change', t1_filtrarEquipamentosLista);
   document.getElementById('sTipoCompressao').addEventListener('change', t1_atualizarVisibilidadeCamposSistema);
@@ -1052,8 +1056,6 @@ async function t1_carregarEquipamentosLista() {
   const valAtual = selFab.value;
   selFab.innerHTML = '<option value="">Todos</option>' + [...fabSet].sort().map(f => `<option value="${f}">${f}</option>`).join('');
   selFab.value = valAtual;
-  document.getElementById('btnEqListaExcel').disabled = false;
-  document.getElementById('btnEqListaPdf').disabled = false;
   t1_filtrarEquipamentosLista();
 }
 
@@ -1091,6 +1093,7 @@ function t1_filtrarEquipamentosLista() {
   wrap.innerHTML = html;
 }
 
+// SE-313: corrigido api.get → api.baixarOuSalvar para download funcionar (padrão das demais telas: tela12, tela17, tela5)
 async function t1_exportarEquipamentos(formato) {
   if (!state.projetoId) return;
   const fab = document.getElementById('eqListaFiltroFab').value;
@@ -1098,7 +1101,16 @@ async function t1_exportarEquipamentos(formato) {
   let url = `/api/projetos/${state.projetoId}/equipamentos-lista/${formato}?`;
   if (fab) url += `fabricante=${encodeURIComponent(fab)}&`;
   if (tipo) url += `tipo=${encodeURIComponent(tipo)}&`;
-  await api.get(url);
+  try { await api.baixarOuSalvar(url); }
+  catch (e) { avisoToast(`Erro ao exportar: ${e.message}`); }
+}
+
+// SE-313: função para limpar filtros e zerar a lista de equipamentos
+function t1_limparEquipamentosLista() {
+  document.getElementById('eqListaFiltroFab').value = '';
+  document.getElementById('eqListaFiltroTipo').value = '';
+  _t1_equipItems = [];
+  document.getElementById('eqListaTabela').innerHTML = '';
 }
 
 window.initTela1 = initTela1;

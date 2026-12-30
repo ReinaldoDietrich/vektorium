@@ -1,6 +1,6 @@
 {
   "name": "vektorium",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "Vektorium — Sistema de Cálculos Térmicos",
   "main": "main.js",
   "scripts": {
