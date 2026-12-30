@@ -22,5 +22,5 @@ def migrar(db_path: str):
     conn.close()
 
 if __name__ == "__main__":
-    db = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "dados", "carga_termica.db")
+    db = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..", "database", "carga_termica.db")
     migrar(db)
