@@ -3,8 +3,10 @@
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 from typing import Optional
 
+from ..database import get_db
 from ..painel_comercial_manager import painel_manager, STATUS_VALIDOS
 
 router = APIRouter(prefix="/api/painel-comercial", tags=["painel-comercial"])
@@ -115,3 +117,18 @@ def status_validos():
 def adicionar_comentario(versao_id: int, body: ComentarioBody):
     painel_manager.adicionar_comentario(versao_id, body.comentario)
     return {"ok": True}
+
+
+# SE-316E: atualizar valores da última versão do registro com dados atuais do projeto
+@router.post("/registro/{reg_id}/atualizar-valores")
+def atualizar_valores(reg_id: int, db: Session = Depends(get_db)):
+    result = painel_manager.atualizar_valores_registro(db, reg_id)
+    if not result:
+        return {"ok": False, "erro": "Registro não encontrado."}
+    return result
+
+
+# SE-316E: excluir versão individual — permite remover revisões duplicadas
+@router.delete("/versao/{versao_id}")
+def excluir_versao(versao_id: int):
+    return painel_manager.excluir_versao(versao_id)

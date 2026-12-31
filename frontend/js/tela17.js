@@ -237,6 +237,8 @@ async function t17_carregarFatoresProjeto() {
     let valor = inp.type === 'checkbox' ? inp.checked : inp.value;
     if (campo === 'pct_margem') valor = parseNumBR(valor) / 100;
     await api.put(`/api/composicao-preco/fatores-projeto/${tr.dataset.fatorProjId}`, { [campo]: valor });
+    // SE-316E: recarregar fatores após PUT — tipo_faturamento correto na tabela de orçamento
+    t17_fatores = await api.get(`/api/composicao-preco/fatores-projeto?projeto_id=${state.projetoId}`);
     const tudo = await t17_carregarTudo(true);
     t17_renderBlocos(tudo.composicao);
     t17_renderResumo(tudo.resumo);

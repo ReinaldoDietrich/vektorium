@@ -614,5 +614,113 @@ class PainelComercialManager:
         self._conn.commit()
         return cur.rowcount > 0
 
+    # SE-316E: atualizar valores do registro com dados atuais do projeto (DRE)
+    # Chamado ao abrir detalhe no painel — mantém valores sincronizados sem
+    # precisar emitir nova proposta DOCX
+    def atualizar_valores_registro(self, db_sqlalchemy, reg_id: int):
+        """Atualiza valor_total/custo/margem/comissão da última versão do registro
+        com dados atuais do projeto. Pula registros Fechada/Perdida/Cancelada e
+        projetos com Projeto.fechado=True (dados estáticos)."""
+        if not self._conn:
+            if not self.abrir():
+                return None
+        from . import models as m_local
+        from . import composicao_preco as cp_local
+
+        cur = self._conn.cursor()
+        cur.execute("SELECT codigo_base, status FROM proposta_registro WHERE id = ?",
+                    (reg_id,))
+        row = cur.fetchone()
+        if not row:
+            return None
+        codigo_base, status_atual = row
+        if status_atual in ("Fechada", "Perdida", "Cancelada"):
+            return {"atualizado": False, "motivo": "status_estatico"}
+
+        proj = (db_sqlalchemy.query(m_local.Projeto)
+                .filter_by(codigo_base=codigo_base)
+                .order_by(m_local.Projeto.id.desc()).first())
+        if not proj:
+            return {"atualizado": False, "motivo": "projeto_nao_encontrado"}
+        if proj.fechado:
+            return {"atualizado": False, "motivo": "projeto_fechado"}
+
+        try:
+            dados = cp_local.obter_tudo(db_sqlalchemy, proj.id, sincronizar=True)
+            dre = dados.get("dre", {})
+            com = dados.get("comissionamento", {})
+        except Exception:
+            return {"atualizado": False, "motivo": "erro_calculo"}
+
+        receita_bruta = dre.get("receita_bruta", 0)
+        custo = dre.get("custo", 0)
+        margem_pct = (dre.get("margem_liquida_pct", 0) or 0) * 100
+        impostos = dre.get("impostos", 0)
+        comissao_total = com.get("total_comissoes", 0)
+        receita_liquida = dre.get("receita_liquida", 0)
+        resultado = dre.get("resultado", 0)
+
+        vendedores_list = []
+        for item in com.get("itens", []):
+            vendedores_list.append({
+                "nome": item.get("vendedor_nome", ""),
+                "percentual": item.get("percentual", 0),
+                "valor": item.get("comissao_r", 0),
+            })
+        soma_pct = sum(v.get("percentual", 0) for v in vendedores_list)
+        vendedores_j = json.dumps(vendedores_list, ensure_ascii=False)
+
+        cur.execute(
+            "SELECT id FROM proposta_versao WHERE registro_id = ? "
+            "ORDER BY revisao DESC, id DESC LIMIT 1", (reg_id,))
+        ultima = cur.fetchone()
+        if not ultima:
+            return {"atualizado": False, "motivo": "sem_versao"}
+
+        cur.execute(
+            "UPDATE proposta_versao SET "
+            "valor_total = ?, custo_total = ?, margem_pct = ?, impostos_total = ?, "
+            "comissao_total = ?, soma_comissao_pct = ?, receita_liquida = ?, resultado = ?, "
+            "vendedores_json = ? WHERE id = ?",
+            (receita_bruta, custo, margem_pct, impostos,
+             comissao_total, soma_pct, receita_liquida, resultado,
+             vendedores_j, ultima[0]))
+        self._conn.commit()
+        return {"atualizado": True, "valor_total": receita_bruta}
+
+    # SE-316E: excluir versão individual — permite remover revisões duplicadas
+    # sem apagar todo o registro + todas as versões
+    def excluir_versao(self, versao_id: int):
+        """Exclui uma versão individual. Recusa excluir versao_fechada_id.
+        Se o registro ficar sem versões, apaga o registro também."""
+        if not self._conn:
+            if not self.abrir():
+                return {"ok": False, "erro": "Banco do painel não disponível."}
+        cur = self._conn.cursor()
+        cur.execute("SELECT registro_id FROM proposta_versao WHERE id = ?",
+                    (versao_id,))
+        row = cur.fetchone()
+        if not row:
+            return {"ok": False, "erro": "Versão não encontrada."}
+        registro_id = row[0]
+
+        cur.execute("SELECT versao_fechada_id FROM proposta_registro WHERE id = ?",
+                    (registro_id,))
+        reg_row = cur.fetchone()
+        if reg_row and reg_row[0] == versao_id:
+            return {"ok": False,
+                    "erro": "Não é possível excluir a versão fechada (aceita pelo cliente)."}
+
+        cur.execute("DELETE FROM proposta_versao WHERE id = ?", (versao_id,))
+        cur.execute("SELECT COUNT(*) FROM proposta_versao WHERE registro_id = ?",
+                    (registro_id,))
+        restantes = cur.fetchone()[0]
+        registro_removido = False
+        if restantes == 0:
+            cur.execute("DELETE FROM proposta_registro WHERE id = ?", (registro_id,))
+            registro_removido = True
+        self._conn.commit()
+        return {"ok": True, "registro_removido": registro_removido}
+
 
 painel_manager = PainelComercialManager()

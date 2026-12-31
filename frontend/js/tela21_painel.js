@@ -612,6 +612,9 @@
 
   window._t21_verDetalhe = async function (id) {
     try {
+      // SE-316E: auto-update valores do registro antes de exibir detalhe
+      // (pula Fechada/Perdida/Cancelada e projeto fechado — backend decide)
+      try { await api.post('/api/painel-comercial/registro/' + id + '/atualizar-valores'); } catch (_) {}
       var reg = await api.get('/api/painel-comercial/registro/' + id);
       if (!reg || reg.ok === false) { avisoToast(reg.erro || 'Não encontrado'); return; }
 
@@ -634,7 +637,7 @@
       html += '<div class="sec-title" style="margin-top:8px">Versões / Revisões</div>';
       if (reg.versoes && reg.versoes.length) {
         html += '<table class="list" style="width:100%;font-size:12px">';
-        html += '<thead><tr><th>Revisão</th><th>Data</th><th>Valor</th><th>Custo</th><th>Margem</th><th>Comissão</th><th>Observação</th></tr></thead><tbody>';
+        html += '<thead><tr><th>Revisão</th><th>Data</th><th>Valor</th><th>Custo</th><th>Margem</th><th>Comissão</th><th>Observação</th><th></th></tr></thead><tbody>';
         reg.versoes.forEach(function (v) {
           html += '<tr>';
           html += '<td>' + _esc(v.codigo_revisao) + '</td>';
@@ -644,6 +647,8 @@
           html += '<td>' + _fmtPct(v.margem_pct) + '</td>';
           html += '<td>' + _fmt(v.comissao_total) + '</td>';
           html += '<td style="max-width:180px;word-break:break-word">' + (v.comentario ? _esc(v.comentario) : '<span style="color:var(--muted)">—</span>') + ' <a href="#" style="font-size:10px;margin-left:4px" onclick="event.preventDefault();window._t21_editarComentario(' + v.id + ',\'' + _esc(v.comentario || '').replace(/'/g, '&#39;') + '\',' + reg.id + ')">editar</a></td>';
+          // SE-316E: botão excluir versão individual
+          html += '<td><span class="btn-text danger" style="cursor:pointer;font-size:11px" onclick="window._t21_excluirVersao(' + v.id + ',' + reg.id + ')">×</span></td>';
           html += '</tr>';
         });
         html += '</tbody></table>';
@@ -724,6 +729,24 @@
       _carregar();
     } catch (e) {
       avisoToast('Erro ao excluir: ' + (e.message || e));
+    }
+  };
+
+  // SE-316E: excluir versão individual — permite remover revisões duplicadas
+  // sem apagar todo o registro + todas as versões
+  window._t21_excluirVersao = async function (versaoId, regId) {
+    if (!await vkConfirm('Excluir esta versão?\n\nEsta ação é irreversível.')) return;
+    try {
+      var resp = await api.del('/api/painel-comercial/versao/' + versaoId);
+      if (resp && resp.ok === false) { avisoToast(resp.erro || 'Erro ao excluir versão'); return; }
+      document.querySelectorAll('.t21-modal-overlay').forEach(function(m) { m.remove(); });
+      if (resp && resp.registro_removido) {
+        _carregar();
+      } else {
+        window._t21_verDetalhe(regId);
+      }
+    } catch (e) {
+      avisoToast('Erro ao excluir versão: ' + (e.message || e));
     }
   };
 

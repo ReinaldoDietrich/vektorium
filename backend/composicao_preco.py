@@ -329,15 +329,26 @@ def _avaliar_formulas_composicao(db: Session, projeto_id: int):
     formula_quantidade: SUM soma QUANTIDADES dos itens por CC.
     formula_custo: SUM soma CUSTO TOTAL (qtd × custo) dos itens por CC."""
     itens = db.query(m.ComposicaoPrecoItem).filter_by(projeto_id=projeto_id).all()
+    # SE-316E: identificar defaults com fórmula ANTES da agregação — excluí-los
+    # da base de cálculo evita referência circular (valor do item alimentava
+    # a própria fórmula, combinado com _nunca_reduzir causava crescimento infinito)
+    defaults = [it for it in itens if it.origem == "default"]
+    ids_com_formula = set()
+    for it in defaults:
+        mestre = db.query(m.ItemComposicaoMestre).filter_by(
+            descricao=it.descricao, bloco=it.bloco).first()
+        if mestre and (mestre.formula_quantidade or mestre.formula_custo):
+            ids_com_formula.add(it.id)
     qtd_por_cc = {}
     custo_por_cc = {}
     for it in itens:
+        if it.id in ids_com_formula:
+            continue  # SE-316E: não incluir na base de cálculo da própria fórmula
         if it.centro_custo_id and it.incluir_orcamento:
             cc = db.get(m.CentroCusto, it.centro_custo_id)
             if cc:
                 qtd_por_cc[cc.codigo] = qtd_por_cc.get(cc.codigo, 0) + (it.quantidade or 0)
                 custo_por_cc[cc.codigo] = custo_por_cc.get(cc.codigo, 0) + (it.quantidade or 0) * (it.custo_unitario or 0)
-    defaults = [it for it in itens if it.origem == "default"]
     for it in defaults:
         mestre = db.query(m.ItemComposicaoMestre).filter_by(descricao=it.descricao, bloco=it.bloco).first()
         if not mestre:
@@ -831,6 +842,12 @@ def atualizar_cc_fv_arvore(db: Session, projeto_id: int) -> dict:
 
 
 def montar_composicao(db: Session, projeto_id: int, sincronizar: bool = True) -> dict:
+    # SE-316E: projeto fechado (Tela 1, Projeto.fechado=True) = dados estáticos,
+    # nenhuma sincronização/recálculo. Ao reabrir (fechado=False), volta ao normal.
+    if sincronizar:
+        _proj = db.get(m.Projeto, projeto_id)
+        if _proj and _proj.fechado:
+            sincronizar = False
     if sincronizar:
         sincronizar_equipamentos(db, projeto_id)
         sincronizar_valvulas(db, projeto_id)
