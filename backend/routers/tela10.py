@@ -122,9 +122,12 @@ def _gerar_equipamentos(db: Session, projeto_id: int):
                     soma_gas_kg += f["quantidade_gas_kg"] * f["quantidade"]
                     tem_gas = True
             qtd_gas = round(soma_gas_kg * _fator_gas, 1) if tem_gas else None
+            # SE-319: passa código da árvore como id_comercial para que sincronizar_gas()
+            # atribua CC e CF automaticamente (antes ficava None, sem CC/CF)
             raw.append({"tipo": "Gás Refrigerante", "descricao": f"Gás Refrigerante - {gas_nome}",
                          "fabricante": None, "quantidade": qtd_gas,
-                         "chave": f"Gás Refrigerante — {gas_nome}", "id_comercial": None,
+                         "chave": f"Gás Refrigerante — {gas_nome}",
+                         "id_comercial": sistema.gas_refrigerante if sistema else None,
                          "unidade": "kg", "is_gas": True})
 
     # Agrupa por `chave` (identidade estável), não por `descricao` (que pro Rack Paralelo muda a

@@ -387,12 +387,24 @@ def sincronizar_gas(db: Session, projeto_id: int):
                 existentes[chave].incluir_orcamento = False
             if not existentes[chave].unidade:
                 existentes[chave].unidade = eq.get("unidade", "kg")
+            # SE-319: atribui CC e CF da árvore quando ainda não preenchidos
+            # (mesmo padrão de sincronizar_equipamentos)
+            if existentes[chave].centro_custo_id is None or existentes[chave].fator_id is None:
+                cc_id, fator_id_global = _cc_fator_de_idc(db, eq.get("id_comercial"))
+                if existentes[chave].centro_custo_id is None and cc_id:
+                    existentes[chave].centro_custo_id = cc_id
+                if existentes[chave].fator_id is None and fator_id_global:
+                    existentes[chave].fator_id = _mapear_fator_global_para_projeto(db, projeto_id, fator_id_global)
         else:
+            # SE-319: atribui CC e CF da árvore ao criar item novo
+            cc_id, fator_id_global = _cc_fator_de_idc(db, eq.get("id_comercial"))
+            fid = _mapear_fator_global_para_projeto(db, projeto_id, fator_id_global) if fator_id_global else None
             db.add(m.ComposicaoPrecoItem(
                 projeto_id=projeto_id, bloco="Materiais Mecânicos", descricao=eq["descricao"],
                 fabricante=eq.get("fabricante"), unidade=eq.get("unidade", "kg"),
                 quantidade=eq["quantidade"], custo_unitario=0, origem="default",
-                chave_sistema=chave, ordem=ordem_max))
+                chave_sistema=chave, ordem=ordem_max,
+                centro_custo_id=cc_id, fator_id=fid))
             ordem_max += 1
     for chave, item in existentes.items():
         if chave not in chaves_atuais:
