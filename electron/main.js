@@ -418,7 +418,8 @@ ipcMain.handle('escolher-arquivo-xml', async () => {
 ipcMain.handle('escolher-arquivo-painel', async (_event, opcoes) => {
   const result = await dialog.showSaveDialog(janelaPrincipal, {
     title: opcoes?.titulo || 'Selecionar arquivo do painel',
-    filters: [{ name: opcoes?.nomeFilter || 'Painel', extensions: [opcoes?.extensao || 'vkpc'] }],
+    // SE-317: aceita array de extensões (ex: ['vkpo','vkpcompras']) para retrocompatibilidade
+    filters: [{ name: opcoes?.nomeFilter || 'Painel', extensions: Array.isArray(opcoes?.extensao) ? opcoes.extensao : [opcoes?.extensao || 'vkpc'] }],
     defaultPath: opcoes?.inicial || undefined,
   });
   return result.canceled ? null : result.filePath;

@@ -81,6 +81,8 @@
   async function _carregar() {
     try {
       const st = await api.get('/api/painel-comercial/status');
+      // SE-317: toast se arquivo configurado mas não encontrado (sem bloquear tela)
+      if (st.erro) avisoToast(st.erro, 6000);
       if (!st.configurado || !st.aberto) {
         _renderConfig(st);
         return;
@@ -147,6 +149,9 @@
     if (!corpo) return;
 
     let html = '';
+
+    // SE-317: botão "Alterar Arquivo" disponível quando painel está aberto
+    html += '<div style="text-align:right;margin-bottom:4px"><button class="btn-text" onclick="window._t21_configurar()" style="font-size:11px;color:var(--muted)">Alterar Arquivo</button></div>';
 
     // Totalizadores - linha 1
     const t = (_dashboard && _dashboard.totais) || {};

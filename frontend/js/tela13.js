@@ -15,6 +15,60 @@ function initTela13() {
   document.getElementById('t13_btnAddItemDefault').addEventListener('click', t13_addItemDefault);
   document.getElementById('t13_btnAddVendedor').addEventListener('click', t13_addVendedorMestre);
   document.getElementById('t13_btnAddEmpresa').addEventListener('click', t13_addEmpresa);
+  // SE-317: backup e importação do cadastro comercial do usuário
+  document.getElementById('t13_btnBackup').addEventListener('click', t13_backup);
+  document.getElementById('t13_btnImportarBackup').addEventListener('click', t13_importarBackup);
+}
+
+// SE-317: exporta cadastros do usuário (default=0) em JSON na pasta escolhida.
+// Permite restaurar dados após atualização ou em outra máquina.
+async function t13_backup() {
+  let pasta = null;
+  if (window.vektorium?.escolherPasta) {
+    pasta = await window.vektorium.escolherPasta({ titulo: 'Escolher pasta para backup do cadastro comercial' });
+  }
+  if (!pasta) return;
+  try {
+    const res = await api.post('/api/catalogo-comercial/backup', { pasta });
+    if (res && res.ok !== false) {
+      avisoToast('Backup salvo em: ' + (res.salvo_em || pasta));
+    } else {
+      avisoToast('Erro ao salvar backup: ' + (res.erro || 'Falha desconhecida'));
+    }
+  } catch (e) {
+    avisoToast('Erro ao salvar backup: ' + (e.message || e));
+  }
+}
+
+// SE-317: importa cadastros do usuário a partir de JSON de backup.
+// Adiciona registros como default=0, sem deletar dados existentes.
+async function t13_importarBackup() {
+  let caminho = null;
+  if (window.vektorium?.escolherArquivoPainel) {
+    caminho = await window.vektorium.escolherArquivoPainel({
+      titulo: 'Selecionar arquivo de backup (.json)',
+      extensao: 'json',
+      nomeFilter: 'Backup Cadastro Comercial',
+    });
+  }
+  if (!caminho) return;
+  if (!await vkConfirm('Importar backup?\n\nOs registros serão ADICIONADOS ao cadastro atual, sem apagar os dados existentes.')) return;
+  try {
+    const res = await api.post('/api/catalogo-comercial/importar-backup', { caminho });
+    if (res && res.ok) {
+      const total = Object.values(res.importados || {}).reduce((s, n) => s + n, 0);
+      avisoToast('Backup importado: ' + total + ' registro(s) adicionados.');
+      t13_carregarCatalogoComercial();
+      t13_carregarFatores();
+      t13_carregarItensDefault();
+      t13_carregarVendedores();
+      t13_carregarEmpresas();
+    } else {
+      avisoToast('Erro ao importar: ' + (res.erro || 'Falha desconhecida'));
+    }
+  } catch (e) {
+    avisoToast('Erro ao importar backup: ' + (e.message || e));
+  }
 }
 
 // Monta as <option> do seletor de Id Comercial: uma linha por nó da árvore (categoria OU item

@@ -162,10 +162,16 @@ class PainelComercialManager:
 
     def status(self):
         pasta = self._ler_pasta_config()
+        # SE-317: informar se o arquivo configurado não foi encontrado,
+        # para que o frontend exiba toast sem bloquear a tela
+        erro = None
+        if pasta and self._conn is None:
+            erro = f"Arquivo não encontrado: {pasta}"
         return {
             "configurado": self._conn is not None,
             "pasta": pasta or None,
             "aberto": self._conn is not None,
+            "erro": erro,
         }
 
     def registrar_proposta(self, db_local, projeto_id: int, vendedor_id: int = None):

@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""SE-267 — Gerenciador do Painel de Compras (.vkpcompras).
+"""SE-267 — Gerenciador do Painel de Compras (.vkpo).
 
 Banco SQLite dedicado em pasta de rede configurável.
 Recebe projetos automaticamente quando status muda para "Fechada" no Painel Comercial.
-Armazena orçamento (Orçado) e itens comprados (Realizado) com NF-e."""
+Armazena orçamento (Orçado) e itens comprados (Realizado) com NF-e.
+SE-317: extensão renomeada de .vkpcompras para .vkpo — retrocompatível (abre ambas)."""
 
 import json
 import os
@@ -127,10 +128,29 @@ class PainelComprasManager:
         if not pasta:
             return False
         cfg_path = Path(pasta)
-        if cfg_path.suffix.lower() == ".vkpcompras":
+        # SE-317: aceita .vkpcompras (legado) e .vkpo (novo padrão)
+        if cfg_path.suffix.lower() in (".vkpcompras", ".vkpo"):
             db_path = cfg_path
+            # SE-317: se arquivo legado .vkpcompras existe, renomear para .vkpo
+            if db_path.suffix.lower() == ".vkpcompras" and db_path.exists():
+                novo = db_path.with_suffix(".vkpo")
+                try:
+                    db_path.rename(novo)
+                    db_path = novo
+                    self._salvar_pasta_config(str(novo))
+                except OSError:
+                    pass  # mantém o antigo se renomear falhar
+            elif db_path.suffix.lower() == ".vkpcompras" and not db_path.exists():
+                db_path = db_path.with_suffix(".vkpo")
         else:
-            db_path = cfg_path / "painel_compras.vkpcompras"
+            # SE-317: pasta informada — tenta .vkpo primeiro, depois .vkpcompras (legado)
+            db_path = cfg_path / "painel_compras.vkpo"
+            legado = cfg_path / "painel_compras.vkpcompras"
+            if legado.exists() and not db_path.exists():
+                try:
+                    legado.rename(db_path)
+                except OSError:
+                    db_path = legado  # mantém legado se renomear falhar
         db_path.parent.mkdir(parents=True, exist_ok=True)
         try:
             self._conn = sqlite3.connect(str(db_path), timeout=10, check_same_thread=False)
@@ -156,10 +176,16 @@ class PainelComprasManager:
 
     def status(self):
         pasta = self._ler_pasta_config()
+        # SE-317: informar se o arquivo configurado não foi encontrado,
+        # para que o frontend exiba toast sem bloquear a tela
+        erro = None
+        if pasta and self._conn is None:
+            erro = f"Arquivo não encontrado: {pasta}"
         return {
             "configurado": self._conn is not None,
             "pasta": pasta or None,
             "aberto": self._conn is not None,
+            "erro": erro,
         }
 
     def importar_projeto(self, codigo_base, codigo_projeto, cliente, cidade,

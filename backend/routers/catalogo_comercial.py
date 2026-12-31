@@ -5,7 +5,9 @@ importação — insumo para os relatórios de memorial/proposta gerados depois.
 Unidades Condensadoras continuam com seu próprio cadastro comercial (LinhaForcador/CatalogoUC),
 por já carregarem dado técnico tabular junto."""
 import base64
+import json
 import os
+from datetime import datetime
 from pathlib import Path
 from fastapi import APIRouter, Body, Depends, Header, UploadFile, File, HTTPException
 from sqlalchemy.orm import Session
@@ -161,3 +163,77 @@ async def enviar_foto(item_id: int, arquivo: UploadFile = File(...), db: Session
     obj.imagem_path = f"data:{mime};base64,{base64.b64encode(conteudo).decode('ascii')}"
     db.commit()
     return {"imagem_path": obj.imagem_path}
+
+
+# SE-317: backup e importação dos cadastros do usuário (default=0).
+# Permite que o usuário salve seus dados cadastrados na Tela D e restaure
+# após uma atualização ou em outra máquina. Apenas registros default=False
+# são exportados/importados — registros do desenvolvedor (default=True) são
+# gerenciados pelo seed.py e não devem ser duplicados.
+_TABELAS_BACKUP = [
+    ("catalogo_comercial", m.CatalogoComercial),
+    ("fator_venda", m.FatorVenda),
+    ("item_composicao_mestre", m.ItemComposicaoMestre),
+    ("vendedor", m.Vendedor),
+    ("empresa_faturamento", m.EmpresaFaturamento),
+]
+
+
+@router.post("/backup")
+def backup_cadastros(payload: dict = Body(...), db: Session = Depends(get_db)):
+    """SE-317: exporta cadastros do usuário (default=False) em JSON na pasta escolhida."""
+    pasta = (payload.get("pasta") or "").strip()
+    if not pasta:
+        raise HTTPException(400, "Pasta de destino é obrigatória.")
+    dados = {}
+    for nome_tab, modelo in _TABELAS_BACKUP:
+        regs = db.query(modelo).filter(modelo.default != True).all()
+        dados[nome_tab] = [model_to_dict(r) for r in regs]
+    dados["_meta"] = {
+        "versao": "1",
+        "data": datetime.now().isoformat(timespec="seconds"),
+        "tipo": "backup_cadastro_comercial_usuario",
+    }
+    destino = Path(pasta)
+    destino.mkdir(parents=True, exist_ok=True)
+    nome = f"backup_cadastro_comercial_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+    caminho = destino / nome
+    caminho.write_text(
+        json.dumps(dados, ensure_ascii=False, indent=2, default=str),
+        encoding="utf-8",
+    )
+    return {"ok": True, "salvo_em": str(caminho)}
+
+
+@router.post("/importar-backup")
+def importar_backup(payload: dict = Body(...), db: Session = Depends(get_db)):
+    """SE-317: importa cadastros do usuário a partir de JSON de backup.
+    Adiciona registros como default=False sem deletar nenhum dado existente."""
+    caminho = (payload.get("caminho") or "").strip()
+    if not caminho:
+        raise HTTPException(400, "Caminho do arquivo de backup é obrigatório.")
+    p = Path(caminho)
+    if not p.exists():
+        raise HTTPException(404, f"Arquivo não encontrado: {caminho}")
+    try:
+        dados = json.loads(p.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise HTTPException(400, f"Arquivo inválido: {e}")
+    meta = dados.get("_meta", {})
+    if meta.get("tipo") != "backup_cadastro_comercial_usuario":
+        raise HTTPException(400, "Este arquivo não é um backup de cadastro comercial.")
+    importados = {}
+    for nome_tab, modelo in _TABELAS_BACKUP:
+        regs = dados.get(nome_tab, [])
+        if not regs:
+            continue
+        count = 0
+        for reg in regs:
+            reg.pop("id", None)
+            reg["default"] = False
+            obj = modelo(**{k: v for k, v in reg.items() if hasattr(modelo, k)})
+            db.add(obj)
+            count += 1
+        importados[nome_tab] = count
+    db.commit()
+    return {"ok": True, "importados": importados}

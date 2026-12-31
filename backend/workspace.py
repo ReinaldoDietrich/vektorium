@@ -303,6 +303,13 @@ class WorkspaceManager:
                     proj = db.get(m.Projeto, pid)
                     if proj and proj.revisao_de and proj.revisao_de in id_map:
                         proj.revisao_de = id_map[proj.revisao_de]
+                # SE-317: pasta dinâmica — atualiza pasta_salvamento para a pasta real
+                # do .vek aberto, permitindo portabilidade entre máquinas (trabalho/casa)
+                pasta_real = os.path.dirname(os.path.abspath(path_vek))
+                for pid in projeto_ids:
+                    proj = db.get(m.Projeto, pid)
+                    if proj and proj.pasta_salvamento != pasta_real:
+                        proj.pasta_salvamento = pasta_real
                 db.commit()
         except Exception as e:
             return {"ok": False, "erro": f"Erro ao importar dados do .vek: {e}"}

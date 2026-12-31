@@ -35,6 +35,8 @@
   async function _carregar() {
     try {
       var st = await api.get('/api/painel-compras/status');
+      // SE-317: toast se arquivo configurado mas não encontrado (sem bloquear tela)
+      if (st.erro) avisoToast(st.erro, 6000);
       if (!st.configurado || !st.aberto) {
         _renderConfig(st);
         return;
@@ -56,7 +58,8 @@
     var corpo = document.getElementById('t22_corpo');
     if (!corpo) return;
     var html = '<div style="max-width:500px;margin:40px auto;text-align:center">';
-    html += '<p style="font-size:14px;color:var(--muted);margin-bottom:20px">O Painel de Compras armazena dados em um arquivo compartilhado (.vkpcompras).</p>';
+    // SE-317: extensão renomeada de .vkpcompras para .vkpo
+    html += '<p style="font-size:14px;color:var(--muted);margin-bottom:20px">O Painel de Compras armazena dados em um arquivo compartilhado (.vkpo).</p>';
     if (st.pasta) {
       html += '<p style="font-size:13px;margin-bottom:8px">Arquivo atual: <strong>' + _esc(st.pasta) + '</strong></p>';
     }
@@ -68,9 +71,10 @@
   window._t22_configurar = async function () {
     var arquivo = null;
     if (window.vektorium && window.vektorium.escolherArquivoPainel) {
-      arquivo = await window.vektorium.escolherArquivoPainel({ titulo: 'Arquivo do Painel de Compras (.vkpcompras)', extensao: 'vkpcompras', nomeFilter: 'Painel de Compras' });
+      // SE-317: aceita .vkpo (novo) e .vkpcompras (legado) para conversão
+      arquivo = await window.vektorium.escolherArquivoPainel({ titulo: 'Arquivo do Painel de Compras (.vkpo)', extensao: ['vkpo', 'vkpcompras'], nomeFilter: 'Painel de Compras' });
     } else {
-      arquivo = await vkPromptAsync('Caminho do arquivo do Painel de Compras (.vkpcompras):');
+      arquivo = await vkPromptAsync('Caminho do arquivo do Painel de Compras (.vkpo):');
     }
     if (!arquivo) return;
     try {
@@ -87,6 +91,9 @@
     if (!corpo) return;
     var html = '';
     var d = _dashboard || {};
+
+    // SE-317: botão "Alterar Arquivo" disponível quando painel está aberto
+    html += '<div style="text-align:right;margin-bottom:4px"><button class="btn-text" onclick="window._t22_configurar()" style="font-size:11px;color:var(--muted)">Alterar Arquivo</button></div>';
 
     // Cards totalizadores
     html += '<div class="t21-cards">';
